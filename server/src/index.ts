@@ -1,6 +1,6 @@
 import { createMcpHonoApp } from "@modelcontextprotocol/hono";
 import { createMcpHandler } from "@modelcontextprotocol/server";
-import { createNyarcadeMcpServer } from "./mcp/server.ts";
+import { createAlternekoMcpServer } from "./mcp/server.ts";
 
 // createMcpHonoApp が返す Hono アプリは型が付いていないが、JSON ボディのミドルウェアがこの変数をセットする。
 declare module "hono" {
@@ -12,7 +12,7 @@ declare module "hono" {
 // 既定の Host と Origin の検証は localhost しか許可しないので、workers.dev のホストが拒否される。
 const app = createMcpHonoApp({ host: "public" });
 
-const mcpHandler = createMcpHandler(createNyarcadeMcpServer, {
+const mcpHandler = createMcpHandler(createAlternekoMcpServer, {
   responseMode: "json",
 });
 

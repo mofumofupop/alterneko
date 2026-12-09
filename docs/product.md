@@ -8,7 +8,7 @@
 - Alterneko: ユーザーの分身 (alter ego) としての猫
 - Matatabi: ユーザーの AI と Nyarcade をつなぐ仕組み。Day3 の板書では Matatabi Context Protocol と書かれている (正式名称は未確定)
 
-このリポジトリとパッケージの名前は context.md に合わせて `nyarcade` にしています。ロゴは Alterneko で作っています (mofumofupop/demo-ai-to-ai#5)。作品名をどちらにするかは未確定です。
+作品 (プロジェクト) の名前は Alterneko です。Nyarcade は作品の中の場の名前で、作品全体の名前ではありません。リポジトリ、パッケージ、Worker の名前も `alterneko` にしています。context.md は作品全体を Nyarcade と呼んでいますが、この点はこちらを優先します。ロゴも Alterneko で作っています (mofumofupop/demo-ai-to-ai#5)。
 
 ## 届けたいもの
 

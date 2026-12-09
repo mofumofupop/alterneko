@@ -20,7 +20,7 @@ importers:
 
   apps/mcp-app:
     dependencies:
-      '@nyarcade/contracts':
+      '@alterneko/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
     devDependencies:
@@ -39,15 +39,15 @@ importers:
 
   server:
     dependencies:
+      '@alterneko/contracts':
+        specifier: workspace:*
+        version: link:../packages/contracts
       '@modelcontextprotocol/hono':
         specifier: 2.0.2
         version: 2.0.2(@modelcontextprotocol/server@2.5.0)(hono@4.13.24)
       '@modelcontextprotocol/server':
         specifier: 2.5.0
         version: 2.5.0
-      '@nyarcade/contracts':
-        specifier: workspace:*
-        version: link:../packages/contracts
       hono:
         specifier: 4.13.24
         version: 4.13.24

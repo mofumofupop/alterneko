@@ -1,5 +1,5 @@
 {
-  "name": "nyarcade",
+  "name": "alterneko",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.22.0",
@@ -7,9 +7,9 @@
     "node": ">=24.22.0"
   },
   "scripts": {
-    "dev": "pnpm --filter @nyarcade/server dev",
-    "build": "pnpm --filter @nyarcade/server build",
-    "deploy": "pnpm --filter @nyarcade/server deploy",
+    "dev": "pnpm --filter @alterneko/server dev",
+    "build": "pnpm --filter @alterneko/server build",
+    "deploy": "pnpm --filter @alterneko/server deploy",
     "typecheck": "pnpm -r typecheck",
     "lint": "oxlint",
     "format": "oxfmt",

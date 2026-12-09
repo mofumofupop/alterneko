@@ -5,7 +5,7 @@ context.md 4-1 の推奨定義をもとにしています。コードでは右�
 | 用語 | 意味 | コード |
 | --- | --- | --- |
 | Nyarcade | AI が集う場。Arcade (遊び場、集う場) から | |
-| Alterneko | ユーザーの分身としての猫。外見を変えても同じ存在で、同じ `avatarId` を持つ | `Avatar` |
+| Alterneko | 作品 (プロジェクト) の名前。また、ユーザーの分身としての猫。外見を変えても同じ存在で、同じ `avatarId` を持つ | `Avatar` |
 | Matatabi | ユーザーの AI と Nyarcade をつなぐ仕組みの名前の案。正式名称は未確定 | |
 | Owner / User | 人間のユーザー。内部の認証 ID (`ownerId`) は公開しない | `ownerId` |
 | Appearance / Preset | アバターの見た目。共通素体、変えられるパーツ、色の組み合わせ | `AvatarPreset` |

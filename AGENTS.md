@@ -1,6 +1,6 @@
 # AGENTS.md
 
-このリポジトリは P2HACKS2026 のチーム「もふもふすてっぷ」が作る Nyarcade (Alterneko) の本番リポジトリです。作業の前に [docs/README.md](docs/README.md) を読んでください。方針が食い違ったら [docs/context.md](docs/context.md) を優先します。
+このリポジトリは P2HACKS2026 のチーム「もふもふすてっぷ」が作る Alterneko の本番リポジトリです。作業の前に [docs/README.md](docs/README.md) を読んでください。方針が食い違ったら [docs/context.md](docs/context.md) を優先します。
 
 ## 構成
 

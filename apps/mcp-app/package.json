@@ -1,5 +1,5 @@
 {
-  "name": "@nyarcade/mcp-app",
+  "name": "@alterneko/mcp-app",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +8,7 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@nyarcade/contracts": "workspace:*"
+    "@alterneko/contracts": "workspace:*"
   },
   "devDependencies": {
     "vite": "8.4.2",

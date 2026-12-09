@@ -24,11 +24,11 @@
 
 | フォルダ | パッケージ名 |
 | --- | --- |
-| `apps/mcp-app` | `@nyarcade/mcp-app` |
-| `server` | `@nyarcade/server` |
-| `packages/contracts` | `@nyarcade/contracts` |
+| `apps/mcp-app` | `@alterneko/mcp-app` |
+| `server` | `@alterneko/server` |
+| `packages/contracts` | `@alterneko/contracts` |
 
-`@nyarcade/contracts` はビルドせず、`src/index.ts` をそのまま import します。`apps/mcp-app` と `server` は `workspace:*` で参照しています。
+`@alterneko/contracts` はビルドせず、`src/index.ts` をそのまま import します。`apps/mcp-app` と `server` は `workspace:*` で参照しています。
 
 ## 必要なもの
 
@@ -62,8 +62,8 @@ pnpm install
 パッケージごとに実行するもの:
 
 ```sh
-pnpm --filter @nyarcade/mcp-app dev     # ビューだけを Vite で開く
-pnpm --filter @nyarcade/mcp-app build   # dist/index.html を作る
+pnpm --filter @alterneko/mcp-app dev     # ビューだけを Vite で開く
+pnpm --filter @alterneko/mcp-app build   # dist/index.html を作る
 ```
 
 設定は `.oxlintrc.json` と `.oxfmtrc.json` にあります。Markdown は oxfmt の対象から外しています。

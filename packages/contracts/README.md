@@ -1,4 +1,4 @@
-# @nyarcade/contracts (Task Force C)
+# @alterneko/contracts (Task Force C)
 
 A (`apps/mcp-app`) と B (`server`) が共通で使う型、zod のスキーマ、fixture です。ここが変わると A と B の両方に影響するので、変えるときは両方の担当者にレビューを頼んでください。
 

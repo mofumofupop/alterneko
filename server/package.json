@@ -1,5 +1,5 @@
 {
-  "name": "@nyarcade/server",
+  "name": "@alterneko/server",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,7 +11,7 @@
   "dependencies": {
     "@modelcontextprotocol/hono": "2.0.2",
     "@modelcontextprotocol/server": "2.5.0",
-    "@nyarcade/contracts": "workspace:*",
+    "@alterneko/contracts": "workspace:*",
     "hono": "4.13.24",
     "zod": "4.6.7"
   },
