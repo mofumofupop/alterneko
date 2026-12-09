@@ -384,3 +384,12 @@ crashlytics-build.properties
 /[Aa]ssets/[Ss]treamingAssets/aa/*
 
 # End of https://www.toptal.com/developers/gitignore/api/python,unity,node
+
+# Cloudflare
+.cloudflare/
+.wrangler/
+.dev.vars*
+!.dev.vars.example
+
+# VRoid source files are not for public distribution (docs/context.md)
+*.vroid

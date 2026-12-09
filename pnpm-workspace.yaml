@@ -1,0 +1,18 @@
+packages:
+  - apps/*
+  - server
+  - packages/*
+
+allowBuilds:
+  esbuild: true
+  workerd: true
+
+minimumReleaseAgeExclude:
+  - "@cloudflare/build-output-utils"
+  - "@cloudflare/config"
+  - "@cloudflare/runtime-types"
+  - "@cloudflare/vite-plugin"
+  - "@modelcontextprotocol/core"
+  - "@modelcontextprotocol/server"
+  - cf
+  - miniflare
