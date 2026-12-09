@@ -1,7 +1,6 @@
 import * as z from "zod/v4";
 
-// An encounter that ends with no discovery is not an error: it is a completed
-// encounter whose discoveries array is empty.
+// 発見がないまま終わった出会いはエラーではない。discoveries が空の配列の、完了した出会いとして表す。
 export const ContractErrorSchema = z.strictObject({
   code: z.enum([
     "no_encounter",

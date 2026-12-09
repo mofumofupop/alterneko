@@ -8,7 +8,7 @@ export const AvatarPresetSchema = z.strictObject({
 });
 export type AvatarPreset = z.infer<typeof AvatarPresetSchema>;
 
-/** Server-only. `ownerId` is the internal auth ID and must never reach another user or the MCP App. */
+/** サーバーだけが持つ。`ownerId` は内部の認証 ID なので、ほかのユーザーや MCP App に渡してはいけない。 */
 export const InternalAvatarSchema = z.strictObject({
   avatarId: z.string().min(1),
   ownerId: z.string().min(1),

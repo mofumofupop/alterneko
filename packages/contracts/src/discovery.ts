@@ -1,6 +1,6 @@
 import * as z from "zod/v4";
 
-/** Whether the evidence was checked. It does not say whether the finding was new to its owner. */
+/** 根拠を確かめたかどうか。持ち帰った本人にとって新しい情報だったかどうかは表さない。 */
 export const VerificationSchema = z.enum([
   "unverified",
   "supported",

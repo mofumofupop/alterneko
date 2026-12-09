@@ -2,14 +2,14 @@ import { createMcpHonoApp } from "@modelcontextprotocol/hono";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { createNyarcadeMcpServer } from "./mcp/server.ts";
 
-// createMcpHonoApp returns an untyped Hono app but sets this variable in its JSON body middleware.
+// createMcpHonoApp が返す Hono アプリは型が付いていないが、JSON ボディのミドルウェアがこの変数をセットする。
 declare module "hono" {
   interface ContextVariableMap {
     parsedBody: unknown;
   }
 }
 
-// The default Host/Origin check only allows localhost and would reject the workers.dev host.
+// 既定の Host と Origin の検証は localhost しか許可しないので、workers.dev のホストが拒否される。
 const app = createMcpHonoApp({ host: "public" });
 
 const mcpHandler = createMcpHandler(createNyarcadeMcpServer, {

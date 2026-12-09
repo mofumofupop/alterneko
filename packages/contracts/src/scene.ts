@@ -3,15 +3,14 @@ import { AvatarPresetSchema } from "./avatar.ts";
 import { DiscoverySchema } from "./discovery.ts";
 import { WorldEventSchema } from "./event.ts";
 
-// The earlier draft of this DTO left encounterId, forAvatarId and createdAt out of
-// its discoveries. Whether that is a deliberate view or an omission is undecided.
+// 元の案 (docs/context.md 5-4) では discoveries から encounterId、forAvatarId、createdAt が抜けている。意図して除いたのか書き漏れなのかは未決。
 const SceneDiscoverySchema = DiscoverySchema.omit({
   encounterId: true,
   forAvatarId: true,
   createdAt: true,
 });
 
-/** What the MCP App needs to replay one encounter, built by the server for one viewer. */
+/** MCP App が 1 回の出会いを再生するためのデータ。サーバーが閲覧者ごとに組み立てる。 */
 export const EncounterSceneSchema = z.strictObject({
   schemaVersion: z.literal("1.0"),
   encounterId: z.string().min(1),
