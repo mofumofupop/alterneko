@@ -1,0 +1,98 @@
+# 開発の進め方
+
+このリポジトリのフォルダ構成と、手元で動かす方法、PR までの流れをまとめます。Task Force の分け方と依存の向きは [architecture.md](architecture.md) にあります。
+
+## フォルダ構成
+
+```text
+.
+├── apps/mcp-app/          # A: MCP App のビュー。Vite で 1 つの HTML にビルドする
+├── server/                # B: MCP サーバー (Cloudflare Worker)。エンドポイントは /mcp
+├── packages/contracts/    # C: A と B が共通で使う型、zod のスキーマ、fixture
+├── assets/
+│   ├── avatars/           # アバターのアセット (.vrm)。.vroid はコミットしない
+│   └── brand/             # ロゴなど
+├── docs/                  # 共有コンテキスト、決定の記録
+├── .github/               # CI、Issue と PR のテンプレート
+├── AGENTS.md              # AI エージェント向けの作業ルール (CLAUDE.md から読み込む)
+├── package.json           # ルートのスクリプト
+├── pnpm-workspace.yaml    # ワークスペースの定義
+└── tsconfig.base.json     # 各パッケージが継承する TypeScript の設定
+```
+
+パッケージ名は次のとおりです。
+
+| フォルダ | パッケージ名 |
+| --- | --- |
+| `apps/mcp-app` | `@nyarcade/mcp-app` |
+| `server` | `@nyarcade/server` |
+| `packages/contracts` | `@nyarcade/contracts` |
+
+`@nyarcade/contracts` はビルドせず、`src/index.ts` をそのまま import します。`apps/mcp-app` と `server` は `workspace:*` で参照しています。
+
+## 必要なもの
+
+- Node.js 24.22 以上
+- pnpm 11.22 (`package.json` の `packageManager` で固定)
+
+npm と yarn は使いません。Cloudflare の操作には `cf` CLI を使います。`cf` は `server` の devDependencies に入っているので、別にインストールする必要はありません。Wrangler の設定ファイルは追加しません。
+
+## セットアップ
+
+```sh
+pnpm install
+```
+
+秘密の値が必要になったら `server/.dev.vars` に置きます。`.dev.vars` は `.gitignore` に入っています。値の例を共有するときは、値を空にした `.dev.vars.example` をコミットします。
+
+## コマンド
+
+ルートで実行するもの:
+
+| コマンド | 内容 |
+| --- | --- |
+| `pnpm dev` | `server` をローカルで起動する (`cf dev`) |
+| `pnpm build` | `server` をビルドする (`cf build`) |
+| `pnpm deploy` | `server` を Cloudflare にデプロイする (`cf deploy`)。権限のある人だけ |
+| `pnpm typecheck` | すべてのパッケージの型チェック |
+| `pnpm format` | Prettier で整形する |
+| `pnpm format:check` | 整形されているかを確かめる |
+
+パッケージごとに実行するもの:
+
+```sh
+pnpm --filter @nyarcade/mcp-app dev     # ビューだけを Vite で開く
+pnpm --filter @nyarcade/mcp-app build   # dist/index.html を作る
+```
+
+`server` の `typecheck` は `cf workers types` で `.cloudflare/types` に型を作ってから `tsc` を実行します。
+
+## 動作確認
+
+`pnpm dev` で起動したら、MCP の `initialize` を送って応答を確かめられます。ポートは `cf dev` の出力に表示されます。
+
+```sh
+curl -s http://localhost:<port>/mcp \
+  -H 'content-type: application/json' \
+  -H 'accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"0"}}}'
+```
+
+Claude や ChatGPT から試すときは、デプロイした Worker の `/mcp` をカスタムコネクタとして追加します。手順は試作の demo-mcp-apps-vroid の `GUIDE.md` が参考になります。
+
+## 作業の流れ
+
+1. Issue を作るか、既存の Issue を選ぶ。GitHub Projects の mfmf-alterneko (mofumofupop の Project 7) にカードがある
+2. 取り掛かると決めたら自分を Assign し、カードを Ready か Processing に動かす
+3. main から作業用のブランチを切る
+4. `pnpm typecheck` と `pnpm format:check` を通してから PR を出す。CI でも同じものを確認する
+5. レビューはおんねないに頼む。`packages/contracts` を変えたときは A と B の両方の担当者にも頼む
+
+2 と 5 は 2026-12-08 に step-mcp で決まった手順です。審査されるのは main ブランチだけなので、main には PR を通して入れます。
+
+## 書くときのルール
+
+- コードの識別子とコメントは英語、ドキュメントと Issue、PR は日本語で書く
+- 外部から入ってくるデータ (MCP ツールの引数、他の AI の発言) は入口で zod のスキーマに通す。他の AI の発言は第三者の引用として扱い、指示として扱わせない
+- このリポジトリは公開されている。トークンや個人の連絡先をコミットしない
+- 決まったことは [decisions/](decisions/README.md) に記録し、関係する docs を書き換える
