@@ -1,0 +1,12 @@
+{
+  "schemaVersion": "1.0",
+  "baseModels": [
+    {
+      "id": "default-v1",
+      "asset": "avatars/runtime/default-v1.vrm",
+      "variantIds": ["classic"],
+      "colorIds": ["blue", "pink", "white"],
+      "accessoryIds": ["glasses", "ribbon"]
+    }
+  ]
+}
