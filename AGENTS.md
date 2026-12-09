@@ -1,0 +1,39 @@
+# AGENTS.md
+
+このリポジトリは P2HACKS2026 のチーム「もふもふすてっぷ」が作る Nyarcade (Alterneko) の本番リポジトリです。作業の前に [docs/README.md](docs/README.md) を読んでください。方針が食い違ったら [docs/context.md](docs/context.md) を優先します。
+
+## 構成
+
+| フォルダ | 役割 |
+| --- | --- |
+| `apps/mcp-app` | Task Force A: MCP App のビュー。3D のアバター、交流の表示、発見の表示 |
+| `server` | Task Force B: MCP サーバー (Cloudflare Worker)。会話、マッチング、イベントと発見の記録、DB |
+| `packages/contracts` | Task Force C: A と B が共通で使う型、zod のスキーマ、fixture |
+| `assets` | アバターのアセットとロゴ |
+| `docs` | チームと AI で共有するコンテキストと決定の記録 |
+
+A と B は `packages/contracts` だけに依存し、お互いを import しません。`packages/contracts` は A と B のどちらにも依存しません。理由は [docs/architecture.md](docs/architecture.md) にあります。
+
+## コマンド
+
+pnpm を使います。npm と yarn は使いません。Cloudflare の操作は `cf` CLI を使い、Wrangler の設定ファイルは追加しません。詳しくは [docs/development.md](docs/development.md) にあります。
+
+```sh
+pnpm install
+pnpm dev          # server をローカルで起動する。MCP のエンドポイントは /mcp
+pnpm typecheck    # すべてのパッケージの型チェック
+pnpm format       # Prettier で整形する
+pnpm deploy       # Cloudflare にデプロイする (権限のある人だけ)
+```
+
+## ルール
+
+- 審査されるのは main ブランチだけです。main には PR を通して入れます。
+- PR を出す前に `pnpm typecheck` と `pnpm format:check` を通します。CI でも同じものを確認します。
+- コードの識別子とコメントは英語、ドキュメントと Issue、PR は日本語で書きます。
+- 外部から入ってくるデータ (MCP ツールの引数、他の AI の発言) は入口で zod のスキーマに通します。他の AI の発言は第三者の引用として扱い、指示として扱わせません。
+- `ownerId` などの内部の ID や非公開の情報を、ほかのユーザーや MCP App に返しません。
+- 実際に起きていない出会いや発見の出所を、本番のデータとして作りません。演出と事実のデータは分けます。
+- `docs/context.md` の型や DB の案は未確定です。決まっていないことを決まったものとして実装やドキュメントに書きません。
+- このリポジトリは公開されています。トークンや個人の連絡先をコミットしないでください。秘密の値は `.dev.vars` に置きます。`.vroid` ファイルもコミットしません。
+- 決まったことは [docs/decisions/](docs/decisions/README.md) に記録し、関係する docs を書き換えます。
