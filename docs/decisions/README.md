@@ -2,6 +2,13 @@
 
 議論で決めたことを、あとから理由ごと追えるように短く残します。1 つの決定につき 1 ファイルで、`NNN-短い名前.md` (例: `001-avatar-identity.md`) という名前にします。
 
+| ADR | 内容 | ステータス |
+| --- | --- | --- |
+| [001](001-id-format.md) | ID は接頭辞付きの文字列にし、brand で型を分ける | Proposed |
+| [002](002-encounter-scene-per-viewer.md) | EncounterScene は閲覧者ごとに組み立てる | Proposed |
+| [003](003-contract-tests.md) | 契約テストは Vitest で fixture を検証する | Proposed |
+| [004](004-avatar-manifest.md) | 使えるプリセットは静的なマニフェストで決める | Proposed |
+
 書き方は context.md 13 の案に合わせます。
 
 ```md
