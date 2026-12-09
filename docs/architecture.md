@@ -66,7 +66,7 @@ C は「DB 担当に任せる作業」ではなく、全員で最初に設計し
 - Hono、`@modelcontextprotocol/server` と `@modelcontextprotocol/hono`
 - zod (`zod/v4`)
 - Vite と `vite-plugin-singlefile` (MCP App のビューを 1 つの HTML にする)
-- pnpm workspaces、TypeScript 7、Prettier
+- pnpm workspaces、TypeScript 7、oxlint、oxfmt
 
 候補 (未決):
 

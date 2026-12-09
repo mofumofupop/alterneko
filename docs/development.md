@@ -55,7 +55,8 @@ pnpm install
 | `pnpm build` | `server` をビルドする (`cf build`) |
 | `pnpm deploy` | `server` を Cloudflare にデプロイする (`cf deploy`)。権限のある人だけ |
 | `pnpm typecheck` | すべてのパッケージの型チェック |
-| `pnpm format` | Prettier で整形する |
+| `pnpm lint` | oxlint で静的解析する |
+| `pnpm format` | oxfmt で整形する |
 | `pnpm format:check` | 整形されているかを確かめる |
 
 パッケージごとに実行するもの:
@@ -64,6 +65,8 @@ pnpm install
 pnpm --filter @nyarcade/mcp-app dev     # ビューだけを Vite で開く
 pnpm --filter @nyarcade/mcp-app build   # dist/index.html を作る
 ```
+
+設定は `.oxlintrc.json` と `.oxfmtrc.json` にあります。Markdown は oxfmt の対象から外しています。
 
 `server` の `typecheck` は `cf workers types` で `.cloudflare/types` に型を作ってから `tsc` を実行します。
 
@@ -85,7 +88,7 @@ Claude や ChatGPT から試すときは、デプロイした Worker の `/mcp` 
 1. Issue を作るか、既存の Issue を選ぶ。GitHub Projects の mfmf-alterneko (mofumofupop の Project 7) にカードがある
 2. 取り掛かると決めたら自分を Assign し、カードを Ready か Processing に動かす
 3. main から作業用のブランチを切る
-4. `pnpm typecheck` と `pnpm format:check` を通してから PR を出す。CI でも同じものを確認する
+4. `pnpm typecheck`、`pnpm lint`、`pnpm format:check` を通してから PR を出す。CI でも同じものを確認する
 5. レビューはおんねないに頼む。`packages/contracts` を変えたときは A と B の両方の担当者にも頼む
 
 2 と 5 は 2026-12-08 に step-mcp で決まった手順です。審査されるのは main ブランチだけなので、main には PR を通して入れます。

@@ -11,11 +11,13 @@
     "build": "pnpm --filter @nyarcade/server build",
     "deploy": "pnpm --filter @nyarcade/server deploy",
     "typecheck": "pnpm -r typecheck",
-    "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "lint": "oxlint",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check"
   },
   "devDependencies": {
-    "prettier": "3.10.2",
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
     "typescript": "7.0.2"
   }
 }

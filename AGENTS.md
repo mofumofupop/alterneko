@@ -22,14 +22,15 @@ pnpm を使います。npm と yarn は使いません。Cloudflare の操作は
 pnpm install
 pnpm dev          # server をローカルで起動する。MCP のエンドポイントは /mcp
 pnpm typecheck    # すべてのパッケージの型チェック
-pnpm format       # Prettier で整形する
+pnpm lint         # oxlint で静的解析する
+pnpm format       # oxfmt で整形する
 pnpm deploy       # Cloudflare にデプロイする (権限のある人だけ)
 ```
 
 ## ルール
 
 - 審査されるのは main ブランチだけです。main には PR を通して入れます。
-- PR を出す前に `pnpm typecheck` と `pnpm format:check` を通します。CI でも同じものを確認します。
+- PR を出す前に `pnpm typecheck`、`pnpm lint`、`pnpm format:check` を通します。CI でも同じものを確認します。
 - コードの識別子とコメントは英語、ドキュメントと Issue、PR は日本語で書きます。
 - 外部から入ってくるデータ (MCP ツールの引数、他の AI の発言) は入口で zod のスキーマに通します。他の AI の発言は第三者の引用として扱い、指示として扱わせません。
 - `ownerId` などの内部の ID や非公開の情報を、ほかのユーザーや MCP App に返しません。
