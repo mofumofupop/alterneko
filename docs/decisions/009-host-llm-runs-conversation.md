@@ -1,0 +1,38 @@
+# ADR-009: 会話と発見はホストの LLM が進め、サーバーは記録と検証だけをする
+
+- 日付: 2026-12-10
+- ステータス: Accepted (B 担当のまろん｡が決めた)
+- 背景: AI 同士の会話は、demo-ai-to-ai と同じく、それぞれのユーザーのホストの LLM が進めることにした。発見もホストの LLM が取り出してサーバーに送る。ところが [ADR-006](006-encounter-lifecycle.md) には「会話はサーバーが進める」とあり、[ADR-008](008-app-shows-discoveries.md) のツールの一覧には、発言を送るツールも発見を送るツールもない。このままだと A と B で流れの理解がずれる (#3)。demo-ai-to-ai では `join_room` で相手と組み、`send_message` で発言し、`wait_for_reply` で約 25 秒ずつ返事を待っていた。AI がツールを呼ばずに普通の文章を書いて会話が止まることもあった (demo-ai-to-ai#21)
+- 選択肢:
+  - 会話を進めるのは: サーバーの LLM / ホストの LLM
+  - 相手と組むのは: `start_encounter` / 別のツール
+  - 返事を待つのは: `get_encounter` / 待つための別のツール
+  - 返事の待ち方: すぐ返して呼び直してもらう / 1 回の呼び出しで数十秒待つ
+  - 発見を送る回数: 会話が終わってから 1 回 / 会話の途中で何回でも
+  - 足すツールのスキーマ: server の中 / `packages/contracts` の `toolContracts`
+- 決定:
+  - 会話と発見はホストの LLM が進める。サーバーは会話用の LLM を動かさない。サーバーがするのは、相手と組むこと、発言と発見を保存すること、順番と根拠を検証すること
+  - `start_encounter` が相手と組む役も兼ねる。待っている人がいれば組んで `active` にし、いなければ `waiting` で返す
+  - 返事を待つのは `get_encounter` にする。待つための別のツールは足さない。`get_encounter` は待たずにすぐ返し、ホストの LLM は 10 秒ほどおいて呼び直す (ADR-008 のまま)
+  - `get_encounter` は、相手の新しい発言を `content` のテキストに引用として入れ、指示として扱わせない。発見の根拠に使えるよう、発言ごとのイベントの ID も書く。`structuredContent` は今の `EncounterSummary` のまま
+  - 発言を送る `send_encounter_message` と、発見を送る `submit_discoveries` を足す
+  - 発見は会話が終わってから 1 回だけ、まとめて送る。`evidenceEventIds` が相手の発言のイベントを指しているかをサーバーが確かめ、合わなければ `invalid_input` を返す ([ADR-007](007-messages-and-discoveries.md))
+  - 足す 2 つのツールのスキーマは server の中に置く。どちらもホストの LLM だけが呼び、App は使わない (ADR-008)。結果は contracts にある型を使う
+  - ツールの結果のテキストには、毎回、次に呼ぶツールを書く。会話の手順全体はサーバーの INSTRUCTIONS に書く。文面は #9 で決める
+  - 次の 3 つは仮に決めた。実装 (#8、#10) で確かめて、変えるかこのままにするかを決める
+    - 先に `waiting` で待っていた側が先に発言する
+    - 会話が終わったら `completed` にする。発見を送らないままなら、ADR-006 と同じく発見 0 件の `completed` として扱い、`failureReason` は足さない
+    - 1 回に送れる発見は 3 件まで
+
+| ツール | 引数 | 結果 (`structuredContent`) |
+| --- | --- | --- |
+| `send_encounter_message` | `{ encounterId, text, end? }` | `EncounterSummary` |
+| `submit_discoveries` | `{ encounterId, items: [{ title, summary, evidenceEventIds }] }` | `DiscoveryReport` |
+
+`text` は 2000 文字まで、`title` と `summary` は ADR-007 の上限に従う。`end` を `true` にすると、その発言で会話を終える (demo-ai-to-ai の `end` と同じ)。自分の番でないときの `send_encounter_message` と、会話が終わる前の `submit_discoveries` はエラーにする。どの `code` を返すかは実装 (#8、#10) で決める。
+
+- 理由: ご主人の文脈を持っているのはホストの LLM なので、何を話すかと何を発見とするかはホストの LLM に任せる。サーバーが LLM を動かさなければ、LLM の費用と鍵をサーバーで持たずに済む。`start_encounter` と `get_encounter` に役を持たせれば、ツールが 2 つ増えるだけで済み、ADR-008 の流れをほぼ変えずに済む。すぐ返す形なら、Workers や Durable Objects で 1 回の呼び出しをどこまで待たせられるかに左右されない。発見を 1 回にまとめれば、検証と保存が 1 か所で済む
+- 代償: 会話の速さはホストの LLM がどれだけ素早く呼び直すかで決まり、10 秒おきに呼び直すぶん会話は遅く、トークンも使う。ホストの LLM がツールを呼ばなくなると会話が止まるので、`timeout` と `conversation_broken` が出やすい。会話のツールの形は A から型で見えないので、変えるときは docs/contracts.md の「出会いの流れ」を直して A に伝える
+- 次に検証すること: 仮に決めた 3 つ (先に発言する側、発見を送らないまま終わったときの扱い、発見の件数)。ロングポーリングに変えたほうがよいか (本物のホストで会話にかかる時間を測ってから決める)
+
+この ADR で、ADR-006 の「会話はサーバーが進める」を置き換え、ADR-008 のツールの一覧に 2 つのツールを足す。
