@@ -10,7 +10,7 @@
   - ホストの LLM が状態を取り直す間隔: 5 秒 / 10 秒 / 30 秒
 - 決定:
   - App は `waiting` と `active` のあいだは開かない。ホストの LLM がテキストで進み具合を伝える
-  - 出会いが終わると、ホストの LLM が `get_discoveries` で発見を取り、それぞれがご主人にどう関係するかを書いて `show_discoveries` に渡す。サーバーは渡された発見が閲覧者のものかを確かめ、発見の内容と相手の外見を合わせた `DiscoveryCollection` を返す。App はこの結果だけを読む。閲覧者本人の外見 (`viewerAvatar`) もこの結果に入れる (#30、[ADR-015](015-app-welcome-home.md))。いつの時点の外見にするかは仮で、呼んだ時点のものにしている
+  - 出会いが終わると、ホストの LLM が `get_discoveries` で発見を取り、それぞれがご主人にどう関係するかを書いて `show_discoveries` に渡す。サーバーは渡された発見が閲覧者のものかを確かめ、発見の内容と相手の外見を合わせた `DiscoveryCollection` を返す。App はこの結果だけを読む。閲覧者本人の外見 (`viewerAvatar`) もこの結果に入れる (#30、[ADR-015](015-app-welcome-home.md))。本人の外見は仮で、呼んだ時点のものにしている。相手の外見は出会ったときのもの ([ADR-018](018-partner-appearance-at-encounter.md))
   - 発見が 0 件のとき、`failed` と `canceled` のときは App を開かない。ホストの LLM がテキストで伝える
   - 外見はマニフェストに並べた名前付きのプリセット 1 つで表す。ホストの LLM は `label` を読んで選ぶ。App には外見を変える UI を置かない
   - App はどのツールも呼ばない。すべてのツールの `_meta.ui.visibility` を `["model"]` にする
