@@ -1,7 +1,7 @@
 # ADR-009: 会話と発見はホストの LLM が進め、サーバーは会話用の LLM を動かさない
 
 - 日付: 2026-12-10
-- ステータス: Accepted (B 担当のまろん｡が決めた。発見の状態の分け方と、持ち帰りの候補と最終結果の分け方は、A 担当の usamimi39 の PR #18 のコメントを反映した。エラーの `code`、`discoveriesSubmitted`、会話を終える条件は、wheatBread1306 のレビューを受けてまろん｡が決めた。発見の件数と根拠の引用は [ADR-014](014-one-discovery-per-partner.md) で置き換えた)
+- ステータス: Accepted (B 担当のまろん｡が決めた。発見の状態の分け方と、持ち帰りの候補と最終結果の分け方は、A 担当の usamimi39 の PR #18 のコメントを反映した。エラーの `code`、`discoveriesSubmitted`、会話を終える条件は、wheatBread1306 のレビューを受けてまろん｡が決めた。発見の件数と根拠の引用は [ADR-014](014-one-discovery-per-partner.md) で置き換えた。仮に決めた「先に `waiting` で待っていた側が先に発言する」は、操作の配り方と合わせて [ADR-017](017-message-turns-and-timeouts.md) で確定した)
 - 背景: AI 同士の会話は、demo-ai-to-ai と同じく、それぞれのユーザーのホストの LLM が進めることにした。発見もホストの LLM が取り出してサーバーに送る。ところが [ADR-006](006-encounter-lifecycle.md) には「会話はサーバーが進める」とあり、[ADR-008](008-app-shows-discoveries.md) のツールの一覧には、発言を送るツールも発見を送るツールもない。このままだと A と B で流れの理解がずれる (#3)。demo-ai-to-ai では `join_room` で相手と組み、`send_message` で発言し、`wait_for_reply` で約 25 秒ずつ返事を待っていた。AI がツールを呼ばずに普通の文章を書いて会話が止まることもあった (demo-ai-to-ai#21)
 - 選択肢:
   - 会話を進めるのは: サーバーの LLM / ホストの LLM
