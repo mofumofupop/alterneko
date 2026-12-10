@@ -48,7 +48,7 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 
 ## ツール
 
-ツールの一覧は [ADR-008](decisions/008-app-shows-discoveries.md) と [ADR-009](decisions/009-host-llm-runs-conversation.md) にあります。サーバーは `toolContracts` のスキーマを `registerTool` の `inputSchema` と `outputSchema` に渡します。会話のツール (`send_encounter_message` と `submit_discoveries`) の引数のスキーマは server の中に置き、結果には contracts の型を使います。
+ツールの一覧は [ADR-008](decisions/008-app-shows-discoveries.md) と [ADR-009](decisions/009-host-llm-runs-conversation.md) にあります。サーバーは `toolContracts` のスキーマを `registerTool` の `inputSchema` と `outputSchema` に渡します。会話のツール (`send_encounter_message` と `submit_discoveries`) は例外で、`toolContracts` に入れず、引数のスキーマを server の中に置きます。App が使わないツールなので、B だけで変えられるようにするためです。結果には contracts の型 (`EncounterSummary` と `DiscoveryReport`) を使います。送れない状態のときに返す `code` は [ADR-009](decisions/009-host-llm-runs-conversation.md) にあります。
 
 - どのツールもホストの LLM だけが呼ぶ。`_meta.ui.visibility` は `["model"]` にする。App はツールを呼ばない
 - App を開くのは `show_discoveries` だけで、`_meta.ui.resourceUri` は `DISCOVERIES_APP_URI` (`ui://alterneko/discoveries`)。App は自分を開いたツールの結果だけを読み、ツールの引数は読まない
@@ -64,9 +64,9 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 
 1. ホストの LLM が `start_encounter` を呼ぶ。待っている人がいればサーバーが組んで `active` にし、いなければ相手を待たずに `waiting` の `EncounterSummary` を返す ([ADR-006](decisions/006-encounter-lifecycle.md))
 2. ホストの LLM は 10 秒ほど待って `get_encounter` を呼び直す。`get_encounter` は待たずにすぐ返し、自分の番のあいだは、`content` のテキストに相手の最後の発言を引用として、発言のイベントの ID と、次に呼ぶツールを毎回入れる。何度呼んでも同じ結果になる。ホストの LLM は進み具合をご主人に伝える。`turnCount` はそこまでに交わした発言の数
-3. 自分の番になったら、ホストの LLM が `send_encounter_message` で発言を送る (2000 文字まで)。最後の発言では `end` を `true` にする。2 と 3 を会話が終わるまで繰り返す
+3. 自分の番になったら、ホストの LLM が `send_encounter_message` で発言を送る (2000 文字まで)。会話は両方の発言を合わせて 7 通目で終わる。それより前に終えるときは、自分の番に `end` を `true` にして送る。2 と 3 を会話が終わるまで繰り返す
 4. 会話が終わったら、ホストの LLM が相手の発言から発見を取り出し、`submit_discoveries` で 1 回だけ送る。送るのは持ち帰りの候補で、0 件以上。発見がないときも `items: []` で送る。どの発見にも根拠となる相手の発言が要る。`evidenceEventIds` は相手の発言のイベントを指す。会話が終わったあとの `get_encounter` のテキストには、相手の発言の一覧とイベントの ID がすべて入るので、ID はそこから取り直せる
-5. `submit_discoveries` の結果か `get_discoveries` で、閲覧者が持ち帰った発見を取る。`get_encounter` と `get_discoveries` のテキストには、閲覧者が発見を送ったかどうかが入る。送り終えるまでは「発見なし」と判断しない
+5. `submit_discoveries` の結果か `get_discoveries` で、閲覧者が持ち帰った発見を取る。閲覧者が発見を送ったかどうかは、`get_encounter` の `discoveriesSubmitted` とテキストで分かる。送り終えるまでは「発見なし」と判断しない
 6. 発見があれば、ホストの LLM がそれぞれがご主人にどう関係するかを書き、`show_discoveries` に `discoveryId` と `relevance` を渡す。これがユーザーに届ける最終結果で、1〜3 件ほどにまとめる。App が開いて一覧を見せる
 7. 発見をまだ送っていないとき、送った発見が 0 件のとき、`failed` と `canceled` のときは App を開かず、ホストの LLM がテキストで伝える。会話が終わったこと (`completed`) と、持ち帰る発見が決まったことは別に扱う ([ADR-009](decisions/009-host-llm-runs-conversation.md) の表)
 
@@ -74,11 +74,11 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 | --- | --- |
 | `waiting` | 相手を探している。`participants` は閲覧者だけ |
 | `active` | 会話の途中 |
-| `completed` | 会話が終わった。発見がなくてもエラーにしない |
+| `completed` | 会話が終わった。閲覧者が発見を送ったかどうかは `discoveriesSubmitted` で分かる。発見がなくてもエラーにしない |
 | `failed` | 失敗した。`failureReason` (`no_partner`、`timeout`、`conversation_broken`) が入る |
 | `canceled` | 本人が取りやめた |
 
-`endedAt` は `completed`、`failed`、`canceled` のときだけ、`failureReason` は `failed` のときだけ入ります。
+`endedAt` は `completed`、`failed`、`canceled` のときだけ、`failureReason` は `failed` のときだけ、`discoveriesSubmitted` は `completed` のときだけ入ります。
 
 ## DiscoveryCollection
 

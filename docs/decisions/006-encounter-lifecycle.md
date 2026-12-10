@@ -1,7 +1,7 @@
 # ADR-006: 出会いの状態の移り方と失敗の理由
 
 - 日付: 2026-12-10
-- ステータス: Accepted (B 担当のまろん｡が決めた)。App が状態を取り直す部分は [ADR-008](008-app-shows-discoveries.md) で、ホストの LLM が `get_encounter` で取り直す形に変えた。「会話はサーバーが進める」は [ADR-009](009-host-llm-runs-conversation.md) で、ホストの LLM が進める形に変えた
+- ステータス: Accepted (B 担当のまろん｡が決めた)。App が状態を取り直す部分は [ADR-008](008-app-shows-discoveries.md) で、ホストの LLM が `get_encounter` で取り直す形に変えた。「会話はサーバーが進める」は [ADR-009](009-host-llm-runs-conversation.md) で、ホストの LLM が進める形に変えた。ADR-009 で、発見がないまま終わった出会いは `discoveriesSubmitted` で見分ける形に変え、`ContractError` の `code` に 4 つを足した
 - 背景: `start_encounter` が相手を待つのか、会話のイベントをいつ保存するのかで、A の `active` の画面とポーリングの有無が変わる。demo-ai-to-ai では、AI がツールを呼ばずに普通の文章を書いて会話が切れることがあり (#21)、Room の Durable Object が 10 秒ほどリクエストを受けないと会話を失うことも分かった
 - 選択肢:
   - `start_encounter` の戻り方: すぐ `waiting` を返す / 会話が終わるまで待つ
