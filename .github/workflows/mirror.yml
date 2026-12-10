@@ -1,0 +1,26 @@
+name: Mirror
+
+on:
+  push:
+  delete:
+  workflow_dispatch:
+
+concurrency:
+  group: mirror
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    # このファイルはミラー先の p2hacks2026/pre-04 にもコピーされるので、元のリポジトリでだけ動かす
+    if: github.repository == 'mofumofupop/alterneko'
+    runs-on: ubuntu-latest
+    steps:
+      - name: ミラー先に全ブランチとタグを反映する
+        env:
+          MIRROR_TOKEN: ${{ secrets.MIRROR_TOKEN }}
+        run: |
+          git clone --bare "https://github.com/${GITHUB_REPOSITORY}.git" source.git
+          cd source.git
+          # --mirror は GitHub が拒否する refs/pull/* まで送るので、ブランチとタグだけを指定する
+          git push --prune "https://x-access-token:${MIRROR_TOKEN}@github.com/p2hacks2026/pre-04.git" \
+            '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*'

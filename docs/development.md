@@ -30,6 +30,18 @@
 
 `@alterneko/contracts` はビルドせず、`src/index.ts` をそのまま import します。`apps/mcp-app` と `server` は `workspace:*` で参照しています。
 
+## リポジトリ
+
+開発は [mofumofupop/alterneko](https://github.com/mofumofupop/alterneko) で行います。Issue、PR、Projects もこちらを使います。
+
+[p2hacks2026/pre-04](https://github.com/p2hacks2026/pre-04) は P2HACKS2026 に提出するためのミラーです。alterneko に push したりブランチを消したりすると、`.github/workflows/mirror.yml` が全ブランチとタグを pre-04 に上書きで反映します。コミットはそのまま送るので、SHA と author は両方で同じです。pre-04 に直接 push したコミットは次の反映で消えるので、pre-04 には push しません。
+
+ミラーは alterneko の Secret `MIRROR_TOKEN` にある fine-grained personal access token で pre-04 に書き込みます。p2hacks2026 の org では deploy key が無効になっているためです。トークンの対象は pre-04 だけで、権限は Contents と Workflows の書き込みです。Workflows の権限がないと `.github/workflows/` を変えたコミットを送れません。トークンの期限が切れたらミラーの Action が失敗するので、作り直して `gh secret set MIRROR_TOKEN -R mofumofupop/alterneko` で登録し直します。
+
+```sh
+git clone https://github.com/mofumofupop/alterneko.git
+```
+
 ## 必要なもの
 
 - Node.js 24.22 以上
@@ -91,7 +103,7 @@ Claude や ChatGPT から試すときは、デプロイした Worker の `/mcp` 
 4. `pnpm typecheck`、`pnpm lint`、`pnpm format:check` を通してから PR を出す。CI でも同じものを確認する
 5. レビューはおんねないに頼む。`packages/contracts` を変えたときは A と B の両方の担当者にも頼む
 
-2 と 5 は 2026-12-08 に step-mcp で決まった手順です。審査されるのは main ブランチだけなので、main には PR を通して入れます。
+2 と 5 は 2026-12-08 に step-mcp で決まった手順です。審査されるのは pre-04 の main ブランチだけなので、main には PR を通して入れます。
 
 ## 書くときのルール
 
