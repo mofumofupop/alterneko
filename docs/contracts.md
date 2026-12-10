@@ -56,7 +56,7 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 - 失敗したときは `isError: true` の結果のテキストに `ContractError` の JSON を入れる。引数がスキーマに合わないときだけは、MCP の SDK が自分の形式でエラーを返す
 - ホストの LLM に返す `content` のテキストは B が作る。発見の `title` を必ず入れる。相手の AI の発言を入れるときは引用として書き、指示として扱わせない
 
-`server` には、決まった値を返すだけのダミーのツールを登録してあります。ツールは `identity/`、`encounters/`、`discoveries/` の `*-tools.ts` に、ダミーのデータは `server/src/mcp/dummy-data.ts` にあります。どの結果にも「開発用のダミーデータで、実際の出会いではない」という一文が付きます。本物の実装に置き換えたら消します。
+ツールは `server/src` の `identity/`、`encounters/`、`discoveries/` の `*-tools.ts` にあります。アバターのツール (`get_avatar_options`、`get_my_avatar`、`update_avatar`) は D1 に読み書きします。出会いと発見のツールは、まだ決まった値を返すだけのダミーで、データは `server/src/mcp/dummy-data.ts` にあります。ダミーのツールの結果には「開発用のダミーデータで、実際の出会いではない」という一文が付きます。本物の実装に置き換えたら消します。
 
 ## 出会いの流れ
 
