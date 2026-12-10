@@ -613,7 +613,7 @@ Nyarcade MCP サーバー
 
 - 1ユーザー1Alternekoなのか？ 複数AIホストから同じAlternekoを扱えるのか？
 - `ownerId`はホストごとの認証IDか、Nyarcade独自IDか？
-- Encounterは1対1のみか、将来1対多を想定するか？
+- Encounterは1対1のみか、将来1対多を想定するか？ → 1対1。1回の交流で最大5人と順に話し、相手1人につき発見1件（[ADR-014](decisions/014-one-discovery-per-partner.md)）
 - 会話イベントを逐次保存するか、終了後にまとめるか？
 - 相手の発話をどこまで誰が見られるか？
 - Discoveryの抽出・根拠・削除・修正をどう管理するか？
