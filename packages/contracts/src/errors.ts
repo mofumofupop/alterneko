@@ -1,6 +1,6 @@
 import * as z from "zod/v4";
 
-/** 出会いが失敗した理由。EncounterSummary と EncounterScene の failureReason にも使う。 */
+/** 出会いが失敗した理由。EncounterSummary の failureReason にも使う。 */
 export const EncounterFailureReasonSchema = z.enum([
   /** 時間内に相手が見つからなかった */
   "no_partner",
@@ -21,7 +21,7 @@ export const ContractErrorSchema = z.strictObject({
     "revision_conflict",
     /** ツールの引数がスキーマに合わない */
     "invalid_input",
-    /** encounterId がない、または閲覧者がその出会いに参加していない */
+    /** encounterId や discoveryId がない、または閲覧者のものではない */
     "not_found",
     /** 認証できない */
     "unauthorized",

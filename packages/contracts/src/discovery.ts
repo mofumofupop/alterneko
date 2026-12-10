@@ -22,8 +22,6 @@ export const DiscoverySchema = z.strictObject({
   forAvatarId: AvatarIdSchema,
   title: z.string().min(1).max(60),
   summary: z.string().min(1).max(400),
-  /** 持ち帰る本人とどう関係するか */
-  whyRelevant: z.string().min(1).max(200),
   /** だれの話から得たか */
   sourceAvatarId: AvatarIdSchema,
   /** どの発言から得たか。sourceAvatarId の公開した発言のイベントを指す */

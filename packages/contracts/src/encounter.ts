@@ -17,33 +17,6 @@ export const EncounterStatusSchema = z.enum([
 ]);
 export type EncounterStatus = z.infer<typeof EncounterStatusSchema>;
 
-type Lifecycle = {
-  status: EncounterStatus;
-  failureReason?: z.infer<typeof EncounterFailureReasonSchema>;
-};
-type LifecycleIssue = { path: PropertyKey[]; message: string };
-
-/** failureReason は failed のときだけ必須で、それ以外では入れない。EncounterScene でも使う。 */
-export const findFailureReasonIssues = ({
-  status,
-  failureReason,
-}: Lifecycle): LifecycleIssue[] => {
-  if (status === "failed" && failureReason === undefined) {
-    return [
-      { path: ["failureReason"], message: "failed には failureReason が要る" },
-    ];
-  }
-  if (status !== "failed" && failureReason !== undefined) {
-    return [
-      {
-        path: ["failureReason"],
-        message: "failureReason は failed のときだけ入れる",
-      },
-    ];
-  }
-  return [];
-};
-
 const EncounterParticipantSchema = z.strictObject({
   avatarId: AvatarIdSchema,
   displayName: DisplayNameSchema,
@@ -53,12 +26,12 @@ const isFinished = (status: EncounterStatus) =>
   status === "completed" || status === "failed" || status === "canceled";
 
 /**
- * 出会いの状態だけをまとめたもの。start_encounter の結果。
- * 会話の中身は入らないので、再生するときは get_encounter_scene で EncounterScene を取る。
+ * 出会いの状態と進み具合。start_encounter と get_encounter の結果。
+ * 会話の中身は入らない。発見は get_discoveries で取る。
  *
  * @example
  * const summary = EncounterSummarySchema.parse(result.structuredContent);
- * if (summary.status === "failed") showFailure(summary.failureReason);
+ * if (summary.status === "failed") reportFailure(summary.failureReason);
  */
 export const EncounterSummarySchema = z
   .strictObject({
@@ -66,26 +39,33 @@ export const EncounterSummarySchema = z
     status: EncounterStatusSchema,
     /** waiting のあいだは閲覧者 1 人だけが入る */
     participants: z.array(EncounterParticipantSchema).min(1),
+    /** ここまでに交わした発言の数。片方の AI の 1 回の発言を 1 と数える */
+    turnCount: z.number().int().nonnegative().optional(),
     startedAt: TimestampSchema,
     /** completed、failed、canceled のときだけ入れる */
     endedAt: TimestampSchema.optional(),
+    /** failed のときだけ入れる */
     failureReason: EncounterFailureReasonSchema.optional(),
   })
   .superRefine((summary, ctx) => {
-    const endedAtIssues =
-      isFinished(summary.status) === (summary.endedAt !== undefined)
-        ? []
-        : [
-            {
-              path: ["endedAt"],
-              message: "endedAt は終わった出会いにだけ入れる",
-            },
-          ];
-    for (const issue of [
-      ...findFailureReasonIssues(summary),
-      ...endedAtIssues,
-    ]) {
-      ctx.addIssue({ code: "custom", input: summary, ...issue });
+    if (isFinished(summary.status) !== (summary.endedAt !== undefined)) {
+      ctx.addIssue({
+        code: "custom",
+        input: summary,
+        path: ["endedAt"],
+        message: "endedAt は終わった出会いにだけ入れる",
+      });
+    }
+    if (
+      (summary.status === "failed") !==
+      (summary.failureReason !== undefined)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        input: summary,
+        path: ["failureReason"],
+        message: "failureReason は failed のときだけ入れる",
+      });
     }
   });
 export type EncounterSummary = z.infer<typeof EncounterSummarySchema>;

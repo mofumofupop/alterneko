@@ -1,74 +1,39 @@
 import * as z from "zod/v4";
-import { AvatarPresetSchema } from "./avatar.ts";
+import { AvatarPresetIdSchema } from "./avatar.ts";
 
-const BaseModelSchema = z.strictObject({
-  id: z.string().min(1),
+const AvatarPresetSchema = z.strictObject({
+  id: AvatarPresetIdSchema,
+  /** ホストの LLM が自然言語で外見を選ぶときに読む名前 */
+  label: z.string().min(1).max(60),
   /** assets/ からの相対パス。例: avatars/runtime/default-v1.vrm */
   asset: z.string().min(1),
-  variantIds: z.array(z.string().min(1)).min(1),
-  colorIds: z.array(z.string().min(1)).min(1),
+  colorId: z.string().min(1),
   accessoryIds: z.array(z.string().min(1)),
 });
 
-/** どのプリセットの ID がどのアセットに対応するか。assets/avatars/manifest.json の形 */
+/** 名前の付いた外見のプリセットの一覧。assets/avatars/manifest.json の形 */
 export const AvatarManifestSchema = z
   .strictObject({
-    schemaVersion: z.literal("1.0"),
-    baseModels: z.array(BaseModelSchema).min(1),
+    schemaVersion: z.literal("2.0"),
+    presets: z.array(AvatarPresetSchema).min(1),
   })
   .refine(
     (manifest) =>
-      new Set(manifest.baseModels.map((model) => model.id)).size ===
-      manifest.baseModels.length,
-    { message: "baseModels の id が重複している", path: ["baseModels"] },
+      new Set(manifest.presets.map((preset) => preset.id)).size ===
+      manifest.presets.length,
+    { message: "presets の id が重複している", path: ["presets"] },
   );
 export type AvatarManifest = z.infer<typeof AvatarManifestSchema>;
 
 /**
- * マニフェストで許可された組み合わせだけを通す AvatarPreset のスキーマを作る。
+ * マニフェストにあるプリセットの ID だけを通すスキーマを作る。
  *
  * @example
- * const PresetSchema = createAvatarPresetSchema(manifest);
- * const preset = PresetSchema.parse(input);
+ * const PresetIdSchema = createPresetIdSchema(manifest);
+ * const presetId = PresetIdSchema.parse(input.presetId);
  */
-export const createAvatarPresetSchema = (manifest: AvatarManifest) =>
-  AvatarPresetSchema.superRefine((preset, ctx) => {
-    const model = manifest.baseModels.find(
-      (candidate) => candidate.id === preset.baseModelId,
-    );
-    if (model === undefined) {
-      ctx.addIssue({
-        code: "custom",
-        input: preset,
-        path: ["baseModelId"],
-        message: `マニフェストにない baseModelId: ${preset.baseModelId}`,
-      });
-      return;
-    }
-    if (!model.variantIds.includes(preset.variantId)) {
-      ctx.addIssue({
-        code: "custom",
-        input: preset,
-        path: ["variantId"],
-        message: `${model.id} では使えない variantId: ${preset.variantId}`,
-      });
-    }
-    if (!model.colorIds.includes(preset.colorId)) {
-      ctx.addIssue({
-        code: "custom",
-        input: preset,
-        path: ["colorId"],
-        message: `${model.id} では使えない colorId: ${preset.colorId}`,
-      });
-    }
-    preset.accessoryIds.forEach((accessoryId, index) => {
-      if (!model.accessoryIds.includes(accessoryId)) {
-        ctx.addIssue({
-          code: "custom",
-          input: preset,
-          path: ["accessoryIds", index],
-          message: `${model.id} では使えない accessoryId: ${accessoryId}`,
-        });
-      }
-    });
-  });
+export const createPresetIdSchema = (manifest: AvatarManifest) =>
+  AvatarPresetIdSchema.refine(
+    (presetId) => manifest.presets.some((preset) => preset.id === presetId),
+    { message: "マニフェストにない presetId" },
+  );
