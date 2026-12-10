@@ -1,12 +1,20 @@
 import { type EncounterId, OwnerIdSchema } from "@alterneko/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MESSAGE_LIMIT } from "../src/conversation/limits.ts";
 import {
+  CONVERSATION_IDLE_SECONDS,
   getEncounter,
+  sendEncounterMessage,
   startEncounter,
   WAITING_TIMEOUT_SECONDS,
 } from "../src/encounters/encounters.ts";
 import { getOrCreateAvatar } from "../src/identity/avatars.ts";
 import { createInMemoryD1 } from "./support/in-memory-d1.ts";
+
+const start = async (...args: Parameters<typeof startEncounter>) =>
+  (await startEncounter(...args)).summary;
+const get = async (...args: Parameters<typeof getEncounter>) =>
+  (await getEncounter(...args))?.summary ?? null;
 
 const START = new Date("2026-12-11T00:00:00.000Z");
 
@@ -41,7 +49,7 @@ describe("startEncounter", () => {
     const { db, createAvatar } = setup();
     const alice = await createAvatar("alice");
 
-    const summary = await startEncounter(db, alice);
+    const summary = await start(db, alice);
 
     expect(summary).toMatchObject({
       status: "waiting",
@@ -56,8 +64,8 @@ describe("startEncounter", () => {
     const { db, createAvatar } = setup();
     const alice = await createAvatar("alice");
 
-    const first = await startEncounter(db, alice);
-    const second = await startEncounter(db, alice);
+    const first = await start(db, alice);
+    const second = await start(db, alice);
 
     expect(second.encounterId).toBe(first.encounterId);
     expect(second.status).toBe("waiting");
@@ -68,9 +76,9 @@ describe("startEncounter", () => {
     const alice = await createAvatar("alice");
     const bob = await createAvatar("bob");
 
-    const waiting = await startEncounter(db, alice);
+    const waiting = await start(db, alice);
     advanceSeconds(5);
-    const joined = await startEncounter(db, bob);
+    const joined = await start(db, bob);
 
     expect(joined.encounterId).toBe(waiting.encounterId);
     expect(joined.status).toBe("active");
@@ -82,10 +90,10 @@ describe("startEncounter", () => {
     const { db, createAvatar } = setup();
     const alice = await createAvatar("alice");
     const bob = await createAvatar("bob");
-    const { encounterId } = await startEncounter(db, alice);
-    await startEncounter(db, bob);
+    const { encounterId } = await start(db, alice);
+    await start(db, bob);
 
-    const again = await startEncounter(db, alice);
+    const again = await start(db, alice);
 
     expect(again.encounterId).toBe(encounterId);
     expect(again.status).toBe("active");
@@ -96,10 +104,10 @@ describe("startEncounter", () => {
     const [alice, bob, carol] = await Promise.all(
       ["alice", "bob", "carol"].map(createAvatar),
     );
-    const pair = await startEncounter(db, alice);
-    await startEncounter(db, bob);
+    const pair = await start(db, alice);
+    await start(db, bob);
 
-    const third = await startEncounter(db, carol);
+    const third = await start(db, carol);
 
     expect(third.encounterId).not.toBe(pair.encounterId);
     expect(third.status).toBe("waiting");
@@ -110,14 +118,14 @@ describe("startEncounter", () => {
     const { db, createAvatar } = setup();
     const alice = await createAvatar("alice");
     const bob = await createAvatar("bob");
-    const stale = await startEncounter(db, alice);
+    const stale = await start(db, alice);
     advanceSeconds(WAITING_TIMEOUT_SECONDS);
 
-    const fresh = await startEncounter(db, bob);
+    const fresh = await start(db, bob);
 
     expect(fresh.encounterId).not.toBe(stale.encounterId);
     expect(fresh.status).toBe("waiting");
-    expect(await getEncounter(db, alice, stale.encounterId)).toMatchObject({
+    expect(await get(db, alice, stale.encounterId)).toMatchObject({
       status: "failed",
       failureReason: "no_partner",
     });
@@ -126,10 +134,10 @@ describe("startEncounter", () => {
   it("no_partner で失敗したあとは、新しい出会いを始められる", async () => {
     const { db, createAvatar } = setup();
     const alice = await createAvatar("alice");
-    const stale = await startEncounter(db, alice);
+    const stale = await start(db, alice);
     advanceSeconds(WAITING_TIMEOUT_SECONDS);
 
-    const retry = await startEncounter(db, alice);
+    const retry = await start(db, alice);
 
     expect(retry.encounterId).not.toBe(stale.encounterId);
     expect(retry.status).toBe("waiting");
@@ -140,10 +148,10 @@ describe("getEncounter", () => {
   it("期限の 1 秒前までは waiting のまま", async () => {
     const { db, createAvatar } = setup();
     const alice = await createAvatar("alice");
-    const { encounterId } = await startEncounter(db, alice);
+    const { encounterId } = await start(db, alice);
     advanceSeconds(WAITING_TIMEOUT_SECONDS - 1);
 
-    expect(await getEncounter(db, alice, encounterId)).toMatchObject({
+    expect(await get(db, alice, encounterId)).toMatchObject({
       status: "waiting",
     });
   });
@@ -151,10 +159,10 @@ describe("getEncounter", () => {
   it("期限を過ぎた waiting は、読んだときに failed (no_partner) になり、その時刻が endedAt に入る", async () => {
     const { db, createAvatar } = setup();
     const alice = await createAvatar("alice");
-    const { encounterId } = await startEncounter(db, alice);
+    const { encounterId } = await start(db, alice);
     advanceSeconds(WAITING_TIMEOUT_SECONDS + 30);
 
-    expect(await getEncounter(db, alice, encounterId)).toMatchObject({
+    expect(await get(db, alice, encounterId)).toMatchObject({
       status: "failed",
       failureReason: "no_partner",
       endedAt: new Date(Date.now()).toISOString(),
@@ -165,17 +173,134 @@ describe("getEncounter", () => {
     const { db, createAvatar } = setup();
     const alice = await createAvatar("alice");
     const mallory = await createAvatar("mallory");
-    const { encounterId } = await startEncounter(db, alice);
+    const { encounterId } = await start(db, alice);
 
-    expect(await getEncounter(db, mallory, encounterId)).toBeNull();
+    expect(await get(db, mallory, encounterId)).toBeNull();
   });
 
   it("ない encounterId には null を返す", async () => {
     const { db, createAvatar } = setup();
     const alice = await createAvatar("alice");
 
+    expect(await get(db, alice, "enc_missing" as EncounterId)).toBeNull();
+  });
+});
+
+describe("sendEncounterMessage", () => {
+  const pair = async () => {
+    const { db, createAvatar } = setup();
+    const alice = await createAvatar("alice");
+    const bob = await createAvatar("bob");
+    const { encounterId } = await start(db, alice);
+    await start(db, bob);
+    const send = (author: typeof alice, text: string, end = false) =>
+      sendEncounterMessage(db, author, encounterId, { text, end });
+    return { db, alice, bob, encounterId, send };
+  };
+
+  it("先に待っていた人が 1 通目を送ると保存され、会話は続く", async () => {
+    const { alice, send } = await pair();
+
+    const result = await send(alice, "こんにちは");
+
+    expect(result).toMatchObject({ ok: true, ended: false });
+    expect(result.ok && result.conversation.events).toMatchObject([
+      { sequence: 1, seat: 0, text: "こんにちは" },
+    ]);
+    expect(result.ok && result.conversation.summary).toMatchObject({
+      status: "active",
+      turnCount: 1,
+    });
+  });
+
+  it("相手の番に送ると not_your_turn になり、保存しない", async () => {
+    const { db, alice, bob, encounterId, send } = await pair();
+
+    expect(await send(bob, "先に話す")).toEqual({
+      ok: false,
+      reason: "not_your_turn",
+    });
+    await send(alice, "1 通目");
+    expect(await send(alice, "続けて送る")).toEqual({
+      ok: false,
+      reason: "not_your_turn",
+    });
+    expect((await get(db, alice, encounterId))?.turnCount).toBe(1);
+  });
+
+  it("参加していない人は not_found、waiting の出会いには encounter_not_active", async () => {
+    const { db, createAvatar } = setup();
+    const alice = await createAvatar("alice");
+    const mallory = await createAvatar("mallory");
+    const { encounterId } = await start(db, alice);
+    const message = { text: "…", end: false };
+
     expect(
-      await getEncounter(db, alice, "enc_missing" as EncounterId),
-    ).toBeNull();
+      await sendEncounterMessage(db, mallory, encounterId, message),
+    ).toEqual({ ok: false, reason: "not_found" });
+    expect(await sendEncounterMessage(db, alice, encounterId, message)).toEqual(
+      { ok: false, reason: "encounter_not_active" },
+    );
+  });
+
+  it(`${MESSAGE_LIMIT} 通目で completed になり、それ以上は送れない`, async () => {
+    const { alice, bob, send } = await pair();
+    const results = [];
+    for (const sequence of Array.from(
+      { length: MESSAGE_LIMIT },
+      (_, i) => i + 1,
+    )) {
+      results.push(await send(sequence % 2 === 1 ? alice : bob, `${sequence}`));
+    }
+
+    expect(results.map((result) => result.ok && result.ended)).toEqual([
+      ...Array.from({ length: MESSAGE_LIMIT - 1 }, () => false),
+      true,
+    ]);
+    const last = results.at(-1);
+    expect(last?.ok === true && last.conversation.summary).toMatchObject({
+      status: "completed",
+      turnCount: MESSAGE_LIMIT,
+      discoveriesSubmitted: false,
+    });
+    expect(await send(bob, "まだ話す")).toEqual({
+      ok: false,
+      reason: "encounter_not_active",
+    });
+  });
+
+  it("end を true にして送ると、途中でも completed になる", async () => {
+    const { alice, bob, send } = await pair();
+    await send(alice, "1 通目");
+
+    const result = await send(bob, "ここで終える", true);
+
+    expect(result).toMatchObject({ ok: true, ended: true });
+    expect(result.ok && result.conversation.summary.status).toBe("completed");
+  });
+
+  it(`番の人が ${CONVERSATION_IDLE_SECONDS} 秒送らないと conversation_broken になる`, async () => {
+    const { db, alice, encounterId, send } = await pair();
+    await send(alice, "1 通目");
+    advanceSeconds(CONVERSATION_IDLE_SECONDS - 1);
+    expect((await get(db, alice, encounterId))?.status).toBe("active");
+
+    advanceSeconds(1);
+
+    expect(await get(db, alice, encounterId)).toMatchObject({
+      status: "failed",
+      failureReason: "conversation_broken",
+    });
+  });
+
+  it("組んでから 1 通も送られないときも、組んだ時刻から数えて conversation_broken になる", async () => {
+    const { db, alice, encounterId } = await pair();
+    advanceSeconds(CONVERSATION_IDLE_SECONDS);
+
+    expect(await get(db, alice, encounterId)).toMatchObject({
+      status: "failed",
+      failureReason: "conversation_broken",
+    });
+    expect((await start(db, alice)).encounterId).not.toBe(encounterId);
   });
 });
