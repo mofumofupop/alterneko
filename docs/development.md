@@ -55,7 +55,9 @@ npm と yarn は使いません。Cloudflare の操作には `cf` CLI を使い�
 pnpm install
 ```
 
-秘密の値が必要になったら `server/.dev.vars` に置きます。`.dev.vars` は `.gitignore` に入っています。値の例を共有するときは、値を空にした `.dev.vars.example` をコミットします。
+秘密の値は `server/.dev.vars` に置きます。いまはパスワードのハッシュにかけるペッパー (`PASSWORD_PEPPER`、ADR-011) が要ります。`server/.dev.vars.example` を `server/.dev.vars` に写し、値を入れます。値は手元用の適当な文字列で構いません (例: `openssl rand -base64 32` の出力)。本番とプレビューのペッパーは Cloudflare のダッシュボードで Worker のシークレットとして設定します。ペッパーを変えると、それまでに登録したユーザーはログインできなくなります。
+
+`.dev.vars` は `.gitignore` に入っています。値の例を共有するときは、値を空にした `.dev.vars.example` をコミットします。
 
 ## コマンド
 

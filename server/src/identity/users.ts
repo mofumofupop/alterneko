@@ -44,16 +44,17 @@ const findUser = (db: D1Database, loginName: string) =>
 
 /**
  * ログイン名とパスワードでログインする。初めての名前なら新しく登録する (ADR-011)。
- * loginName と password は LoginNameSchema と PasswordSchema に通したものを渡す。
+ * loginName と password は LoginNameSchema と PasswordSchema に通したものを渡す。pepper はシークレットの PASSWORD_PEPPER。
  *
  * @example
- * await loginOrRegister(env.DB, "みけ", "correct horse");
+ * await loginOrRegister(env.DB, "みけ", "correct horse", env.PASSWORD_PEPPER);
  * // => { ok: true, ownerId: "own_…", created: true }
  */
 export const loginOrRegister = async (
   db: D1Database,
   loginName: string,
   password: string,
+  pepper: string,
 ): Promise<LoginResult> => {
   let user = await findUser(db, loginName);
   if (user === null) {
@@ -66,7 +67,7 @@ export const loginOrRegister = async (
       .bind(
         ownerId,
         loginName,
-        await hashPassword(password),
+        await hashPassword(password, pepper),
         new Date().toISOString(),
       )
       .run();
@@ -78,7 +79,7 @@ export const loginOrRegister = async (
       throw new Error("登録できず、既存のユーザーも見つからなかった");
     }
   }
-  if (!(await verifyPassword(password, user.password_hash))) {
+  if (!(await verifyPassword(password, user.password_hash, pepper))) {
     return { ok: false, reason: "wrong_password" };
   }
   return {

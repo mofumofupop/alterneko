@@ -14,7 +14,12 @@ import { LoginNameSchema, loginOrRegister, PasswordSchema } from "./users.ts";
  * /authorize が使うバインディング。OAUTH_PROVIDER は OAuthProvider が defaultHandler の env に足す。
  * Env を使うと、cloudflare.config.ts がこのファイルの型から Env を作るので型が循環する。
  */
-export type AuthorizeEnv = { DB: D1Database; OAUTH_PROVIDER: OAuthHelpers };
+export type AuthorizeEnv = {
+  DB: D1Database;
+  OAUTH_PROVIDER: OAuthHelpers;
+  /** パスワードのハッシュにかけるペッパー。Worker のシークレット (ローカルは server/.dev.vars) に置く */
+  PASSWORD_PEPPER?: string;
+};
 
 /** ログインしたユーザーのトークンに付ける props。ツールのハンドラーに ctx.props として届く */
 export type AuthProps = { ownerId: string };
@@ -261,6 +266,7 @@ authorizeApp.post("/authorize", async (c) => {
       c.env.DB,
       loginName.data,
       password.data,
+      c.env.PASSWORD_PEPPER ?? "",
     );
     if (!login.ok) {
       return await retry(
