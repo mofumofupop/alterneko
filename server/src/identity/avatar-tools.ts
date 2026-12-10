@@ -1,13 +1,9 @@
 import { createPresetIdSchema, toolContracts } from "@alterneko/contracts";
 import type { McpServer } from "@modelcontextprotocol/server";
-import {
-  DUMMY_NOTICE,
-  dummyText,
-  manifest,
-  myAvatar,
-} from "../mcp/dummy-data.ts";
+import { DUMMY_NOTICE, dummyText, myAvatar } from "../mcp/dummy-data.ts";
 import type { ToolContext } from "../mcp/tool-context.ts";
 import { failWith, modelOnly } from "../mcp/tool-result.ts";
+import { manifest } from "./avatar-manifest.ts";
 
 /**
  * アバターのツール (get_avatar_options、get_my_avatar、update_avatar) を登録する。
