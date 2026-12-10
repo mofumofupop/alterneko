@@ -49,6 +49,9 @@ importers:
       '@alterneko/contracts':
         specifier: workspace:*
         version: link:../packages/contracts
+      '@cloudflare/workers-oauth-provider':
+        specifier: 1.4.1
+        version: 1.4.1
       '@modelcontextprotocol/hono':
         specifier: 2.0.2
         version: 2.0.2(@modelcontextprotocol/server@2.5.0)(hono@4.13.24)
@@ -126,6 +129,9 @@ packages:
     engines: {node: '>=16'}
     cpu: [x64]
     os: [win32]
+
+  '@cloudflare/workers-oauth-provider@1.4.1':
+    resolution: {integrity: sha512-PRMxwkUxCRWg29lMv702hZ4yC0paYTM/iY5b1eTnhOyVL/hwnxZKR2x7HZ/3D+PR4cBOZn2VZUJwNwm64zmEYA==}
 
   '@cloudflare/workers-types@5.20261207.1':
     resolution: {integrity: sha512-VTDKl/dJDuNCBNEu95D1CPEV+y69Ak3lFw2xdgVyv29zHjGPYJrPbVN0fKqtPx6rUUjOhWVcOOZhN9ieixLq3Q==}
@@ -1296,6 +1302,8 @@ snapshots:
 
   '@cloudflare/workerd-windows-64@1.20261207.1':
     optional: true
+
+  '@cloudflare/workers-oauth-provider@1.4.1': {}
 
   '@cloudflare/workers-types@5.20261207.1': {}
 
