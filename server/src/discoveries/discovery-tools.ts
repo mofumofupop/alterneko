@@ -11,6 +11,7 @@ import {
   encounters,
   report,
 } from "../mcp/dummy-data.ts";
+import type { ToolContext } from "../mcp/tool-context.ts";
 import { failWith, modelOnly } from "../mcp/tool-result.ts";
 
 /**
@@ -18,9 +19,12 @@ import { failWith, modelOnly } from "../mcp/tool-result.ts";
  * いまはダミーのデータを返すだけ。#10 と #11 で D1 に保存した発見に置き換える。
  *
  * @example
- * registerDiscoveryTools(server);
+ * registerDiscoveryTools(server, context);
  */
-export const registerDiscoveryTools = (server: McpServer) => {
+export const registerDiscoveryTools = (
+  server: McpServer,
+  _context: ToolContext,
+) => {
   server.registerTool(
     "get_discoveries",
     {

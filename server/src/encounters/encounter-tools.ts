@@ -6,6 +6,7 @@ import {
   encounters,
   waitingEncounter,
 } from "../mcp/dummy-data.ts";
+import type { ToolContext } from "../mcp/tool-context.ts";
 import { failWith, modelOnly } from "../mcp/tool-result.ts";
 
 const POLL_INTERVAL_SECONDS = 10;
@@ -37,9 +38,12 @@ const encounterResult = (summary: EncounterSummary): CallToolResult => ({
  * いまはダミーのデータを返すだけ。#7 でマッチングと D1 への保存に置き換える。
  *
  * @example
- * registerEncounterTools(server);
+ * registerEncounterTools(server, context);
  */
-export const registerEncounterTools = (server: McpServer) => {
+export const registerEncounterTools = (
+  server: McpServer,
+  _context: ToolContext,
+) => {
   server.registerTool(
     "start_encounter",
     {

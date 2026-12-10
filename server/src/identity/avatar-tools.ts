@@ -6,6 +6,7 @@ import {
   manifest,
   myAvatar,
 } from "../mcp/dummy-data.ts";
+import type { ToolContext } from "../mcp/tool-context.ts";
 import { failWith, modelOnly } from "../mcp/tool-result.ts";
 
 /**
@@ -13,9 +14,12 @@ import { failWith, modelOnly } from "../mcp/tool-result.ts";
  * いまはダミーのデータを返すだけで、保存はしない。#6 で D1 に読み書きするように置き換える。
  *
  * @example
- * registerAvatarTools(server);
+ * registerAvatarTools(server, context);
  */
-export const registerAvatarTools = (server: McpServer) => {
+export const registerAvatarTools = (
+  server: McpServer,
+  _context: ToolContext,
+) => {
   server.registerTool(
     "get_avatar_options",
     {
