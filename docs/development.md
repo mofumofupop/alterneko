@@ -131,10 +131,13 @@ Workers Builds の設定は Cloudflare のダッシュボード (Worker の **Se
 | 設定 | 値 |
 | --- | --- |
 | ルートディレクトリ | `/` |
+| ビルドのコマンド | なし (`cf deploy` と `cf previews deploy` がビルドする) |
 | デプロイのコマンド | `pnpm db:migrate:remote && pnpm --filter @alterneko/server exec cf deploy` |
 | プレビューのコマンド | `pnpm db:migrate:preview && pnpm --filter @alterneko/server exec cf previews deploy` |
 
 Node.js のバージョンは `.node-version`、pnpm のバージョンは `package.json` の `packageManager` で決まります。マイグレーションを流すので、Workers Builds の API トークンには D1 の編集の権限が要ります。
+
+シークレットの `PASSWORD_PEPPER` は、Worker の **Settings** > **Variables and Secrets** で設定します。プレビューは本番のシークレットを受け継がないので、**Preview Base** の側にも別に設定します。
 
 ## 動作確認
 
