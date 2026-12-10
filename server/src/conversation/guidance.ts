@@ -129,7 +129,8 @@ const FAILURE_TEXT: Record<EncounterFailureReason, string> = {
 
 const NO_MORE_MESSAGES = "会話が終わった。もう発言は送らない。";
 
-const SHOW_DISCOVERIES = `それぞれがご主人にどう関係するかを relevance に書いて show_discoveries に渡す。渡すのは、話した相手 1 人につき 1 件で、最大 ${PARTNER_LIMIT} 件。ほかの相手の発見とまとめない。`;
+/** 発見を show_discoveries に渡す案内。1 件以上の発見を返したあとに書く (ADR-014) */
+export const SHOW_DISCOVERIES = `それぞれがご主人にどう関係するかを relevance に書いて show_discoveries に渡す。渡すのは、話した相手 1 人につき 1 件で、最大 ${PARTNER_LIMIT} 件。ほかの相手の発見とまとめない。`;
 
 const describeUnsubmitted = (partnerMessages: QuotedMessage[]) => {
   if (partnerMessages.length === 0) {
