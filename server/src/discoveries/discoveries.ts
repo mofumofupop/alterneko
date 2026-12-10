@@ -21,10 +21,14 @@ type DiscoveryRow = {
 
 type EvidenceRow = { discovery_id: string; event_id: string };
 
-/** 閲覧者に持ち帰った発見と、会話を終えたのにまだ発見を送っていない出会い */
+const encounterIdsOf = (result: D1Result) =>
+  (result.results as { encounter_id: string }[]).map((row) => row.encounter_id);
+
+/** 閲覧者に持ち帰った発見と、会話を終えたのにまだ発見を送っていない出会い、まだ終わっていない出会い */
 export type DiscoveryListing = {
   report: DiscoveryReport;
   unsubmittedEncounterIds: string[];
+  ongoingEncounterIds: string[];
 };
 
 const readDiscoveries = async (
@@ -34,35 +38,45 @@ const readDiscoveries = async (
 ): Promise<DiscoveryListing> => {
   // encounterId を省いたときは、NULL との比較ですべての出会いを対象にする。
   const encounterFilter = "(?2 IS NULL OR d.encounter_id = ?2)";
-  const [discoveryResult, evidenceResult, unsubmittedResult] = await db.batch([
-    db
-      .prepare(
-        `SELECT d.discovery_id, d.encounter_id, d.for_avatar_id, d.source_avatar_id,
+  const [discoveryResult, evidenceResult, unsubmittedResult, ongoingResult] =
+    await db.batch([
+      db
+        .prepare(
+          `SELECT d.discovery_id, d.encounter_id, d.for_avatar_id, d.source_avatar_id,
           d.title, d.summary, d.verification, d.created_at
         FROM discoveries AS d JOIN encounters AS e USING (encounter_id)
         WHERE d.for_avatar_id = ?1 AND ${encounterFilter}
         ORDER BY e.started_at, d.created_at`,
-      )
-      .bind(viewerAvatarId, encounterId ?? null),
-    db
-      .prepare(
-        `SELECT de.discovery_id, de.event_id
+        )
+        .bind(viewerAvatarId, encounterId ?? null),
+      db
+        .prepare(
+          `SELECT de.discovery_id, de.event_id
         FROM discovery_evidence AS de
           JOIN discoveries AS d USING (discovery_id)
           JOIN events AS ev ON ev.event_id = de.event_id
         WHERE d.for_avatar_id = ?1 AND ${encounterFilter}
         ORDER BY ev.sequence`,
-      )
-      .bind(viewerAvatarId, encounterId ?? null),
-    db
-      .prepare(
-        `SELECT p.encounter_id FROM encounter_participants AS p JOIN encounters AS e USING (encounter_id)
+        )
+        .bind(viewerAvatarId, encounterId ?? null),
+      db
+        .prepare(
+          `SELECT p.encounter_id FROM encounter_participants AS p JOIN encounters AS e USING (encounter_id)
         WHERE p.avatar_id = ?1 AND (?2 IS NULL OR p.encounter_id = ?2)
           AND e.status = 'completed' AND p.discoveries_submitted_at IS NULL
         ORDER BY e.started_at`,
-      )
-      .bind(viewerAvatarId, encounterId ?? null),
-  ]);
+        )
+        .bind(viewerAvatarId, encounterId ?? null),
+      // 期限切れの waiting や active は、get_encounter を呼んだときに failed になるので、ここでは片付けない。
+      db
+        .prepare(
+          `SELECT p.encounter_id FROM encounter_participants AS p JOIN encounters AS e USING (encounter_id)
+        WHERE p.avatar_id = ?1 AND (?2 IS NULL OR p.encounter_id = ?2)
+          AND e.status IN ('waiting', 'active')
+        ORDER BY e.started_at`,
+        )
+        .bind(viewerAvatarId, encounterId ?? null),
+    ]);
   const evidence = new Map<string, string[]>();
   for (const row of evidenceResult.results as EvidenceRow[]) {
     evidence.set(row.discovery_id, [
@@ -86,9 +100,8 @@ const readDiscoveries = async (
         createdAt: row.created_at,
       })),
     }),
-    unsubmittedEncounterIds: (
-      unsubmittedResult.results as { encounter_id: string }[]
-    ).map((row) => row.encounter_id),
+    unsubmittedEncounterIds: encounterIdsOf(unsubmittedResult),
+    ongoingEncounterIds: encounterIdsOf(ongoingResult),
   };
 };
 
@@ -167,7 +180,18 @@ export const submitDiscovery = async (
     .bind(JSON.stringify(evidenceIds))
     .first();
   if (used !== null) {
-    return { ok: false, reason: "evidence_already_used" } as const;
+    // 同じ人の別の呼び出しが、読んだあとに同じ根拠で先に送っていたなら、使い回しではなく送り済みとして返す。
+    const submitted = await db
+      .prepare(
+        "SELECT 1 FROM encounter_participants WHERE encounter_id = ? AND avatar_id = ? AND discoveries_submitted_at IS NOT NULL",
+      )
+      .bind(encounterId, viewerAvatarId)
+      .first();
+    return {
+      ok: false,
+      reason:
+        submitted === null ? "evidence_already_used" : "already_submitted",
+    } as const;
   }
   const source = summary.participants.find(
     (participant) => participant.avatarId !== viewerAvatarId,

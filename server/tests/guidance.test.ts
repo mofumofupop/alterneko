@@ -103,14 +103,22 @@ describe("続きがある案内には、次に呼ぶツールを書く", () => {
     unsubmittedWithDiscoveries: describeDiscoveries({
       discoveryCount: 1,
       unsubmittedEncounterIds: ["enc_002"],
+      ongoingEncounterIds: [],
     }),
     unsubmittedOnly: describeDiscoveries({
       discoveryCount: 0,
       unsubmittedEncounterIds: ["enc_002"],
+      ongoingEncounterIds: [],
     }),
     discoveriesFound: describeDiscoveries({
       discoveryCount: 2,
       unsubmittedEncounterIds: [],
+      ongoingEncounterIds: [],
+    }),
+    ongoing: describeDiscoveries({
+      discoveryCount: 1,
+      unsubmittedEncounterIds: [],
+      ongoingEncounterIds: ["enc_003"],
     }),
     ...CONVERSATION_ERROR_MESSAGES,
   };
@@ -140,6 +148,12 @@ describe("続きがある案内には、次に呼ぶツールを書く", () => {
     );
   });
 
+  it("まだ終わっていない出会いがあれば、発見がないと判断させず、App も開かせない", () => {
+    expect(texts.ongoing).toContain("enc_003");
+    expect(texts.ongoing).not.toContain("show_discoveries");
+    expect(texts.ongoing).not.toContain("ご主人に伝える");
+  });
+
   it("show_discoveries に渡す発見は、相手 1 人につき 1 件で最大 5 件と伝える", () => {
     for (const text of [texts.submitted, texts.submittedOne]) {
       expect(text).toContain(
@@ -158,7 +172,11 @@ describe("続きがない案内", () => {
       failureReason: "conversation_broken",
     }),
     describeEncounter({ status: "canceled" }),
-    describeDiscoveries({ discoveryCount: 0, unsubmittedEncounterIds: [] }),
+    describeDiscoveries({
+      discoveryCount: 0,
+      unsubmittedEncounterIds: [],
+      ongoingEncounterIds: [],
+    }),
     describeEncounter({
       status: "completed",
       discoveriesSubmitted: false,

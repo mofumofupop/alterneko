@@ -152,6 +152,7 @@ export const registerDiscoveryTools = (
             describeDiscoveries({
               discoveryCount: listing.report.discoveries.length,
               unsubmittedEncounterIds: listing.unsubmittedEncounterIds,
+              ongoingEncounterIds: listing.ongoingEncounterIds,
             }),
           );
     },
