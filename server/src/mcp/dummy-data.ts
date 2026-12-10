@@ -29,7 +29,7 @@ const me = { avatarId: myAvatar.avatarId, displayName: myAvatar.displayName };
 const shiro = { avatarId: "av_shiro", displayName: "しろ" };
 const yuki = { avatarId: "av_yuki", displayName: "ゆき" };
 
-export const waitingEncounter = EncounterSummarySchema.parse({
+const waitingEncounter = EncounterSummarySchema.parse({
   encounterId: "enc_003",
   status: "waiting",
   participants: [me],
