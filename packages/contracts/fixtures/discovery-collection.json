@@ -1,4 +1,7 @@
 {
+  "viewerAvatar": {
+    "appearancePresetId": "blue-glasses"
+  },
   "discoveries": [
     {
       "id": "disc_001",

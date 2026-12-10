@@ -13,9 +13,11 @@
 | `src/manifest.ts` | `AvatarManifest` と、マニフェストにあるプリセットの ID だけを通すスキーマ | 6-7 |
 | `src/errors.ts` | `ContractError`、`EncounterFailureReason` | 4 の 7 |
 | `src/time.ts` | 時刻の形 (`Z` で終わる UTC の ISO 8601) | |
-| `src/tools.ts` | MCP のツールごとの引数と結果のスキーマ (`toolContracts`)、`AvatarOptions`、`MyAvatar`、`DiscoveryReport`、`DiscoveryCollection`、App のリソースの URI | 8 |
+| `src/tools.ts` | MCP のツールごとの引数と結果のスキーマ (`toolContracts`)、`AvatarOptions`、`MyAvatar`、`DiscoveryReport`、`DiscoveryCollection`、App のリソースの URI、`show_discoveries` に渡せる発見の数 (`DISCOVERY_COLLECTION_LIMIT`) | 8 |
 | `src/index.ts` | 上のファイルの再 export | |
-| `fixtures/discovery-collection.json` | `show_discoveries` の結果の例。A は App のモックに使う | 11-1 |
+| `fixtures/discovery-collection.json` | `show_discoveries` の結果の例 (相手 2 人の発見が 2 件)。A は App のモックに使う | 11-1 |
+| `fixtures/discovery-collection-single.json` | 発見が 1 件の例。App が一覧を出さずに詳細へ進む場合を確かめる | |
+| `fixtures/discovery-collection-five.json` | 発見が上限の 5 件の例。相手 5 人の猫を並べる場合を確かめる | |
 | `tests/` | Vitest の契約テスト | 11 |
 
 ## 使い方
@@ -89,7 +91,10 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 
 - 発見の事実 (`content` の `title` と `summary`、`sourceAvatar`) と、ホストの LLM の解釈 (`relevance`) を別のフィールドに分ける。A も分けて表示する
 - `sourceAvatar` には `avatarId` と `appearancePresetId` だけを入れる。`publicBio` などの相手のプロフィールは入れない
+- `viewerAvatar` には、閲覧者本人の外見として `appearancePresetId` だけを入れる。`avatarId`、`displayName`、`publicBio`、`ownerId` は入れない。外見は `show_discoveries` を呼んだ時点のもの (#30)。外見の要素が増えたら、`viewerAvatar` と `sourceAvatar` の同じ場所に足す
 - 3D の配置や演出の情報は入れない。見せ方は A が決める
+- `discoveries` は 1〜5 件で、話した相手 1 人につき 1 件。同じ相手 (`sourceAvatar.avatarId`) の発見は 2 件入れない ([ADR-014](decisions/014-one-discovery-per-partner.md))
+- `discoveries` は、サーバーが出会った順 (出会いの `startedAt` の昇順) にそろえる。ホストの LLM が渡した順には左右されないので、App は配列の順に並べればよい
 - 同じ発見は 2 回入れない。`show_discoveries` の引数でも同じ `discoveryId` を 2 回受け取らない
 - `discoveryId` が閲覧者に持ち帰った発見でなければ、サーバーは `not_found` を返す
 - `relevance` は閲覧者本人だけが読めるデータとして保存し、出所の相手には渡さない

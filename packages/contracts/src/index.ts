@@ -36,6 +36,7 @@ export type {
 export {
   AvatarOptionsSchema,
   DISCOVERIES_APP_URI,
+  DISCOVERY_COLLECTION_LIMIT,
   DiscoveryCollectionSchema,
   DiscoveryReportSchema,
   MyAvatarSchema,

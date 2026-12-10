@@ -6,6 +6,8 @@ import {
   toolContracts,
 } from "../src/index.ts";
 import discoveryCollection from "../fixtures/discovery-collection.json";
+import discoveryCollectionFive from "../fixtures/discovery-collection-five.json";
+import discoveryCollectionSingle from "../fixtures/discovery-collection-single.json";
 
 const waitingSummary = {
   encounterId: "enc_002",
@@ -146,6 +148,16 @@ describe("ツールの引数", () => {
     });
     expect(result.success).toBe(false);
   });
+
+  it("show_discoveries は 5 件まで受け取る", () => {
+    const items = Array.from({ length: 6 }, (_, index) => ({
+      discoveryId: `disc_00${index + 1}`,
+      relevance: "衣装づくりに役立つ",
+    }));
+    const { input } = toolContracts.show_discoveries;
+    expect(input.safeParse({ items: items.slice(0, 5) }).success).toBe(true);
+    expect(input.safeParse({ items }).success).toBe(false);
+  });
 });
 
 describe("DiscoveryReport", () => {
@@ -179,26 +191,75 @@ describe("DiscoveryReport", () => {
 });
 
 describe("DiscoveryCollection", () => {
-  const [first] = discoveryCollection.discoveries;
+  const { viewerAvatar, discoveries } = discoveryCollectionFive;
+  const [first] = discoveries;
 
-  it("discovery-collection は通る", () => {
-    expect(
-      DiscoveryCollectionSchema.safeParse(discoveryCollection).success,
-    ).toBe(true);
+  it.each([
+    { name: "discovery-collection", collection: discoveryCollection },
+    {
+      name: "discovery-collection-single",
+      collection: discoveryCollectionSingle,
+    },
+    { name: "discovery-collection-five", collection: discoveryCollectionFive },
+  ])("$name は通る", ({ collection }) => {
+    expect(DiscoveryCollectionSchema.safeParse(collection).success).toBe(true);
   });
 
   it("同じ発見が 2 回入ると拒否される", () => {
     const result = DiscoveryCollectionSchema.safeParse({
+      viewerAvatar,
       discoveries: [first, first],
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("同じ相手の発見が 2 件入ると拒否される", () => {
+    const result = DiscoveryCollectionSchema.safeParse({
+      viewerAvatar,
+      discoveries: [
+        first,
+        { ...discoveries[1]!, sourceAvatar: first!.sourceAvatar },
+      ],
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("6 件入ると拒否される", () => {
+    const sixth = {
+      ...first!,
+      id: "disc_006",
+      sourceAvatar: { ...first!.sourceAvatar, avatarId: "av_sora" },
+    };
+    const result = DiscoveryCollectionSchema.safeParse({
+      viewerAvatar,
+      discoveries: [...discoveries, sixth],
     });
     expect(result.success).toBe(false);
   });
 
   it("相手のプロフィールは入れられない", () => {
     const result = DiscoveryCollectionSchema.safeParse({
+      viewerAvatar,
       discoveries: [
         { ...first, sourceAvatar: { ...first!.sourceAvatar, publicBio: "" } },
       ],
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("本人の外見がないと拒否される", () => {
+    const result = DiscoveryCollectionSchema.safeParse({ discoveries });
+    expect(result.success).toBe(false);
+  });
+
+  it.each([
+    { name: "avatarId", extra: { avatarId: "av_mike" } },
+    { name: "displayName", extra: { displayName: "みけ" } },
+    { name: "ownerId", extra: { ownerId: "own_001" } },
+  ])("本人の外見に $name は入れられない", ({ extra }) => {
+    const result = DiscoveryCollectionSchema.safeParse({
+      viewerAvatar: { ...viewerAvatar, ...extra },
+      discoveries,
     });
     expect(result.success).toBe(false);
   });

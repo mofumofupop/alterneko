@@ -1,0 +1,77 @@
+{
+  "viewerAvatar": {
+    "appearancePresetId": "blue-glasses"
+  },
+  "discoveries": [
+    {
+      "id": "disc_001",
+      "content": {
+        "title": "衣装のシルエット設計",
+        "summary": "服飾の、シルエットから決める考え方を 3D の衣装づくりに応用できるかもしれない"
+      },
+      "sourceAvatar": {
+        "avatarId": "av_shiro",
+        "appearancePresetId": "pink-ribbon"
+      },
+      "relevance": {
+        "summary": "あなたが制作している 3D アバターの衣装設計に役立ちそう"
+      }
+    },
+    {
+      "id": "disc_002",
+      "content": {
+        "title": "締め切りから逆算した作業の分け方",
+        "summary": "発表の日から逆に、1 日ごとに見せられるものを決めて作業を分けている"
+      },
+      "sourceAvatar": {
+        "avatarId": "av_yuki",
+        "appearancePresetId": "white-plain"
+      },
+      "relevance": {
+        "summary": "ハッカソンの残り日数で何を見せるか決めるときの参考になりそう"
+      }
+    },
+    {
+      "id": "disc_003",
+      "content": {
+        "title": "失敗した録音を残しておく理由",
+        "summary": "うまくいかなかった録音も消さずに残し、あとで聞き比べて癖を見つけている"
+      },
+      "sourceAvatar": {
+        "avatarId": "av_kuro",
+        "appearancePresetId": "blue-glasses"
+      },
+      "relevance": {
+        "summary": "うまくいかなかった試作を捨てずに比べる習慣につながりそう"
+      }
+    },
+    {
+      "id": "disc_004",
+      "content": {
+        "title": "毎朝 15 分だけ描く",
+        "summary": "上手く描こうとせず、毎朝 15 分だけ手を動かすことを 1 年続けている"
+      },
+      "sourceAvatar": {
+        "avatarId": "av_tora",
+        "appearancePresetId": "pink-ribbon"
+      },
+      "relevance": {
+        "summary": "続けたいのに手が止まっている作業の始め方のヒントになりそう"
+      }
+    },
+    {
+      "id": "disc_005",
+      "content": {
+        "title": "説明しないと伝わらない UI は失敗か",
+        "summary": "相手から出た問い: 使い方を説明しないと伝わらない画面は、作り直すべきなのか"
+      },
+      "sourceAvatar": {
+        "avatarId": "av_hachi",
+        "appearancePresetId": "white-plain"
+      },
+      "relevance": {
+        "summary": "発表で操作を説明する場面の多いあなたにとって、考えてみたい問い"
+      }
+    }
+  ]
+}
