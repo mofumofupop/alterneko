@@ -1,5 +1,8 @@
 * text=auto eol=lf
 
+# GitHub の言語の割合に SQL (D1 のマイグレーション) も数える。linguist は SQL をデータ扱いにして数えないため。
+*.sql linguist-detectable
+
 *.vrm binary
 *.vroid binary
 *.glb binary
