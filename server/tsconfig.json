@@ -7,6 +7,8 @@
   "include": [
     "src",
     "cloudflare.config.ts",
+    "d1-database.ts",
+    "scripts",
     "vite.config.ts",
     ".cloudflare/types"
   ]
