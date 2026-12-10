@@ -1,40 +1,58 @@
-import { createPresetIdSchema, toolContracts } from "@alterneko/contracts";
+import {
+  createPresetIdSchema,
+  type MyAvatar,
+  toolContracts,
+} from "@alterneko/contracts";
 import type { McpServer } from "@modelcontextprotocol/server";
-import { DUMMY_NOTICE, dummyText, myAvatar } from "../mcp/dummy-data.ts";
 import type { ToolContext } from "../mcp/tool-context.ts";
 import { failWith, modelOnly } from "../mcp/tool-result.ts";
 import { manifest } from "./avatar-manifest.ts";
+import { getOrCreateAvatar, updateAvatarPreset } from "./avatars.ts";
+
+const presetIdSchema = createPresetIdSchema(manifest);
+
+const describeAvatar = (avatar: MyAvatar) => {
+  // 保存したあとでマニフェストから消えたプリセットには label がない。
+  const label = manifest.presets.find(
+    (preset) => preset.id === avatar.presetId,
+  )?.label;
+  const look =
+    label === undefined ? avatar.presetId : `${avatar.presetId} (${label})`;
+  return `${avatar.displayName}、外見 ${look}、revision ${avatar.revision}`;
+};
 
 /**
  * アバターのツール (get_avatar_options、get_my_avatar、update_avatar) を登録する。
- * いまはダミーのデータを返すだけで、保存はしない。#6 で D1 に読み書きするように置き換える。
+ * アバターは D1 の avatars に読み書きし、まだない閲覧者にはデフォルトのプリセットで作る (#6)。
  *
  * @example
  * registerAvatarTools(server, context);
  */
 export const registerAvatarTools = (
   server: McpServer,
-  _context: ToolContext,
+  { env, viewer }: ToolContext,
 ) => {
   server.registerTool(
     "get_avatar_options",
     {
-      description: `選べるアバターの外見の一覧を返す。label を読んで、ご主人の希望に合う id を update_avatar に渡す。${DUMMY_NOTICE}`,
+      description:
+        "選べるアバターの外見の一覧を返す。label を読んで、ご主人の希望に合う id を update_avatar に渡す。",
       inputSchema: toolContracts.get_avatar_options.input,
       outputSchema: toolContracts.get_avatar_options.output,
       _meta: modelOnly,
     },
     () => {
-      const options = {
-        presets: manifest.presets.map(({ id, label }) => ({ id, label })),
-      };
+      const presets = manifest.presets.map(({ id, label }) => ({ id, label }));
       return {
-        content: dummyText(
-          options.presets
-            .map((preset) => `${preset.id}: ${preset.label}`)
-            .join("\n"),
-        ),
-        structuredContent: options,
+        content: [
+          {
+            type: "text",
+            text: presets
+              .map((preset) => `${preset.id}: ${preset.label}`)
+              .join("\n"),
+          },
+        ],
+        structuredContent: { presets },
       };
     },
   );
@@ -42,51 +60,57 @@ export const registerAvatarTools = (
   server.registerTool(
     "get_my_avatar",
     {
-      description: `自分のアバターを返す。${DUMMY_NOTICE}`,
+      description:
+        "自分のアバターを返す。初めて呼んだときは、デフォルトの外見でアバターを作ってから返す。",
       inputSchema: toolContracts.get_my_avatar.input,
       outputSchema: toolContracts.get_my_avatar.output,
       _meta: modelOnly,
     },
-    () => ({
-      content: dummyText(
-        `${myAvatar.displayName}、外見 ${myAvatar.presetId} (revision ${myAvatar.revision})`,
-      ),
-      structuredContent: myAvatar,
-    }),
+    async () => {
+      const avatar = await getOrCreateAvatar(env.DB, viewer.ownerId);
+      return {
+        content: [{ type: "text", text: describeAvatar(avatar) }],
+        structuredContent: avatar,
+      };
+    },
   );
 
-  const presetIdSchema = createPresetIdSchema(manifest);
   server.registerTool(
     "update_avatar",
     {
-      description: `自分のアバターの外見を変える。ダミーなので保存はしない。${DUMMY_NOTICE}`,
+      description:
+        "自分のアバターの外見を変える。presetId は get_avatar_options の id、expectedRevision は get_my_avatar で最後に読んだ revision を渡す。",
       inputSchema: toolContracts.update_avatar.input,
       outputSchema: toolContracts.update_avatar.output,
       _meta: modelOnly,
     },
-    ({ presetId, expectedRevision }) => {
-      if (expectedRevision !== myAvatar.revision) {
-        return failWith({
-          code: "revision_conflict",
-          message: `保存されている revision は ${myAvatar.revision}`,
-        });
-      }
+    async ({ presetId, expectedRevision }) => {
       if (!presetIdSchema.safeParse(presetId).success) {
         return failWith({
           code: "invalid_input",
-          message: `マニフェストにない presetId: ${presetId}`,
+          message: `マニフェストにない presetId: ${presetId}。get_avatar_options の id を使う`,
         });
       }
-      const updated = {
-        ...myAvatar,
+      const result = await updateAvatarPreset(
+        env.DB,
+        viewer.ownerId,
         presetId,
-        revision: myAvatar.revision + 1,
-      };
+        expectedRevision,
+      );
+      if (!result.ok) {
+        return failWith({
+          code: result.reason,
+          message: `保存されている revision は ${result.currentRevision}。get_my_avatar で読み直してから変える`,
+        });
+      }
       return {
-        content: dummyText(
-          `外見を ${presetId} に変えた (revision ${updated.revision})`,
-        ),
-        structuredContent: updated,
+        content: [
+          {
+            type: "text",
+            text: `外見を変えた。${describeAvatar(result.avatar)}`,
+          },
+        ],
+        structuredContent: result.avatar,
       };
     },
   );
