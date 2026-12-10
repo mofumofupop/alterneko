@@ -310,6 +310,24 @@ describe("sendEncounterMessage", () => {
     ]);
   });
 
+  it("同じ番の発言が同時に 2 つ届いたら、1 つだけ保存し、もう一方は not_your_turn にする", async () => {
+    const { db, alice, send, moves } = await pair();
+    const batch = vi.spyOn(db, "batch");
+
+    const results = await Promise.all([
+      send(alice, "1 つ目"),
+      send(alice, "2 つ目"),
+    ]);
+
+    expect(results.map((result) => (result.ok ? "ok" : result.reason))).toEqual(
+      ["ok", "not_your_turn"],
+    );
+    expect(moves()).toHaveLength(1);
+    // どちらも読む batch で 0 通を見てから書く batch まで進み、一意制約で片方が保存されなかったことを確かめる。
+    // 読む段階で not_your_turn になっていれば、書く batch と読み直しの batch は 1 回ずつ少ない。
+    expect(batch).toHaveBeenCalledTimes(6);
+  });
+
   it(`番の人が ${CONVERSATION_IDLE_SECONDS} 秒送らないと conversation_broken になる`, async () => {
     const { db, alice, encounterId, send } = await pair();
     await send(alice, "1 通目");
