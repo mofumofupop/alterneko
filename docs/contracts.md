@@ -42,7 +42,7 @@ ID は接頭辞付きの文字列です。接頭辞のあとに使えるのは�
 | `EncounterId` | `enc_` | `enc_001` |
 | `EventId` | `evt_` | `evt_003` |
 | `DiscoveryId` | `disc_` | `disc_001` |
-| `OwnerId` | なし | 形は未決 |
+| `OwnerId` | `own_` | `own_0f8fad5b-d9cb-469f-a165-70867728950e` (ADR-011。ほかのユーザーや MCP App に渡さない) |
 
 ID は 64 文字までです。ID を作るのはサーバーです。LLM には作らせません (context.md 7)。接頭辞のあとをどう作るか (UUID など) はサーバーが決めます。
 
@@ -128,7 +128,6 @@ pnpm test
 
 ## 決まっていないこと
 
-- `OwnerId` の形。OAuth の subject を使うか、Alterneko で独自に発行するか
 - `Verification` の `supported` を何をもって付けるか (context.md 6-6)
 - 会話ログの保存期間 (context.md 6-3)
 - `revision` による楽観ロックの使い方 (context.md 6-8)

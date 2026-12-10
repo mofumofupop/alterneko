@@ -55,7 +55,9 @@ npm と yarn は使いません。Cloudflare の操作には `cf` CLI を使い�
 pnpm install
 ```
 
-秘密の値が必要になったら `server/.dev.vars` に置きます。`.dev.vars` は `.gitignore` に入っています。値の例を共有するときは、値を空にした `.dev.vars.example` をコミットします。
+秘密の値は `server/.dev.vars` に置きます。いまはパスワードのハッシュにかけるペッパー (`PASSWORD_PEPPER`、ADR-011) が要ります。`server/.dev.vars.example` を `server/.dev.vars` に写し、値を入れます。値は手元用の適当な文字列で構いません (例: `openssl rand -base64 32` の出力)。本番とプレビューのペッパーは Cloudflare のダッシュボードで Worker のシークレットとして設定します。ペッパーを変えると、それまでに登録したユーザーはログインできなくなります。
+
+`.dev.vars` は `.gitignore` に入っています。値の例を共有するときは、値を空にした `.dev.vars.example` をコミットします。
 
 ## コマンド
 
@@ -114,22 +116,18 @@ pnpm exec cf d1 raw <データベースの id> --local --sql "SELECT * FROM avat
 
 ## 動作確認
 
-`pnpm dev` で起動したら、MCP の `initialize` を送って応答を確かめられます。ポートは `cf dev` の出力に表示されます。
+`/mcp` は OAuth のトークンがないと 401 を返します (ADR-011)。`pnpm dev` で起動したら、401 と `WWW-Authenticate` が返ることを確かめられます。ポートは `cf dev` の出力に表示されます。
 
 ```sh
-curl -s http://localhost:<port>/mcp \
+curl -si http://localhost:<port>/mcp \
   -H 'content-type: application/json' \
   -H 'accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"0"}}}'
 ```
 
-ツールを呼んで結果を目で確かめるときは MCP Inspector を使います。`pnpm dev` を起動したまま、別のターミナルで `pnpm inspector` を実行するとブラウザで開きます。つなぐ先は `http://localhost:5173/mcp` にしてあります。`cf dev` が別のポートで起動したときは、Inspector の画面で URL を書き換えます。
+ツールを呼んで結果を目で確かめるときは MCP Inspector を使います。先に `pnpm db:migrate:local` でローカルの D1 にテーブルを作っておきます。`pnpm dev` を起動したまま、別のターミナルで `pnpm inspector` を実行するとブラウザで開きます。つなぐ先は `http://localhost:5173/mcp` にしてあります。`cf dev` が別のポートで起動したときは、Inspector の画面で URL を書き換えます。
 
-画面を開かずにコマンドだけで確かめることもできます。
-
-```sh
-pnpm exec mcp-inspector --cli http://localhost:5173/mcp --transport http --method tools/list
-```
+つなぐと Inspector が OAuth を始め、Alterneko のログイン画面が開きます。ニックネームとパスワードを入れて許可すると、ツールを呼べるようになります。初めて使うニックネームなら、そのパスワードで登録されます。ローカルのユーザーは `server/.cloudflare/state` の D1 に入るので、本番とは別です。
 
 Claude や ChatGPT から試すときは、デプロイした Worker の `/mcp` をカスタムコネクタとして追加します。手順は試作の demo-mcp-apps-vroid の `GUIDE.md` が参考になります。
 
