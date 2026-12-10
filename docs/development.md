@@ -132,8 +132,10 @@ Workers Builds の設定は Cloudflare のダッシュボード (Worker の **Se
 | --- | --- |
 | ルートディレクトリ | `/` |
 | ビルドのコマンド | なし (`cf deploy` と `cf previews deploy` がビルドする) |
-| デプロイのコマンド | `pnpm db:migrate:remote && pnpm --filter @alterneko/server exec cf deploy` |
+| デプロイのコマンド | `pnpm db:migrate:remote && pnpm --filter @alterneko/server exec cf deploy --force` |
 | プレビューのコマンド | `pnpm db:migrate:preview && pnpm --filter @alterneko/server exec cf previews deploy` |
+
+`cf deploy` は、ダッシュボードで変えた Worker の設定が `cloudflare.config.ts` と食い違うと止まります。設定は `cloudflare.config.ts` を正とするので、`--force` を付けてダッシュボードの設定を上書きします。ダッシュボードで設定したシークレットは消えません。
 
 Node.js のバージョンは `.node-version`、pnpm のバージョンは `package.json` の `packageManager` で決まります。マイグレーションを流すので、Workers Builds の API トークンには D1 の編集の権限が要ります。
 
