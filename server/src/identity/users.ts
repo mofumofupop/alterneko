@@ -5,11 +5,15 @@ import { hashPassword, verifyPassword } from "./password.ts";
 /**
  * ログイン名。全角と半角、前後の空白の違いで別のユーザーができないよう、NFKC にして前後の空白を除いてから比べる。
  * 大文字と小文字は users.login_name の COLLATE NOCASE で同じ名前として扱う。
+ * 長さは D1 の length() と同じくコードポイントで数える (z.string().max は UTF-16 のコード単位で数えるので使わない)。
  */
 export const LoginNameSchema = z
   .string()
   .transform((value) => value.normalize("NFKC").trim())
-  .pipe(z.string().min(1).max(32));
+  .refine((value) => {
+    const length = [...value].length;
+    return length >= 1 && length <= 32;
+  });
 
 export const PasswordSchema = z.string().min(8).max(128);
 

@@ -1,4 +1,5 @@
 import {
+  type AuthRequest,
   AuthorizationError,
   CimdFetchError,
   type ConsentDescription,
@@ -21,19 +22,6 @@ export type AuthProps = { ownerId: string };
 const escape = (value: string) =>
   value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
-/** 同意の画面に出すもの。パスワードを間違えたときに出し直せるよう、フォームにも載せる */
-type ConsentView = Pick<
-  ConsentDescription,
-  "clientName" | "clientDomain" | "redirectHost" | "redirectIsLoopback"
->;
-
-const ConsentViewSchema = z.object({
-  clientName: z.string(),
-  clientDomain: z.string().optional(),
-  redirectHost: z.string(),
-  redirectIsLoopback: z.boolean(),
-});
-
 const page = (title: string, body: string) => `<!doctype html>
 <html lang="ja">
 <meta charset="utf-8">
@@ -51,54 +39,49 @@ ${body}
 </html>`;
 
 const consentPage = (
-  view: ConsentView,
+  details: ConsentDescription,
   handle: string,
   options: { error?: string; loginName?: string } = {},
 ) => {
-  const name = escape(view.clientName);
-  const origin = view.clientDomain
-    ? `<strong>${escape(view.clientDomain)}</strong> が公開しているアプリです。`
+  const name = escape(details.clientName);
+  const origin = details.clientDomain
+    ? `<strong>${escape(details.clientDomain)}</strong> が公開しているアプリです。`
     : "このアプリは自分で登録したもので、名前は確かめられていません。";
-  const loopback = view.redirectIsLoopback
+  const loopback = details.redirectIsLoopback
     ? '<p class="warning">このパソコンの中のアプリに許可を送ります。いまそのアプリからログインを始めたときだけ進んでください。</p>'
     : "";
   const error = options.error
     ? `<p class="error">${escape(options.error)}</p>`
     : "";
   return page(
-    `${view.clientName} に Alterneko の利用を許可する`,
+    `${details.clientName} に Alterneko の利用を許可する`,
     `<h1>${name} に Alterneko の利用を許可しますか？</h1>
-<p>${origin} 許可は <strong>${escape(view.redirectHost)}</strong> に送られます。</p>
+<p>${origin} 許可は <strong>${escape(details.redirectHost)}</strong> に送られます。</p>
 ${loopback}
 <p>ニックネームとパスワードを入れてください。初めて使うニックネームなら、そのパスワードで新しく登録します。</p>
 ${error}
 <form method="post">
   <input type="hidden" name="handle" value="${escape(handle)}">
-  <input type="hidden" name="view" value="${escape(JSON.stringify(view))}">
   <label>ニックネーム (32 文字まで)
-    <input type="text" name="loginName" maxlength="32" autocomplete="username" value="${escape(options.loginName ?? "")}">
+    <input type="text" name="loginName" autocomplete="username" value="${escape(options.loginName ?? "")}">
   </label>
   <label>パスワード (8 文字以上)
     <input type="password" name="password" maxlength="128" autocomplete="current-password">
   </label>
   <div class="actions">
     <button name="decision" value="approve">ログインして許可する</button>
-    <button name="decision" value="deny" formnovalidate>許可しない</button>
+    <button name="decision" value="deny">許可しない</button>
   </div>
 </form>`,
   );
 };
 
-const parseJson = (text: string): unknown => {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-};
-
+/** どの画面にも付ける。ほかのサイトの枠に埋め込ませず、キャッシュさせない */
 const htmlResponse = (html: string, status = 200, headers = new Headers()) => {
   headers.set("Content-Type", "text/html; charset=utf-8");
+  headers.set("Cache-Control", "no-store");
+  headers.set("X-Frame-Options", "DENY");
+  headers.set("Content-Security-Policy", "frame-ancestors 'none'");
   return new Response(html, { status, headers });
 };
 
@@ -108,7 +91,7 @@ const errorPage = (message: string) =>
     400,
   );
 
-/** ライブラリが投げる想定内のエラーを、リダイレクトか画面のエラーにする (docs/consent-page.md の表のとおり) */
+/** ライブラリが投げる想定内のエラーを、リダイレクトか画面のエラーにする (workers-oauth-provider の docs/consent-page.md の表のとおり) */
 const handleAuthorizationError = (error: unknown) => {
   if (error instanceof AuthorizationError && error.redirectTo) {
     return Response.redirect(error.redirectTo, 302);
@@ -124,6 +107,61 @@ const handleAuthorizationError = (error: unknown) => {
   throw error;
 };
 
+/** 同意の画面を出す。新しい handle を作り、その cookie を headers に足す */
+const showConsent = async (
+  oauth: OAuthHelpers,
+  request: AuthRequest,
+  options: { error?: string; loginName?: string; headers?: Headers } = {},
+) => {
+  // describeConsent を先に呼ぶ。失敗したときに KV に何も残さないため。
+  const details = await oauth.describeConsent(request);
+  const consent = await oauth.beginConsent(request);
+  // 前の handle の cookie を消す Set-Cookie (approveConsent が返したもの) も一緒に送る。
+  for (const cookie of options.headers?.getSetCookie() ?? []) {
+    consent.headers.append("Set-Cookie", cookie);
+  }
+  return htmlResponse(
+    consentPage(details, consent.handle, options),
+    options.error === undefined ? 200 : 400,
+    consent.headers,
+  );
+};
+
+/**
+ * グラントの userId。ライブラリは userId を認可コードとトークンの先頭にそのまま入れるので、ownerId を使うと外に出る。
+ * ownerId から推測できない値にするため、SHA-256 にかける。同じユーザーなら同じ値になるので、古いグラントの取り消しは効く。
+ */
+const grantUserId = async (ownerId: string) => {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(`alterneko-grant:${ownerId}`),
+  );
+  return btoa(String.fromCharCode(...new Uint8Array(digest)))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/, "");
+};
+
+const AuthorizeFormSchema = z.object({
+  handle: z.string().min(1).max(512),
+  decision: z.enum(["approve", "deny"]),
+  loginName: z.string().max(256).optional(),
+  password: z.string().max(1024).optional(),
+});
+
+const readForm = async (request: Request) => {
+  try {
+    const form = await request.formData();
+    return AuthorizeFormSchema.safeParse(
+      Object.fromEntries(
+        [...form.entries()].filter(([, value]) => typeof value === "string"),
+      ),
+    );
+  } catch {
+    return undefined;
+  }
+};
+
 /**
  * OAuth の /authorize。ログインと同意を 1 枚の画面で行う (ADR-011)。
  * OAuthProvider の defaultHandler に渡す。
@@ -133,15 +171,7 @@ export const authorizeApp = new Hono<{ Bindings: AuthorizeEnv }>();
 authorizeApp.get("/authorize", async (c) => {
   const oauth = c.env.OAUTH_PROVIDER;
   try {
-    const request = await oauth.parseAuthRequest(c.req.raw);
-    // describeConsent を先に呼ぶ。失敗したときに KV に何も残さないため。
-    const details = await oauth.describeConsent(request);
-    const consent = await oauth.beginConsent(request);
-    return htmlResponse(
-      consentPage(details, consent.handle),
-      200,
-      consent.headers,
-    );
+    return await showConsent(oauth, await oauth.parseAuthRequest(c.req.raw));
   } catch (error) {
     return handleAuthorizationError(error);
   }
@@ -149,33 +179,35 @@ authorizeApp.get("/authorize", async (c) => {
 
 authorizeApp.post("/authorize", async (c) => {
   const oauth = c.env.OAUTH_PROVIDER;
-  const form = await c.req.raw.formData();
-  const handle = String(form.get("handle") ?? "");
+  const form = await readForm(c.req.raw);
+  if (form === undefined || !form.success) {
+    return errorPage("もう一度、アプリからログインをやり直してください。");
+  }
+  const { handle, decision } = form.data;
   try {
-    if (form.get("decision") !== "approve") {
+    if (decision === "deny") {
       const denied = await oauth.denyConsent(c.req.raw, handle);
       return new Response(null, { status: 302, headers: denied.headers });
     }
 
-    // フォームの view は出し直すときの表示にだけ使う。許可の中身は approveConsent が KV から読む。
-    const view = ConsentViewSchema.safeParse(
-      parseJson(String(form.get("view") ?? "")),
-    );
-    const retry = (message: string, loginName?: string) =>
-      view.success
-        ? htmlResponse(
-            consentPage(view.data, handle, { error: message, loginName }),
-            400,
-          )
-        : errorPage("もう一度、アプリからログインをやり直してください。");
+    // ログインより先に handle を確かめて消費する。この画面を開いたブラウザからの POST でなければ、ここで弾く。
+    // Alterneko はスコープで権限を分けないので、クライアントが求めたスコープをそのまま認める。
+    const approved = await oauth.approveConsent(c.req.raw, handle);
+    // 入力をやり直すときは、KV に置いた要求から新しい handle で画面を出し直す。
+    const retry = (error: string, loginName?: string) =>
+      showConsent(oauth, approved.request, {
+        error,
+        loginName,
+        headers: approved.headers,
+      });
 
-    const loginName = LoginNameSchema.safeParse(form.get("loginName"));
+    const loginName = LoginNameSchema.safeParse(form.data.loginName);
     if (!loginName.success) {
-      return retry("ニックネームは 1〜32 文字で入れてください。");
+      return await retry("ニックネームは 1〜32 文字で入れてください。");
     }
-    const password = PasswordSchema.safeParse(form.get("password"));
+    const password = PasswordSchema.safeParse(form.data.password);
     if (!password.success) {
-      return retry(
+      return await retry(
         "パスワードは 8〜128 文字で入れてください。",
         loginName.data,
       );
@@ -186,18 +218,16 @@ authorizeApp.post("/authorize", async (c) => {
       password.data,
     );
     if (!login.ok) {
-      return retry(
+      return await retry(
         "パスワードが違います。初めて使うなら、別のニックネームにしてください。",
         loginName.data,
       );
     }
 
-    // Alterneko はスコープで権限を分けないので、クライアントが求めたスコープをそのまま認める。
-    const approved = await oauth.approveConsent(c.req.raw, handle);
     const props: AuthProps = { ownerId: login.ownerId };
     const { redirectTo } = await oauth.completeAuthorization({
       request: approved.request, // フォームではなく KV に置いた要求を使う
-      userId: login.ownerId,
+      userId: await grantUserId(login.ownerId),
       metadata: {},
       scope: approved.request.scope,
       props,

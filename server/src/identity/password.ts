@@ -61,8 +61,15 @@ export const verifyPassword = async (password: string, stored: string) => {
   ) {
     return false;
   }
-  const expected = fromBase64(hashText);
-  const actual = await derive(password, fromBase64(saltText), iterations);
+  let salt: Uint8Array;
+  let expected: Uint8Array;
+  try {
+    salt = fromBase64(saltText);
+    expected = fromBase64(hashText);
+  } catch {
+    return false;
+  }
+  const actual = await derive(password, salt, iterations);
   // 比べる時間から一致した長さを推測されないよう、Workers の定数時間の比較を使う。
   return (
     actual.byteLength === expected.byteLength &&

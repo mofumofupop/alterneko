@@ -51,6 +51,8 @@ mcpApp.all(MCP_PATH, (c) =>
 
 // OAuthProvider は resource (MCP のエンドポイントの URL) を作るときに決める必要がある。
 // ローカル (http://localhost:5173) と本番で設定を分けずに済むよう、リクエストの origin ごとに作って使い回す。
+// 本番では Cloudflare がホスト名でこの Worker に振り分けるので、届く origin は workers.dev などこの Worker のものに限られる。
+// トークンは発行した origin でしか通らない。
 // 型の引数に Env を使うと、cloudflare.config.ts がこのファイルの型から Env を作るので型が循環する。
 const providers = new Map<string, OAuthProvider<AuthorizeEnv>>();
 
