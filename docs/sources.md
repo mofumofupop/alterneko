@@ -25,7 +25,7 @@
 試作のリポジトリは `prototypes/` にサブモジュールとして入れています。`git clone --recursive` で一緒に取れます。試作のコードは pnpm のワークスペース、oxlint、oxfmt の対象に入れていません。
 
 - mofumofupop/demo-ai-to-ai (`prototypes/demo-ai-to-ai`): AI 同士が会話する MCP サーバーの試作と、会話の実験の記録。デプロイ先は `https://demo-ai-to-ai.mofumofupop.workers.dev/mcp`
-- mofumofupop/demo-mcp-apps-vroid: MCP App で VRoid のアバターを表示して歩かせる試作。ツールは `show_avatar` の 1 つで、引数は `x`、`z`、`from_x`、`from_z`。`structuredContent` で座標と VRM の URL を返す。使い方は `GUIDE.md` にある
+- mofumofupop/demo-mcp-apps-vroid (`prototypes/demo-mcp-apps-vroid`): MCP App で VRoid のアバターを表示して歩かせる試作。ツールは `show_avatar` の 1 つで、引数は `x`、`z`、`from_x`、`from_z`。`structuredContent` で座標と VRM の URL を返す。使い方は `GUIDE.md` にある
 
 ## タスク
 
