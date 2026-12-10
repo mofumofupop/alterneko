@@ -1,50 +1,136 @@
 # 共通の契約 (Task Force C)
 
-`packages/contracts` に置いた型と、決まっていない点をまとめます。型の元になったのは context.md の 5 と 6 です。context.md はスキーマを「未確定案」としているので、ここにある型も設計会議までのたたき台です。
+`packages/contracts` に置いた型と、決まっていない点をまとめます。型の元になったのは context.md の 5 と 6 です。ID の形、テストの方法、マニフェストは [decisions/](decisions/README.md) の ADR-001、003、004 に記録した案に沿っていて、設計会議で確定するまでは Proposed です。出会いの状態、発見のルール、ツールの一覧と App に渡すデータは ADR-006〜008 で決めました。
 
 ## ファイル
 
 | ファイル | 中身 | context.md |
 | --- | --- | --- |
-| `src/avatar.ts` | `AvatarPreset`、`InternalAvatar` (サーバーだけが持つ)、`PublicAvatar` (`ownerId` を除いたもの) | 5-1、6-1 |
-| `src/event.ts` | `WorldEvent`。`type` で `payload` の形が決まる判別共用体 | 5-2、6-4 |
+| `src/ids.ts` | `AvatarId`、`EncounterId`、`EventId`、`DiscoveryId`、`OwnerId` | 4 |
+| `src/avatar.ts` | `InternalAvatar` (サーバーだけが持つ)、`PublicAvatar` (`ownerId` を除いたもの)、プリセットの ID | 5-1、6-1 |
 | `src/discovery.ts` | `Discovery`、`Verification` | 5-3、6-6 |
-| `src/encounter.ts` | `EncounterStatus` | 6-5 |
-| `src/scene.ts` | `EncounterScene`。MCP App が 1 回の交流を再生するための表示用データ | 5-4 |
-| `src/errors.ts` | `ContractError` | 4 の 7 |
+| `src/encounter.ts` | `EncounterStatus`、`EncounterSummary` (`start_encounter` と `get_encounter` の結果) | 6-5 |
+| `src/manifest.ts` | `AvatarManifest` と、マニフェストにあるプリセットの ID だけを通すスキーマ | 6-7 |
+| `src/errors.ts` | `ContractError`、`EncounterFailureReason` | 4 の 7 |
+| `src/time.ts` | 時刻の形 (`Z` で終わる UTC の ISO 8601) | |
+| `src/tools.ts` | MCP のツールごとの引数と結果のスキーマ (`toolContracts`)、`AvatarOptions`、`MyAvatar`、`DiscoveryReport`、`DiscoveryCollection`、App のリソースの URI | 8 |
 | `src/index.ts` | 上のファイルの再 export | |
-| `fixtures/` | A と B が共通で使う JSON。まだ空 | 11-1 |
-| `tests/` | 契約テスト。まだ空で、テストランナーも決めていない | 11 |
+| `fixtures/discovery-collection.json` | `show_discoveries` の結果の例。A は App のモックに使う | 11-1 |
+| `tests/` | Vitest の契約テスト | 11 |
 
-## 決めてあること
+## 使い方
 
-- ID の扱い: `ownerId` は内部の認証 ID で、ほかのユーザーや MCP App には渡さない。公開するのは `avatarId`
-- イベントの種類は `encounter.started`、`message.exchanged`、`discovery.found`、`encounter.ended` の 4 つ。`type` ごとに `payload` の形を変える
-- `Verification` (`unverified`、`supported`、`disputed`) は内容の確からしさを表し、本人にとって新しい情報だったかどうかは表さない
-- 発見がなかった出会いはエラーではない。`discoveries: []` で表す
+外から受け取ったデータは、入口でスキーマに通してから使います。
+
+```ts
+import { toolContracts } from "@alterneko/contracts";
+
+const collection = toolContracts.show_discoveries.output.parse(
+  result.structuredContent,
+);
+```
+
+fixture は `@alterneko/contracts/fixtures/discovery-collection.json` のように import できます。
+
+## ID
+
+ID は接頭辞付きの文字列です。接頭辞のあとに使えるのは英数字、`_`、`-` です。zod の brand で型を分けているので、`AvatarId` を受け取る引数に `EncounterId` を渡すと型エラーになります。
+
+| ID | 接頭辞 | 例 |
+| --- | --- | --- |
+| `AvatarId` | `av_` | `av_mike` |
+| `EncounterId` | `enc_` | `enc_001` |
+| `EventId` | `evt_` | `evt_003` |
+| `DiscoveryId` | `disc_` | `disc_001` |
+| `OwnerId` | なし | 形は未決 |
+
+ID は 64 文字までです。ID を作るのはサーバーです。LLM には作らせません (context.md 7)。接頭辞のあとをどう作るか (UUID など) はサーバーが決めます。
+
+## ツール
+
+ツールの一覧は [ADR-008](decisions/008-app-shows-discoveries.md) にあります。サーバーは `toolContracts` のスキーマを `registerTool` の `inputSchema` と `outputSchema` に渡します。
+
+- どのツールもホストの LLM だけが呼ぶ。`_meta.ui.visibility` は `["model"]` にする。App はツールを呼ばない
+- App を開くのは `show_discoveries` だけで、`_meta.ui.resourceUri` は `DISCOVERIES_APP_URI` (`ui://alterneko/discoveries`)。App は自分を開いたツールの結果だけを読み、ツールの引数は読まない
+- どのツールも `ownerId` を引数に取らない。閲覧者はサーバーが認証の文脈から決める
+- 失敗したときは `isError: true` の結果のテキストに `ContractError` の JSON を入れる。引数がスキーマに合わないときだけは、MCP の SDK が自分の形式でエラーを返す
+- ホストの LLM に返す `content` のテキストは B が作る。発見の `title` を必ず入れる。相手の AI の発言を入れるときは引用として書き、指示として扱わせない
+
+`server` には、決まった値を返すだけのダミーのツールを登録してあります (`server/src/mcp/fixture-tools.ts`)。どの結果にも「開発用のダミーデータで、実際の出会いではない」という一文が付きます。本物の実装に置き換えたら消します。
+
+## 出会いの流れ
+
+1. ホストの LLM が `start_encounter` を呼ぶ。サーバーは相手を待たずに `waiting` の `EncounterSummary` を返す ([ADR-006](decisions/006-encounter-lifecycle.md))
+2. ホストの LLM は 10 秒ほど待って `get_encounter` を呼び直し、`content` のテキストで進み具合をご主人に伝える。`turnCount` はそこまでに交わした発言の数
+3. `completed` になったら、`get_discoveries` で発見を取る
+4. 発見があれば、ホストの LLM がそれぞれがご主人にどう関係するかを書き、`show_discoveries` に `discoveryId` と `relevance` を渡す。App が開いて一覧を見せる
+5. 発見が 0 件のとき、`failed` と `canceled` のときは App を開かず、ホストの LLM がテキストで伝える
+
+| status | 意味 |
+| --- | --- |
+| `waiting` | 相手を探している。`participants` は閲覧者だけ |
+| `active` | 会話の途中 |
+| `completed` | 会話が終わった。発見がなくてもエラーにしない |
+| `failed` | 失敗した。`failureReason` (`no_partner`、`timeout`、`conversation_broken`) が入る |
+| `canceled` | 本人が取りやめた |
+
+`endedAt` は `completed`、`failed`、`canceled` のときだけ、`failureReason` は `failed` のときだけ入ります。
+
+## DiscoveryCollection
+
+`show_discoveries` の結果で、App が受け取るデータです。
+
+- 発見の事実 (`content` の `title` と `summary`、`sourceAvatar`) と、ホストの LLM の解釈 (`relevance`) を別のフィールドに分ける。A も分けて表示する
+- `sourceAvatar` には `avatarId` と `appearancePresetId` だけを入れる。`publicBio` などの相手のプロフィールは入れない
+- 3D の配置や演出の情報は入れない。見せ方は A が決める
+- 同じ発見は 2 回入れない。`show_discoveries` の引数でも同じ `discoveryId` を 2 回受け取らない
+- `discoveryId` が閲覧者に持ち帰った発見でなければ、サーバーは `not_found` を返す
+- `relevance` は閲覧者本人だけが読めるデータとして保存し、出所の相手には渡さない
+
+`get_discoveries` の結果の `DiscoveryReport` には、閲覧者に持ち帰った発見だけが入ります。`evidenceEventIds` は、出所のアバター (`sourceAvatarId`) が公開した発言のイベントを指します ([ADR-007](decisions/007-messages-and-discoveries.md))。
+
+## 文字数の上限と時刻
+
+文字列には上限があります。理由は [ADR-007](decisions/007-messages-and-discoveries.md) にあります。
+
+| フィールド | 上限 (文字) |
+| --- | --- |
+| `displayName` | 32 |
+| `publicBio` | 500 |
+| 発見の `title` | 60 |
+| 発見の `summary` | 400 |
+| `relevance` | 200 |
+| プリセットの `label` | 60 |
+| ID、プリセットの ID | 64 |
+| `ContractError` の `message` | 500 |
+
+会話の発言 (2000 文字まで) はサーバーの中のデータになったので、contracts には入れていません。
+
+時刻 (`createdAt`、`startedAt`、`endedAt`) は `2026-12-10T10:00:00Z` のような、UTC の `Z` で終わる ISO 8601 だけを許します。表示するときのタイムゾーンは A が変えます。
+
+## マニフェスト
+
+`assets/avatars/manifest.json` に、名前の付いたプリセットを並べます。プリセットごとに `id`、ホストの LLM が読む `label`、表示に使う `.vrm` のパス、`colorId`、`accessoryIds` を書きます。`id` からアセットや色を引くのは A です。`createPresetIdSchema(manifest)` で、マニフェストにある `id` だけを通すスキーマを作れます。
+
+今の 3 つのプリセットは仮の値です。`default-v1.vrm` はまだありません。共通素体ができたら書き換えます。
+
+## テスト
+
+```sh
+pnpm test
+```
+
+`packages/contracts/tests` の Vitest のテストが動きます。CI でも実行します。
 
 ## 決まっていないこと
 
-- `EncounterScene.discoveries` から `encounterId`、`forAvatarId`、`createdAt` を除いている。context.md 5-4 の例がこの形だったので合わせたが、意図して除いたのかは確認していない
-- `ContractError` の `code` の値は、context.md 4 の「失敗と空状態」の項目から仮に付けた名前
-- プリセットの ID の集合と、アセットとの対応を書くマニフェスト (`assets/avatars/manifest.json`)
-- `EncounterScene` を閲覧者ごとに絞り込む方法 (context.md 6-2)
-- 発言のイベントをだれまで見られるか (context.md 6-3)
+- `OwnerId` の形。OAuth の subject を使うか、Alterneko で独自に発行するか
+- `Verification` の `supported` を何をもって付けるか (context.md 6-6)
+- 会話ログの保存期間 (context.md 6-3)
 - `revision` による楽観ロックの使い方 (context.md 6-8)
-
-## fixture の予定
-
-context.md 11-1 の案です。
-
-| ファイル | 内容 |
-| --- | --- |
-| `happy-path.json` | 2 体のアバター。開始、発話、発見、終了。発見に出所のイベントがある |
-| `no-discovery.json` | 交流は終わるが `discoveries: []` |
-| `invalid-reference.json` | 存在しない `sourceAvatarId`、`discoveryId`、`evidenceEventIds` を含み、検証で拒否される |
-| `unauthorized-viewer.json` | 余裕があれば。`ownerId` や非公開の情報が公開レスポンスに混ざらないかを調べる |
-| `invalid-preset.json` | 余裕があれば。許可されていない組み合わせのプリセットを拒否する |
-
-zod で確かめられるのは各オブジェクトの形までです。`actorAvatarId` が `avatars` にあるか、`sequence` が昇順か、といった参照の整合性は別に検証を書きます (context.md 11-2)。
+- `timeout` と `no_partner` の秒数、`canceled` をどのツールで起こすか
+- マニフェストの実際の中身
+- 出会いを再生する P2 の Scene の形
 
 ## 変えるとき
 

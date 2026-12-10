@@ -1,20 +1,19 @@
 import * as z from "zod/v4";
+import { AvatarIdSchema, OwnerIdSchema } from "./ids.ts";
 
-export const AvatarPresetSchema = z.strictObject({
-  baseModelId: z.string().min(1),
-  variantId: z.string().min(1),
-  colorId: z.string().min(1),
-  accessoryIds: z.array(z.string().min(1)),
-});
-export type AvatarPreset = z.infer<typeof AvatarPresetSchema>;
+/** 外見のプリセットの ID。使える値は AvatarManifest の presets で決める。 */
+export const AvatarPresetIdSchema = z.string().min(1).max(64);
+
+export const DisplayNameSchema = z.string().min(1).max(32);
 
 /** サーバーだけが持つ。`ownerId` は内部の認証 ID なので、ほかのユーザーや MCP App に渡してはいけない。 */
 export const InternalAvatarSchema = z.strictObject({
-  avatarId: z.string().min(1),
-  ownerId: z.string().min(1),
-  displayName: z.string().min(1),
-  avatarPreset: AvatarPresetSchema,
-  publicBio: z.string(),
+  avatarId: AvatarIdSchema,
+  ownerId: OwnerIdSchema,
+  displayName: DisplayNameSchema,
+  presetId: AvatarPresetIdSchema,
+  /** 本人が公開を選んだ内容だけを入れる。会話の履歴から勝手に作らない。 */
+  publicBio: z.string().max(500),
   revision: z.number().int().nonnegative(),
 });
 export type InternalAvatar = z.infer<typeof InternalAvatarSchema>;
