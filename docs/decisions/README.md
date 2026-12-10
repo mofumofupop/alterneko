@@ -8,6 +8,9 @@
 | [002](002-encounter-scene-per-viewer.md) | EncounterScene は閲覧者ごとに組み立てる | Proposed |
 | [003](003-contract-tests.md) | 契約テストは Vitest で fixture を検証する | Proposed |
 | [004](004-avatar-manifest.md) | 使えるプリセットは静的なマニフェストで決める | Proposed |
+| [005](005-tool-list.md) | MCP のツールの一覧と呼ぶ側 | Accepted |
+| [006](006-encounter-lifecycle.md) | 出会いの状態の移り方と失敗の理由 | Accepted |
+| [007](007-messages-and-discoveries.md) | 発言のイベント、発見の根拠、文字数の上限、時刻の形 | Accepted |
 
 書き方は context.md 13 の案に合わせます。
 
