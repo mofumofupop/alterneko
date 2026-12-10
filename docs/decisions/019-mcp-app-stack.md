@@ -1,0 +1,21 @@
+# ADR-019: MCP App は vanilla TypeScript と three.js と three-vrm で作り、共通の VRM を 1 回だけ読む
+
+- 日付: 2026-12-11
+- ステータス: Accepted (A 担当の usamimi39 が決めた)
+- 背景: [architecture.md](../architecture.md) では、three.js、`@pixiv/three-vrm`、`@modelcontextprotocol/ext-apps` が候補のままだった。試作の demo-mcp-apps-vroid では、この組み合わせで Claude と ChatGPT の MCP Apps に VRM を出せた。ブリーフ ([task-force-A/Alterneko_TaskForceA_Brief_2026-12-10_v2.md](../task-force-A/Alterneko_TaskForceA_Brief_2026-12-10_v2.md)) には React も挙がっていた。コードフリーズは 2026-12-12 の予定で、[ADR-015](015-app-welcome-home.md) で決めた「ただいま」の場面を、実証実験として先に動かしたい
+- 選択肢:
+  - 画面: React / フレームワークを使わない TypeScript (vanilla)
+  - 3D: three.js と `@pixiv/three-vrm` / ほかのエンジン
+  - 動き: コードでボーンを回す / VRMA などのアニメーションのファイル
+  - 何体も出すとき: 体ごとに VRM を取得する / 1 回だけ取得し、体ごとに組み立てる / 1 体を複製する
+  - VRM の届け方: ビルドした HTML に埋め込む / 外から取得する
+- 決定:
+  - 画面は vanilla TypeScript で書く。ホストとのやりとりは `@modelcontextprotocol/ext-apps` の `App` だけを使う
+  - 3D は three.js 0.187 と `@pixiv/three-vrm` 3.6.1。試作と同じ組み合わせ
+  - 動きは、まずコードで正規化したボーンを回して作る (手を振る、会釈、振り向く、まばたき、視線)。見た目が足りなければ `@pixiv/three-vrm-animation` を足す
+  - 共通の VRM は 1 回だけ取得し、同じ ArrayBuffer を体の数だけ parse する。マテリアルとボーンは体ごとに別にして色替えと動きに使い、テクスチャは 1 体目のものを使い回す
+  - VRM は HTML に埋め込まず、外から取得する。URL と CSP の渡し方は #11 で B と決める。実証実験では、開発サーバーの既定のパスかビルド時の `VITE_AVATAR_URL` を使う
+  - `show_discoveries` の `structuredContent` は contracts の `DiscoveryCollectionSchema` で確かめてから使う
+- 理由: App の HTML の部分は、発見のカードと詳細だけで小さい。React を足すと、コードフリーズの前に依存とビルドの設定が増える。three.js と three-vrm は試作で MCP Apps の中で動いている。three-vrm の VRM は `clone()` で複製すると SpringBone やボーンの参照が壊れやすいので、parse し直すほうが確実。テクスチャを使い回さないと、体の数だけ GPU のメモリに載る。VRM は数 MB あり、base64 で HTML に埋め込むと 3 割ほど大きくなる
+- 代償: 画面が複雑になると、React のような部品の仕組みがないぶん、DOM を組み立てるコードが増える。parse し直すので、体が増えると組み立ての時間が増える (実証実験で 1 体あたり 50〜300 ms)。VRM を外から取得するので、サーバーの静的な配信と CSP の設定が要る
+- 次に検証すること: [task-force-A/poc-verification.md](../task-force-A/poc-verification.md) の L1 と L2。実機の fps、モバイル、ホストの CSP、VRM の URL の渡し方 (#11)

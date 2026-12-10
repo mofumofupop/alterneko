@@ -20,6 +20,7 @@
 | [015](015-app-welcome-home.md) | App は本人の猫が帰ってくる「ただいま」の場面から始め、猫 1 体を発見 1 件として描く | Accepted |
 | [016](016-encounter-matching.md) | 相手との組み合わせは D1 だけで行い、相手を待つのは 90 秒までにする | Accepted |
 | [017](017-message-turns-and-timeouts.md) | 発言の順番と操作の配り方、会話が止まったときの期限を決める | Accepted |
+| [019](019-mcp-app-stack.md) | MCP App は vanilla TypeScript と three.js と three-vrm で作り、共通の VRM を 1 回だけ読む | Accepted |
 
 書き方は context.md 13 の案に合わせます。
 

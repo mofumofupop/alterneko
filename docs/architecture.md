@@ -71,9 +71,10 @@ C は「DB 担当に任せる作業」ではなく、全員で最初に設計し
 - 保存先: D1 (ADR-010)。OAuth のトークンとグラントは KV
 - 認証: `@cloudflare/workers-oauth-provider` の OAuth。ログインはニックネームとパスワード (ADR-011)
 
+- MCP App: vanilla TypeScript、three.js と `@pixiv/three-vrm`、`@modelcontextprotocol/ext-apps` の `App` ([ADR-019](decisions/019-mcp-app-stack.md))
+
 候補 (未決):
 
-- three.js と `@pixiv/three-vrm`、`@modelcontextprotocol/ext-apps` (試作の demo-mcp-apps-vroid で使っている)
 - Durable Objects。context.md 9-2 では、リアルタイム性が本当に必要なときだけ使う方針
 
 ## 未決のこと
