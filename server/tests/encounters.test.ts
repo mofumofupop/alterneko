@@ -196,7 +196,13 @@ describe("sendEncounterMessage", () => {
     await start(db, bob);
     const send = (author: typeof alice, text: string, end = false) =>
       sendEncounterMessage(db, author, encounterId, { text, end });
-    return { db, sqlite, alice, bob, encounterId, send };
+    const moves = () =>
+      sqlite
+        .prepare(
+          "SELECT sequence, move, ends_conversation FROM events ORDER BY sequence",
+        )
+        .all();
+    return { db, sqlite, alice, bob, encounterId, send, moves };
   };
 
   it("先に待っていた人が 1 通目を送ると保存され、会話は続く", async () => {
@@ -278,6 +284,30 @@ describe("sendEncounterMessage", () => {
 
     expect(result).toMatchObject({ ok: true, ended: true });
     expect(result.ok && result.conversation.summary.status).toBe("completed");
+  });
+
+  it("end で早く終えた発言には、操作ではなく last を記録する", async () => {
+    const { alice, bob, send, moves } = await pair();
+    await send(alice, "1 通目");
+
+    await send(bob, "ここで終える", true);
+
+    expect(moves()).toEqual([
+      { sequence: 1, move: "first", ends_conversation: 0 },
+      { sequence: 2, move: "last", ends_conversation: 1 },
+    ]);
+  });
+
+  it("1 通目の end は無視し、会話を続ける", async () => {
+    const { alice, send, moves } = await pair();
+
+    const result = await send(alice, "はじめまして", true);
+
+    expect(result).toMatchObject({ ok: true, ended: false });
+    expect(result.ok && result.conversation.summary.status).toBe("active");
+    expect(moves()).toEqual([
+      { sequence: 1, move: "first", ends_conversation: 0 },
+    ]);
   });
 
   it(`番の人が ${CONVERSATION_IDLE_SECONDS} 秒送らないと conversation_broken になる`, async () => {

@@ -255,7 +255,7 @@ export const getEncounter = (
 
 /**
  * 閲覧者の番の発言を 1 通保存する。sequence と createdAt はサーバーが付け、操作は sequence から決める (ADR-009)。
- * 最後の 1 通 (MESSAGE_LIMIT 通目) か、end が true の発言で出会いを completed にする。
+ * 最後の 1 通 (MESSAGE_LIMIT 通目) か、2 通目以降で end が true の発言で出会いを completed にする。1 通目の end は無視する。
  *
  * @example
  * const result = await sendEncounterMessage(env.DB, avatarId, encounterId, { text: "…", end: false });
@@ -280,7 +280,15 @@ export const sendEncounterMessage = async (
     return { ok: false, reason: "not_your_turn" } as const;
   }
   const eventId = `evt_${crypto.randomUUID()}`;
-  const ends = end || sequence >= MESSAGE_LIMIT;
+  // 1 通目で終えると、送った側には根拠にできる相手の発言が 1 つもなく、発見を送れない (ADR-014)。そのため 1 通目の end は無視する。
+  const ends = (end && sequence > 1) || sequence >= MESSAGE_LIMIT;
+  const move = (() => {
+    if (sequence === 1) {
+      return "first";
+    }
+    // end で早く終える発言は操作を行わない (END_EARLY) ので、最後の 1 通として記録する。
+    return ends ? "last" : (moveForSequence(encounterId, sequence) ?? "last");
+  })();
   const nowIso = now.toISOString();
   // 読んでから書くまでに、同じ人の別の呼び出しが同じ番を送っていたり、期限で failed になっていたりすることがある。
   // そのときは何も書かず、読み直して送れなかった理由を返す。
@@ -298,9 +306,7 @@ export const sendEncounterMessage = async (
         sequence,
         avatarId,
         text,
-        // 1 通目と最後の 1 通には操作がないので、手番の種類を入れる。
-        moveForSequence(encounterId, sequence) ??
-          (sequence === 1 ? "first" : "last"),
+        move,
         ends ? 1 : 0,
         nowIso,
         encounterId,

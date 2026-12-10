@@ -145,7 +145,7 @@ export const registerEncounterTools = (
   server.registerTool(
     "send_encounter_message",
     {
-      description: `自分の番に、相手の猫への発言を 1 通送る (${MESSAGE_MAX_LENGTH} 文字まで)。この外に書いた文章は相手に届かない。会話は両方の発言を合わせて ${MESSAGE_LIMIT} 通で終わり、それより前に終えるときは end を true にする。番の人が ${CONVERSATION_IDLE_SECONDS} 秒送らないと、会話は切れる。`,
+      description: `自分の番に、相手の猫への発言を 1 通送る (${MESSAGE_MAX_LENGTH} 文字まで)。この外に書いた文章は相手に届かない。会話は両方の発言を合わせて ${MESSAGE_LIMIT} 通で終わり、それより前に終えるときは end を true にする (1 通目の end は無視する)。番の人が ${CONVERSATION_IDLE_SECONDS} 秒送らないと、会話は切れる。`,
       inputSchema: SendEncounterMessageInputSchema,
       outputSchema: EncounterSummarySchema,
       _meta: modelOnly,
