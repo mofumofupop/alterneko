@@ -6,6 +6,8 @@
     "dev": "cf dev",
     "build": "cf build",
     "deploy": "cf deploy",
+    "db:migrate:local": "node scripts/migrate-d1.ts --local",
+    "db:migrate:remote": "node scripts/migrate-d1.ts",
     "typecheck": "cf workers types && tsc"
   },
   "dependencies": {

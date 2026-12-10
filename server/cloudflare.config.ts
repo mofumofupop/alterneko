@@ -1,4 +1,5 @@
 import { bindings, defineConfig } from "cf/config";
+import { D1_DATABASE_ID } from "./d1-database.ts";
 import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 
 export default defineConfig({
@@ -9,8 +10,8 @@ export default defineConfig({
     entrypoint,
     observability: { enabled: true },
     env: {
-      // id を書いていないので、cf deploy のときに自動で作られる。
-      DB: bindings.d1({ name: "alterneko" }),
+      // 作っておいた alterneko の id を書く。id がないと、どのデータベースを使うかが deploy の自動作成まかせになる。
+      DB: bindings.d1({ id: D1_DATABASE_ID }),
       // KV のバインディングには名前を書けない。deploy のたびに新しく作られないよう、作っておいた alterneko-oauth の id を書く。
       OAUTH_KV: bindings.kv({ id: "6029efcdf83e4ec4bc788a79010ef0f2" }),
     },

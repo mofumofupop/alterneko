@@ -13,6 +13,7 @@
 | [007](007-messages-and-discoveries.md) | 発言のイベント、発見の根拠、文字数の上限、時刻の形 | Accepted |
 | [008](008-app-shows-discoveries.md) | App は出会いが終わってから発見の一覧だけを見せる | Accepted |
 | [009](009-host-llm-runs-conversation.md) | 会話と発見はホストの LLM が進め、サーバーは記録と検証だけをする | Accepted |
+| [010](010-d1-and-one-avatar.md) | データは D1 に置き、1 人のユーザーにアバターは 1 体にする | Accepted |
 
 書き方は context.md 13 の案に合わせます。
 

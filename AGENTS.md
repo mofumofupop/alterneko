@@ -20,13 +20,14 @@ pnpm を使います。npm と yarn は使いません。Cloudflare の操作は
 
 ```sh
 pnpm install
-pnpm dev          # server をローカルで起動する。MCP のエンドポイントは /mcp
-pnpm typecheck    # すべてのパッケージの型チェック
-pnpm test         # テストを実行する (いまは packages/contracts の契約テスト)
-pnpm lint         # oxlint で静的解析する
-pnpm format       # oxfmt で整形する
-pnpm inspector    # MCP Inspector で pnpm dev の server につなぎ、ツールを試す
-pnpm deploy       # Cloudflare にデプロイする (権限のある人だけ)
+pnpm db:migrate:local  # ローカルの D1 にマイグレーションを流す。初めて pnpm dev を起動する前に実行する
+pnpm dev               # server をローカルで起動する。MCP のエンドポイントは /mcp
+pnpm typecheck         # すべてのパッケージの型チェック
+pnpm test              # テストを実行する (いまは packages/contracts の契約テスト)
+pnpm lint              # oxlint で静的解析する
+pnpm format            # oxfmt で整形する
+pnpm inspector         # MCP Inspector で pnpm dev の server につなぎ、ツールを試す
+pnpm deploy            # Cloudflare にデプロイする (権限のある人だけ)
 ```
 
 ## ルール
