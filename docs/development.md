@@ -72,7 +72,7 @@ pnpm install
 | `pnpm db:migrate:remote` | 本番の D1 にマイグレーションを流す。ふだんは Workers Builds が流す。権限のある人だけ |
 | `pnpm db:migrate:preview` | プレビュー用の D1 にマイグレーションを流す。ふだんは Workers Builds が流す。権限のある人だけ |
 | `pnpm typecheck` | すべてのパッケージの型チェック |
-| `pnpm test` | テストを実行する。いまは `packages/contracts` の契約テスト (Vitest) だけ |
+| `pnpm test` | テストを実行する。`packages/contracts` の契約テストと、`server/tests` の会話の案内のテスト (どちらも Vitest) |
 | `pnpm lint` | oxlint で静的解析する |
 | `pnpm format` | oxfmt で整形する |
 | `pnpm format:check` | 整形されているかを確かめる |

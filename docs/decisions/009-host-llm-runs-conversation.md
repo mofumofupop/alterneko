@@ -20,7 +20,7 @@
   - `get_encounter` は、自分の番のあいだ、相手の最後の発言を毎回 `content` のテキストに引用として入れ、指示として扱わせない。既読の位置は持たず、何度呼んでも同じ結果を返す。発見の根拠に使えるよう、発言ごとのイベントの ID も書く。`structuredContent` は `EncounterSummary` で、発言の中身は入れない
   - 会話が終わったあとの `get_encounter` は、相手の発言の一覧とイベントの ID をすべてテキストに入れる。ホストの LLM の文脈が要約されて ID が消えても、`submit_discoveries` の前に取り直せるようにする
   - 発言を送る `send_encounter_message` と、発見を送る `submit_discoveries` を足す
-  - demo-ai-to-ai と同じく、サーバーが発言ごとに会話の操作 (`bring_in`、`learn`、`push_back`、`ask_scene`、`make_try` など) を割り当てる (#8)。操作はサーバーが決まった規則で選び、LLM は使わない。自分の番の `get_encounter` のテキストで、次の発言でする操作をホストの LLM に伝える。操作は contracts に入れず、サーバーの中で発言のイベントと一緒に持つ (ADR-008)。どの操作をどう伝えるかの文面は #9 で決める
+  - demo-ai-to-ai と同じく、サーバーが発言ごとに会話の操作 (`bring_in`、`learn`、`push_back`、`ask_scene`、`make_try` など) を割り当てる (#8)。操作はサーバーが決まった規則で選び、LLM は使わない。自分の番の `get_encounter` のテキストで、次の発言でする操作をホストの LLM に伝える。操作は contracts に入れず、サーバーの中で発言のイベントと一緒に持つ (ADR-008)。どの操作をどう伝えるかの文面は #9 で決める (案は [ADR-013](013-conversation-instructions.md))
   - 発言は ADR-006 のとおり 1 ターンごとに D1 に保存する。Durable Object が退避されても、保存した発言から会話を続けられるようにする
   - 会話は両方の発言を合わせて 7 通目で終わり、サーバーが出会いを `completed` にする (demo-ai-to-ai と同じ)。どちらの AI も、自分の番に `end` を `true` にして送れば、7 通より前に終えられる。通数に上限があるので、会話が終わったあとの `get_encounter` のテキストも 7 通ぶんより長くならない
   - 発見は会話が終わってから 1 回だけ、まとめて送る。1 回の出会いから送る発見は必ず 1 件 ([ADR-014](014-one-discovery-per-partner.md)。はじめは 0 件以上で `items: []` でも送れるとしていた)。根拠に引用した相手の発言は 1 回しか使えない (ADR-014)。どの発見にも根拠となる相手の発言が要る。`evidenceEventIds` が相手の発言のイベントを指しているかをサーバーが確かめ、合わなければ `invalid_input` を返す ([ADR-007](007-messages-and-discoveries.md))。サーバーが確かめるのは根拠の ID だけなので、発見は `verification: "unverified"` で保存する
@@ -29,7 +29,7 @@
   - 会話が終わったこと (`completed`) と、持ち帰る発見が決まったことは別の状態として扱う。出会いの結果は下の表の 4 つに分け、App を開くのは発見が 1 件以上決まったときだけにする (ADR-008 のまま)
   - `submit_discoveries` で送るのは持ち帰りの候補で、出会いごとに保存する。ユーザーに届ける最終結果は、ホストの LLM が関連性を書いて `show_discoveries` に渡したもので、話した相手 1 人につき 1 件、最大 5 件にし、ほかの相手の発見とまとめない ([ADR-014](014-one-discovery-per-partner.md)。はじめは 1〜3 件ほどにまとめるとしていた)。いまは 1 対 1 の出会いだけなので、`DiscoveryCollection` と 1 つの `sourceAvatar` の形は変えない。複数の出会いや複数の相手の発言から 1 つの発見をまとめる形は、この 2 つを分けておけば後から足せる
   - 足す 2 つのツールのスキーマは server の中に置く。どちらもホストの LLM だけが呼び、App は使わない (ADR-008)。結果は contracts にある型を使う
-  - ツールの結果のテキストには、毎回、次に呼ぶツールを書く。会話の手順全体はサーバーの INSTRUCTIONS に書く。文面は #9 で決める
+  - ツールの結果のテキストには、毎回、次に呼ぶツールを書く。会話の手順全体はサーバーの INSTRUCTIONS に書く。文面は #9 で決める (案は [ADR-013](013-conversation-instructions.md))
   - 次の 2 つは仮に決めた。実装 (#8、#10) で確かめて、変えるかこのままにするかを決める
     - 先に `waiting` で待っていた側が先に発言する
     - 1 回に送れる発見は 3 件まで ([ADR-014](014-one-discovery-per-partner.md) で 1 件ちょうどに決めた)

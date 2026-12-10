@@ -6,29 +6,55 @@ import {
   encounters,
   waitingEncounter,
 } from "../mcp/dummy-data.ts";
+import {
+  describeEncounter,
+  ESSENTIALS,
+  type EncounterGuidanceInput,
+} from "../conversation/guidance.ts";
+import { POLL_INTERVAL_SECONDS } from "../conversation/limits.ts";
 import type { ToolContext } from "../mcp/tool-context.ts";
 import { failWith, modelOnly } from "../mcp/tool-result.ts";
 
-const POLL_INTERVAL_SECONDS = 10;
-
-const describeProgress = (summary: EncounterSummary) => {
+// ダミーには手番も発言もないので、active は相手の番、送っていない completed は相手の発言なしとして案内する。
+// #7 と #8 で、保存した手番と発言から作るように置き換える。
+const dummyGuidance = (summary: EncounterSummary): EncounterGuidanceInput => {
   switch (summary.status) {
     case "waiting":
-      return `相手を探している。${POLL_INTERVAL_SECONDS} 秒ほど待ってから get_encounter で状態を確かめる。`;
-    case "active":
-      return `会話の途中で、${summary.turnCount ?? 0} 回の発言まで進んだ。${POLL_INTERVAL_SECONDS} 秒ほど待ってから get_encounter で状態を確かめる。`;
-    case "completed":
-      return "会話が終わった。get_discoveries で持ち帰った発見を確かめる。";
-    case "failed":
-      return `出会いは失敗した (${summary.failureReason})。発見はない。App は開かず、そのことをご主人に伝える。`;
     case "canceled":
-      return "出会いは取りやめになった。App は開かない。";
+      return { status: summary.status };
+    case "active":
+      return {
+        status: "active",
+        turnCount: summary.turnCount ?? 0,
+        turn: { kind: "partner" },
+      };
+    case "completed":
+      return summary.discoveriesSubmitted === true
+        ? { status: "completed", discoveriesSubmitted: true }
+        : {
+            status: "completed",
+            discoveriesSubmitted: false,
+            partnerMessages: [],
+          };
+    case "failed":
+      return {
+        status: "failed",
+        failureReason: summary.failureReason ?? "conversation_broken",
+      };
   }
 };
 
-const encounterResult = (summary: EncounterSummary): CallToolResult => ({
+const encounterResult = (
+  summary: EncounterSummary,
+  { withEssentials = false } = {},
+): CallToolResult => ({
   content: dummyText(
-    `encounterId: ${summary.encounterId}、状態: ${summary.status}\n${describeProgress(summary)}`,
+    [
+      `encounterId: ${summary.encounterId}、状態: ${summary.status}`,
+      // 最後の行は次に呼ぶツールにする (ADR-013)。守ることの要点は案内より前に置く。
+      ...(withEssentials ? [ESSENTIALS, ""] : []),
+      describeEncounter(dummyGuidance(summary)),
+    ].join("\n"),
   ),
   structuredContent: summary,
 });
@@ -52,7 +78,7 @@ export const registerEncounterTools = (
       outputSchema: toolContracts.start_encounter.output,
       _meta: modelOnly,
     },
-    () => encounterResult(waitingEncounter),
+    () => encounterResult(waitingEncounter, { withEssentials: true }),
   );
 
   server.registerTool(

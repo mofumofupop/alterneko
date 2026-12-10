@@ -6,10 +6,12 @@
   },
   "include": [
     "src",
+    "tests",
     "cloudflare.config.ts",
     "cloudflare-resources.ts",
     "scripts",
     "vite.config.ts",
+    "vitest.config.ts",
     ".cloudflare/types"
   ]
 }

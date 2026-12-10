@@ -1,0 +1,22 @@
+import { DiscoverySchema, toolContracts } from "@alterneko/contracts";
+
+// 指示と結果の案内に書く数。ADR が変わったらここだけを直し、文面は変えずに済むようにする。
+
+/** 会話は両方の発言を合わせてこの通数で終わる (ADR-009、demo-ai-to-ai#17) */
+export const MESSAGE_LIMIT = 7;
+
+/** 1 回の発言の文字数の上限 (ADR-007)。発言は contracts に入れないので、server の中に置く */
+export const MESSAGE_MAX_LENGTH = 2000;
+
+/** 1 回の交流で話す相手の最大の人数。ご主人に届ける発見は相手 1 人につき 1 件なので、発見もこの数まで (ADR-014) */
+export const PARTNER_LIMIT = 5;
+
+/** get_encounter を呼び直すまでに待つ秒数 (ADR-008) */
+export const POLL_INTERVAL_SECONDS = 10;
+
+export const DISCOVERY_TITLE_MAX_LENGTH = DiscoverySchema.shape.title.maxLength;
+export const DISCOVERY_SUMMARY_MAX_LENGTH =
+  DiscoverySchema.shape.summary.maxLength;
+export const RELEVANCE_MAX_LENGTH =
+  toolContracts.show_discoveries.input.shape.items.element.shape.relevance
+    .maxLength;

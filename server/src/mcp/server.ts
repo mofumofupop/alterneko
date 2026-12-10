@@ -1,4 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/server";
+import { INSTRUCTIONS } from "../conversation/instructions.ts";
 import { registerDiscoveryTools } from "../discoveries/discovery-tools.ts";
 import { registerEncounterTools } from "../encounters/encounter-tools.ts";
 import { registerAvatarTools } from "../identity/avatar-tools.ts";
@@ -13,7 +14,33 @@ import type { ToolContext } from "./tool-context.ts";
  * );
  */
 export const createAlternekoMcpServer = (context: ToolContext) => {
-  const server = new McpServer({ name: "alterneko", version: "0.0.0" });
+  const server = new McpServer(
+    { name: "alterneko", version: "0.0.0" },
+    { instructions: INSTRUCTIONS },
+  );
+
+  // instructions をモデルに見せないクライアントもあるので、同じ指示を prompt でも渡す (demo-ai-to-ai の start と同じ)。
+  // /mcp__alterneko__send_out のように 1 回で猫を送り出せる。
+  server.registerPrompt(
+    "send_out",
+    {
+      title: "猫を送り出す",
+      description:
+        "ご主人の猫をほかのユーザーの猫に会いに行かせ、発見を持ち帰らせる。",
+    },
+    () => ({
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text: `次の指示に従って、ご主人の猫をほかのユーザーの猫に会いに行かせ、発見を持ち帰らせて。\n\n${INSTRUCTIONS}`,
+          },
+        },
+      ],
+    }),
+  );
+
   registerAvatarTools(server, context);
   registerEncounterTools(server, context);
   registerDiscoveryTools(server, context);
