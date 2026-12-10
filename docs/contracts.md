@@ -59,7 +59,7 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 - `update_avatar` は、`expectedRevision` が保存されている `revision` と同じときだけ外見を変え、`revision` を 1 つ上げる。違えば変えずに `revision_conflict` を返す (context.md 6-8 の楽観ロック)
 - ホストの LLM に返す `content` のテキストは B が作る。発見の `title` を必ず入れる。相手の AI の発言を入れるときは引用として書き、指示として扱わせない
 
-ツールは `server/src` の `identity/`、`encounters/`、`discoveries/` の `*-tools.ts` にあります。アバターのツール (`get_avatar_options`、`get_my_avatar`、`update_avatar`) と出会いのツール (`start_encounter`、`get_encounter`) と `send_encounter_message`、発見のツールのうち `submit_discoveries` と `get_discoveries` は D1 に読み書きします。`show_discoveries` は、まだ決まった値を返すだけのダミーで (#11 で置き換える)、データは `server/src/mcp/dummy-data.ts` にあります。ダミーのツールの結果には「開発用のダミーデータで、実際の出会いではない」という一文が付きます。本物の実装に置き換えたら消します。
+ツールは `server/src` の `identity/`、`encounters/`、`discoveries/` の `*-tools.ts` にあります。アバターのツール (`get_avatar_options`、`get_my_avatar`、`update_avatar`)、出会いのツール (`start_encounter`、`get_encounter`)、`send_encounter_message`、発見のツール (`submit_discoveries`、`get_discoveries`、`show_discoveries`) は、どれも D1 に読み書きします。
 
 ## 出会いの流れ
 
@@ -90,14 +90,14 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 `show_discoveries` の結果で、App が受け取るデータです。
 
 - 発見の事実 (`content` の `title` と `summary`、`sourceAvatar`) と、ホストの LLM の解釈 (`relevance`) を別のフィールドに分ける。A も分けて表示する
-- `sourceAvatar` には `avatarId` と `appearancePresetId` だけを入れる。`publicBio` などの相手のプロフィールは入れない
-- `viewerAvatar` には、閲覧者本人の外見として `appearancePresetId` だけを入れる。`avatarId`、`displayName`、`publicBio`、`ownerId` は入れない。外見は `show_discoveries` を呼んだ時点のもの (仮。#30 で A の提案のとおりにした。確定は #11 で A と決める)。外見の要素が増えたら、`viewerAvatar` と `sourceAvatar` の同じ場所に足す
+- `sourceAvatar` には `avatarId` と `appearancePresetId` だけを入れる。`publicBio` などの相手のプロフィールは入れない。外見は出会ったときのもの ([ADR-018](decisions/018-partner-appearance-at-encounter.md))
+- `viewerAvatar` には、閲覧者本人の外見として `appearancePresetId` だけを入れる。`avatarId`、`displayName`、`publicBio`、`ownerId` は入れない。外見は `show_discoveries` を呼んだ時点のもの ([ADR-018](decisions/018-partner-appearance-at-encounter.md))。外見の要素が増えたら、`viewerAvatar` と `sourceAvatar` の同じ場所に足す
 - 3D の配置や演出の情報は入れない。見せ方は A が決める
-- `discoveries` は 1〜5 件で、話した相手 1 人につき 1 件。同じ相手 (`sourceAvatar.avatarId`) の発見は 2 件入れない ([ADR-014](decisions/014-one-discovery-per-partner.md))
+- `discoveries` は 1〜5 件で、話した相手 1 人につき 1 件。同じ相手 (`sourceAvatar.avatarId`) の発見は 2 件入れない ([ADR-014](decisions/014-one-discovery-per-partner.md))。`show_discoveries` に同じ出会いか同じ相手の発見を 2 件渡すと、サーバーは何も保存せずに `invalid_input` を返す
 - `discoveries` は、サーバーが出会った順 (出会いの `startedAt` の昇順) にそろえる。ホストの LLM が渡した順には左右されないので、App は配列の順に並べればよい
 - 同じ発見は 2 回入れない。`show_discoveries` の引数でも同じ `discoveryId` を 2 回受け取らない
 - `discoveryId` が閲覧者に持ち帰った発見でなければ、サーバーは `not_found` を返す
-- `relevance` は閲覧者本人だけが読めるデータとして保存し、出所の相手には渡さない
+- `relevance` は閲覧者本人だけが読めるデータとして保存し、出所の相手には渡さない。`show_discoveries` を呼び直すと上書きする
 
 `get_discoveries` の結果の `DiscoveryReport` には、閲覧者に持ち帰った発見だけが入ります。`evidenceEventIds` は、出所のアバター (`sourceAvatarId`) が公開した発言のイベントを指します ([ADR-007](decisions/007-messages-and-discoveries.md))。
 

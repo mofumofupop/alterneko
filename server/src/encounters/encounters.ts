@@ -42,6 +42,9 @@ type EventRow = {
   text: string;
 };
 
+// 出会いに入った時点の閲覧者の外見。show_discoveries で相手の外見として返す (ADR-018)。
+const VIEWER_PRESET = "(SELECT preset_id FROM avatars WHERE avatar_id = ?)";
+
 // 閲覧者の waiting か active の出会いがあるか。start_encounter で 2 つ目を作らず、組まれもしないために使う。
 const VIEWER_IS_ONGOING = `EXISTS (
   SELECT 1 FROM encounter_participants AS mine JOIN encounters AS ongoing USING (encounter_id)
@@ -197,12 +200,12 @@ export const startEncounter = async (db: D1Database, avatarId: AvatarId) => {
     ...expireStale(db, now),
     db
       .prepare(
-        `INSERT INTO encounter_participants (encounter_id, avatar_id, seat, joined_at)
-        SELECT encounter_id, ?, 1, ? FROM encounters
+        `INSERT INTO encounter_participants (encounter_id, avatar_id, seat, joined_at, appearance_preset_id)
+        SELECT encounter_id, ?, 1, ?, ${VIEWER_PRESET} FROM encounters
         WHERE status = 'waiting' AND NOT ${VIEWER_IS_ONGOING}
         ORDER BY started_at LIMIT 1`,
       )
-      .bind(avatarId, nowIso, avatarId),
+      .bind(avatarId, nowIso, avatarId, avatarId),
     db
       .prepare(
         `UPDATE encounters SET status = 'active'
@@ -220,10 +223,10 @@ export const startEncounter = async (db: D1Database, avatarId: AvatarId) => {
       .bind(newEncounterId, nowIso, avatarId),
     db
       .prepare(
-        `INSERT INTO encounter_participants (encounter_id, avatar_id, seat, joined_at)
-        SELECT encounter_id, ?, 0, ? FROM encounters WHERE encounter_id = ?`,
+        `INSERT INTO encounter_participants (encounter_id, avatar_id, seat, joined_at, appearance_preset_id)
+        SELECT encounter_id, ?, 0, ?, ${VIEWER_PRESET} FROM encounters WHERE encounter_id = ?`,
       )
-      .bind(avatarId, nowIso, newEncounterId),
+      .bind(avatarId, nowIso, avatarId, newEncounterId),
   ]);
   const ongoing = await db
     .prepare(
