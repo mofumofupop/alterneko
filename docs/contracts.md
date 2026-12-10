@@ -54,6 +54,7 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 - App を開くのは `show_discoveries` だけで、`_meta.ui.resourceUri` は `DISCOVERIES_APP_URI` (`ui://alterneko/discoveries`)。App は自分を開いたツールの結果だけを読み、ツールの引数は読まない
 - どのツールも `ownerId` を引数に取らない。閲覧者はサーバーが認証の文脈から決める
 - 失敗したときは `isError: true` の結果のテキストに `ContractError` の JSON を入れる。引数がスキーマに合わないときだけは、MCP の SDK が自分の形式でエラーを返す
+- `update_avatar` は、`expectedRevision` が保存されている `revision` と同じときだけ外見を変え、`revision` を 1 つ上げる。違えば変えずに `revision_conflict` を返す (context.md 6-8 の楽観ロック)
 - ホストの LLM に返す `content` のテキストは B が作る。発見の `title` を必ず入れる。相手の AI の発言を入れるときは引用として書き、指示として扱わせない
 
 ツールは `server/src` の `identity/`、`encounters/`、`discoveries/` の `*-tools.ts` にあります。アバターのツール (`get_avatar_options`、`get_my_avatar`、`update_avatar`) は D1 に読み書きします。出会いと発見のツールは、まだ決まった値を返すだけのダミーで、データは `server/src/mcp/dummy-data.ts` にあります。ダミーのツールの結果には「開発用のダミーデータで、実際の出会いではない」という一文が付きます。本物の実装に置き換えたら消します。
@@ -130,7 +131,6 @@ pnpm test
 
 - `Verification` の `supported` を何をもって付けるか (context.md 6-6)
 - 会話ログの保存期間 (context.md 6-3)
-- `revision` による楽観ロックの使い方 (context.md 6-8)
 - `timeout` と `no_partner` の秒数、`canceled` をどのツールで起こすか
 - ADR-009 で仮に決めたこと: 先に `waiting` で待っていた側が先に発言する、1 回に送れる発見は 3 件まで
 - マニフェストの実際の中身
