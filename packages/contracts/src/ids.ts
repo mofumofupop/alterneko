@@ -20,6 +20,6 @@ export type EventId = z.infer<typeof EventIdSchema>;
 export const DiscoveryIdSchema = prefixedId("disc").brand<"DiscoveryId">();
 export type DiscoveryId = z.infer<typeof DiscoveryIdSchema>;
 
-/** 内部の認証 ID。OAuth の subject を使うか独自に発行するかは未決なので、形は決めていない。 */
-export const OwnerIdSchema = z.string().min(1).brand<"OwnerId">();
+/** 内部の認証 ID。ログインしたユーザーごとにサーバーが `own_` と UUID で発行する (ADR-011)。ほかのユーザーや MCP App には渡さない。 */
+export const OwnerIdSchema = prefixedId("own").brand<"OwnerId">();
 export type OwnerId = z.infer<typeof OwnerIdSchema>;
