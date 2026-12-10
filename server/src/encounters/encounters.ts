@@ -2,10 +2,23 @@ import {
   type AvatarId,
   type EncounterId,
   EncounterSummarySchema,
+  EventIdSchema,
 } from "@alterneko/contracts";
+import { MESSAGE_LIMIT } from "../conversation/limits.ts";
+import {
+  type ConversationEvent,
+  moveForSequence,
+  speakerSeat,
+} from "./turns.ts";
 
 /** 相手が見つからないまま waiting でいられる秒数。過ぎたら failed (no_partner) にする (ADR-016) */
 export const WAITING_TIMEOUT_SECONDS = 90;
+
+/** active のあいだ、番の人が発言しないでいられる秒数。過ぎたら failed (conversation_broken) にする (ADR-017) */
+export const CONVERSATION_IDLE_SECONDS = 120;
+
+/** 組んでから会話を終えるまでの秒数の上限。過ぎたら failed (timeout) にする (ADR-017) */
+export const CONVERSATION_TIMEOUT_SECONDS = 15 * 60;
 
 type EncounterRow = {
   encounter_id: string;
@@ -13,13 +26,20 @@ type EncounterRow = {
   failure_reason: string | null;
   started_at: string;
   ended_at: string | null;
-  turn_count: number;
 };
 
 type ParticipantRow = {
   avatar_id: string;
   display_name: string;
+  seat: number;
   discoveries_submitted_at: string | null;
+};
+
+type EventRow = {
+  event_id: string;
+  sequence: number;
+  seat: number;
+  text: string;
 };
 
 // 閲覧者の waiting か active の出会いがあるか。start_encounter で 2 つ目を作らず、組まれもしないために使う。
@@ -28,68 +48,77 @@ const VIEWER_IS_ONGOING = `EXISTS (
   WHERE mine.avatar_id = ? AND ongoing.status IN ('waiting', 'active')
 )`;
 
-// 期限を見張るものはないので、出会いを読み書きするたびに、waiting のまま期限を過ぎた出会いを先に failed にする。
-const expireWaiting = (db: D1Database, now: Date) =>
-  db
-    .prepare(
-      "UPDATE encounters SET status = 'failed', failure_reason = 'no_partner', ended_at = ? WHERE status = 'waiting' AND started_at <= ?",
-    )
-    .bind(
-      now.toISOString(),
-      new Date(now.getTime() - WAITING_TIMEOUT_SECONDS * 1000).toISOString(),
-    );
+// 組んだ時刻は、あとから入った seat 1 の joined_at。
+const PAIRED_AT = `(SELECT p.joined_at FROM encounter_participants AS p
+  WHERE p.encounter_id = encounters.encounter_id AND p.seat = 1)`;
 
-const selectEncounter = (db: D1Database, encounterId: string) =>
-  db
-    .prepare(
-      `SELECT encounter_id, status, failure_reason, started_at, ended_at,
-        (SELECT count(*) FROM events WHERE events.encounter_id = encounters.encounter_id) AS turn_count
-      FROM encounters WHERE encounter_id = ?`,
-    )
-    .bind(encounterId);
+const secondsBefore = (now: Date, seconds: number) =>
+  new Date(now.getTime() - seconds * 1000).toISOString();
 
-const selectParticipants = (db: D1Database, encounterId: string) =>
-  db
-    .prepare(
-      `SELECT p.avatar_id, a.display_name, p.discoveries_submitted_at
-      FROM encounter_participants AS p JOIN avatars AS a USING (avatar_id)
-      WHERE p.encounter_id = ? ORDER BY p.seat`,
-    )
-    .bind(encounterId);
+// 最後の発言の時刻。まだ発言がなければ組んだ時刻。
+const LAST_ACTIVITY_AT = `coalesce(
+  (SELECT max(e.created_at) FROM events AS e WHERE e.encounter_id = encounters.encounter_id),
+  ${PAIRED_AT}
+)`;
 
-const toSummary = (
-  encounter: EncounterRow,
-  participants: ParticipantRow[],
-  viewer: ParticipantRow,
-) =>
-  EncounterSummarySchema.parse({
-    encounterId: encounter.encounter_id,
-    status: encounter.status,
-    participants: participants.map((participant) => ({
-      avatarId: participant.avatar_id,
-      displayName: participant.display_name,
-    })),
-    turnCount: encounter.turn_count,
-    startedAt: encounter.started_at,
-    endedAt: encounter.ended_at ?? undefined,
-    failureReason: encounter.failure_reason ?? undefined,
-    discoveriesSubmitted:
-      encounter.status === "completed"
-        ? viewer.discoveries_submitted_at !== null
-        : undefined,
-  });
+// 期限を見張るものはないので、出会いを読み書きするたびに、期限を過ぎた出会いを先に failed にする。
+// active の失敗の理由は、呼ばれた時刻ではなく、2 つの期限 (最後の発言 + IDLE、組んだ時刻 + TIMEOUT) のどちらが先に来たかで決める。
+// 最後の発言 + IDLE <= 組んだ時刻 + TIMEOUT を、最後の発言 <= 組んだ時刻 + (TIMEOUT - IDLE) として比べる。
+const expireStale = (db: D1Database, now: Date) => {
+  const nowIso = now.toISOString();
+  return [
+    db
+      .prepare(
+        "UPDATE encounters SET status = 'failed', failure_reason = 'no_partner', ended_at = ? WHERE status = 'waiting' AND started_at <= ?",
+      )
+      .bind(nowIso, secondsBefore(now, WAITING_TIMEOUT_SECONDS)),
+    db
+      .prepare(
+        `UPDATE encounters SET status = 'failed', ended_at = ?,
+          failure_reason = CASE
+            WHEN ${LAST_ACTIVITY_AT} <= strftime('%Y-%m-%dT%H:%M:%fZ', ${PAIRED_AT}, ?)
+            THEN 'conversation_broken' ELSE 'timeout' END
+        WHERE status = 'active' AND (${LAST_ACTIVITY_AT} <= ? OR ${PAIRED_AT} <= ?)`,
+      )
+      .bind(
+        nowIso,
+        `+${CONVERSATION_TIMEOUT_SECONDS - CONVERSATION_IDLE_SECONDS} seconds`,
+        secondsBefore(now, CONVERSATION_IDLE_SECONDS),
+        secondsBefore(now, CONVERSATION_TIMEOUT_SECONDS),
+      ),
+  ];
+};
 
-const readSummary = async (
+const readConversation = async (
   db: D1Database,
   encounterId: string,
   viewerAvatarId: AvatarId,
   now: Date,
 ) => {
-  const [, encounterResult, participantResult] = await db.batch([
-    expireWaiting(db, now),
-    selectEncounter(db, encounterId),
-    selectParticipants(db, encounterId),
+  const results = await db.batch([
+    ...expireStale(db, now),
+    db
+      .prepare(
+        "SELECT encounter_id, status, failure_reason, started_at, ended_at FROM encounters WHERE encounter_id = ?",
+      )
+      .bind(encounterId),
+    db
+      .prepare(
+        `SELECT p.avatar_id, a.display_name, p.seat, p.discoveries_submitted_at
+        FROM encounter_participants AS p JOIN avatars AS a USING (avatar_id)
+        WHERE p.encounter_id = ? ORDER BY p.seat`,
+      )
+      .bind(encounterId),
+    db
+      .prepare(
+        `SELECT e.event_id, e.sequence, p.seat, e.text
+        FROM events AS e JOIN encounter_participants AS p
+          ON p.encounter_id = e.encounter_id AND p.avatar_id = e.author_avatar_id
+        WHERE e.encounter_id = ? ORDER BY e.sequence`,
+      )
+      .bind(encounterId),
   ]);
+  const [encounterResult, participantResult, eventResult] = results.slice(-3);
   const encounter = (encounterResult.results as EncounterRow[])[0];
   const participants = participantResult.results as ParticipantRow[];
   const viewer = participants.find(
@@ -99,7 +128,54 @@ const readSummary = async (
   if (encounter === undefined || viewer === undefined) {
     return null;
   }
-  return toSummary(encounter, participants, viewer);
+  const events: ConversationEvent[] = (eventResult.results as EventRow[]).map(
+    (row) => ({
+      eventId: EventIdSchema.parse(row.event_id),
+      sequence: row.sequence,
+      seat: row.seat,
+      text: row.text,
+    }),
+  );
+  const summary = EncounterSummarySchema.parse({
+    encounterId: encounter.encounter_id,
+    status: encounter.status,
+    participants: participants.map((participant) => ({
+      avatarId: participant.avatar_id,
+      displayName: participant.display_name,
+    })),
+    turnCount: events.length,
+    startedAt: encounter.started_at,
+    endedAt: encounter.ended_at ?? undefined,
+    failureReason: encounter.failure_reason ?? undefined,
+    discoveriesSubmitted:
+      encounter.status === "completed"
+        ? viewer.discoveries_submitted_at !== null
+        : undefined,
+  });
+  return { summary, viewerSeat: viewer.seat, events };
+};
+
+/** 出会いの状態と、閲覧者の席、保存した発言。案内を作るのに使う */
+export type Conversation = NonNullable<
+  Awaited<ReturnType<typeof readConversation>>
+>;
+
+const readExisting = async (
+  db: D1Database,
+  encounterId: string,
+  viewerAvatarId: AvatarId,
+  now: Date,
+) => {
+  const conversation = await readConversation(
+    db,
+    encounterId,
+    viewerAvatarId,
+    now,
+  );
+  if (conversation === null) {
+    throw new Error(`出会い ${encounterId} を読めなかった`);
+  }
+  return conversation;
 };
 
 /**
@@ -108,7 +184,7 @@ const readSummary = async (
  * 先に待っていた側が seat 0 で、先に発言する。
  *
  * @example
- * const summary = await startEncounter(env.DB, avatar.avatarId);
+ * const { summary } = await startEncounter(env.DB, avatar.avatarId);
  * summary.status; // => "waiting" か "active"
  */
 export const startEncounter = async (db: D1Database, avatarId: AvatarId) => {
@@ -118,7 +194,7 @@ export const startEncounter = async (db: D1Database, avatarId: AvatarId) => {
   // 1 つの batch は 1 つのトランザクションで、D1 は書き込みを 1 つずつ流す。
   // そのため、同時に呼ばれても、1 つの waiting に 2 人が入ったり、同じ人の出会いが 2 つできたりしない。
   await db.batch([
-    expireWaiting(db, now),
+    ...expireStale(db, now),
     db
       .prepare(
         `INSERT INTO encounter_participants (encounter_id, avatar_id, seat, joined_at)
@@ -161,22 +237,97 @@ export const startEncounter = async (db: D1Database, avatarId: AvatarId) => {
       "出会いを始めたのに、閲覧者の進んでいる出会いが見つからない",
     );
   }
-  const summary = await readSummary(db, ongoing.encounter_id, avatarId, now);
-  if (summary === null) {
-    throw new Error(`出会い ${ongoing.encounter_id} を読めなかった`);
-  }
-  return summary;
+  return readExisting(db, ongoing.encounter_id, avatarId, now);
 };
 
 /**
- * 閲覧者が参加している出会いの状態を返す。ない出会いや、ほかの人の出会いなら null を返す。
+ * 閲覧者が参加している出会いを返す。ない出会いや、ほかの人の出会いなら null を返す。
  *
  * @example
- * const summary = await getEncounter(env.DB, avatar.avatarId, encounterId);
- * if (summary === null) return failWith({ code: "not_found", message: "…" });
+ * const conversation = await getEncounter(env.DB, avatar.avatarId, encounterId);
+ * if (conversation === null) return failWith({ code: "not_found", message: "…" });
  */
 export const getEncounter = (
   db: D1Database,
   avatarId: AvatarId,
   encounterId: EncounterId,
-) => readSummary(db, encounterId, avatarId, new Date());
+) => readConversation(db, encounterId, avatarId, new Date());
+
+/**
+ * 閲覧者の番の発言を 1 通保存する。sequence と createdAt はサーバーが付け、操作は sequence から決める (ADR-009)。
+ * 最後の 1 通 (MESSAGE_LIMIT 通目) か、2 通目以降で end が true の発言で出会いを completed にする。1 通目の end は無視する。
+ *
+ * @example
+ * const result = await sendEncounterMessage(env.DB, avatarId, encounterId, { text: "…", end: false });
+ * if (!result.ok) return failWith({ code: result.reason, message: "…" });
+ */
+export const sendEncounterMessage = async (
+  db: D1Database,
+  avatarId: AvatarId,
+  encounterId: EncounterId,
+  { text, end }: { text: string; end: boolean },
+) => {
+  const now = new Date();
+  const before = await readConversation(db, encounterId, avatarId, now);
+  if (before === null) {
+    return { ok: false, reason: "not_found" } as const;
+  }
+  if (before.summary.status !== "active") {
+    return { ok: false, reason: "encounter_not_active" } as const;
+  }
+  const sequence = before.events.length + 1;
+  if (speakerSeat(sequence) !== before.viewerSeat) {
+    return { ok: false, reason: "not_your_turn" } as const;
+  }
+  const eventId = `evt_${crypto.randomUUID()}`;
+  // 1 通目で終えると、送った側には根拠にできる相手の発言が 1 つもなく、発見を送れない (ADR-014)。そのため 1 通目の end は無視する。
+  const ends = (end && sequence > 1) || sequence >= MESSAGE_LIMIT;
+  const move = (() => {
+    if (sequence === 1) {
+      return "first";
+    }
+    // end で早く終える発言は操作を行わない (END_EARLY) ので、最後の 1 通として記録する。
+    return ends ? "last" : (moveForSequence(encounterId, sequence) ?? "last");
+  })();
+  const nowIso = now.toISOString();
+  // 読んでから書くまでに、同じ人の別の呼び出しが同じ番を送っていたり、期限で failed になっていたりすることがある。
+  // そのときは何も書かず、読み直して送れなかった理由を返す。
+  const [inserted] = await db.batch([
+    db
+      .prepare(
+        `INSERT INTO events (event_id, encounter_id, sequence, author_avatar_id, text, move, ends_conversation, created_at)
+        SELECT ?, ?, ?, ?, ?, ?, ?, ? FROM encounters WHERE encounter_id = ? AND status = 'active'
+        ON CONFLICT (encounter_id, sequence) DO NOTHING
+        RETURNING event_id`,
+      )
+      .bind(
+        eventId,
+        encounterId,
+        sequence,
+        avatarId,
+        text,
+        move,
+        ends ? 1 : 0,
+        nowIso,
+        encounterId,
+      ),
+    db
+      .prepare(
+        `UPDATE encounters SET status = 'completed', ended_at = ?
+        WHERE encounter_id = ? AND status = 'active' AND ? = 1
+          AND EXISTS (SELECT 1 FROM events WHERE event_id = ?)`,
+      )
+      .bind(nowIso, encounterId, ends ? 1 : 0, eventId),
+  ]);
+  const after = await readExisting(db, encounterId, avatarId, now);
+  if (inserted.results.length === 0) {
+    return {
+      ok: false,
+      reason:
+        after.summary.status === "active"
+          ? "not_your_turn"
+          : "encounter_not_active",
+    } as const;
+  }
+  return { ok: true, conversation: after, ended: ends } as const;
+};

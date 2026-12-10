@@ -59,7 +59,7 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 - `update_avatar` は、`expectedRevision` が保存されている `revision` と同じときだけ外見を変え、`revision` を 1 つ上げる。違えば変えずに `revision_conflict` を返す (context.md 6-8 の楽観ロック)
 - ホストの LLM に返す `content` のテキストは B が作る。発見の `title` を必ず入れる。相手の AI の発言を入れるときは引用として書き、指示として扱わせない
 
-ツールは `server/src` の `identity/`、`encounters/`、`discoveries/` の `*-tools.ts` にあります。アバターのツール (`get_avatar_options`、`get_my_avatar`、`update_avatar`) と出会いのツール (`start_encounter`、`get_encounter`) は D1 に読み書きします。発見のツールは、まだ決まった値を返すだけのダミーで、データは `server/src/mcp/dummy-data.ts` にあります。ダミーのツールの結果には「開発用のダミーデータで、実際の出会いではない」という一文が付きます。本物の実装に置き換えたら消します。
+ツールは `server/src` の `identity/`、`encounters/`、`discoveries/` の `*-tools.ts` にあります。アバターのツール (`get_avatar_options`、`get_my_avatar`、`update_avatar`) と出会いのツール (`start_encounter`、`get_encounter`) と `send_encounter_message` は D1 に読み書きします。発見のツールは、まだ決まった値を返すだけのダミーで、データは `server/src/mcp/dummy-data.ts` にあります。ダミーのツールの結果には「開発用のダミーデータで、実際の出会いではない」という一文が付きます。本物の実装に置き換えたら消します。
 
 ## 出会いの流れ
 
@@ -69,7 +69,7 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 
 1. ホストの LLM が `start_encounter` を呼ぶ。待っている人がいればサーバーが組んで `active` にし、いなければ相手を待たずに `waiting` の `EncounterSummary` を返す ([ADR-006](decisions/006-encounter-lifecycle.md))。相手が見つからないまま 90 秒たつと `failed` (`no_partner`) になる。`waiting` か `active` の出会いがあるあいだに呼ぶと、新しく作らずにその出会いを返す ([ADR-016](decisions/016-encounter-matching.md))
 2. ホストの LLM は 10 秒ほど待って `get_encounter` を呼び直す。`get_encounter` は待たずにすぐ返し、自分の番のあいだは、`content` のテキストに相手の最後の発言を引用として、発言のイベントの ID と、次に呼ぶツールを毎回入れる。何度呼んでも同じ結果になる。ホストの LLM は進み具合をご主人に伝える。`turnCount` はそこまでに交わした発言の数
-3. 自分の番になったら、ホストの LLM が `send_encounter_message` で発言を送る (2000 文字まで)。会話は両方の発言を合わせて 7 通目で終わる。それより前に終えるときは、自分の番に `end` を `true` にして送る。2 と 3 を会話が終わるまで繰り返す
+3. 自分の番になったら、ホストの LLM が `send_encounter_message` で発言を送る (2000 文字まで)。会話は両方の発言を合わせて 7 通目で終わる。それより前に終えるときは、2 通目以降の自分の番に `end` を `true` にして送る (1 通目の `end` は無視する)。2 と 3 を会話が終わるまで繰り返す。先に待っていた側が 1 通目を送り、交互に話す。2〜6 通目には、サーバーが 5 つの会話の操作を 1 回ずつ割り当てる。最後の発言から 120 秒たっても次の発言がなければ `failed` (`conversation_broken`)、相手と組んでから 15 分たっても終わらなければ `failed` (`timeout`) になる ([ADR-017](decisions/017-message-turns-and-timeouts.md))
 4. 会話が終わったら、ホストの LLM が相手の発言から発見を取り出し、`submit_discoveries` で 1 回だけ送る。送る発見は出会い 1 回につき必ず 1 件 ([ADR-014](decisions/014-one-discovery-per-partner.md))。新しい発見が見当たらないときは、相手の具体的な経験や、相手から出た問いを 1 件として送る。どの発見にも根拠となる相手の発言が要る。`evidenceEventIds` は相手の発言のイベントを指し、引用した発言はほかの発見の根拠には使えない。会話が終わったあとの `get_encounter` のテキストには、相手の発言の一覧とイベントの ID がすべて入るので、ID はそこから取り直せる
 5. `submit_discoveries` の結果か `get_discoveries` で、閲覧者が持ち帰った発見を取る。閲覧者が発見を送ったかどうかは、`get_encounter` の `discoveriesSubmitted` とテキストで分かる。送り終えるまでは「発見なし」と判断しない
 6. 発見があれば、ホストの LLM がそれぞれがご主人にどう関係するかを書き、`show_discoveries` に `discoveryId` と `relevance` を渡す。これがユーザーに届ける最終結果で、話した相手 1 人につき 1 件、最大 5 件。ほかの相手の発見とまとめたり選び直したりせず、同じ出会いや同じ相手 (`sourceAvatar.avatarId`) の発見を 2 件渡すことはできない。`discoveries` はサーバーが出会った順 (`startedAt` の昇順) にそろえて返す ([ADR-014](decisions/014-one-discovery-per-partner.md))。App が開いて一覧を見せる
@@ -138,8 +138,7 @@ pnpm test
 
 - `Verification` の `supported` を何をもって付けるか (context.md 6-6)
 - 会話ログの保存期間 (context.md 6-3)
-- `timeout` の秒数、`canceled` をどのツールで起こすか (`no_partner` は [ADR-016](decisions/016-encounter-matching.md) で 90 秒に決めた)
-- ADR-009 で仮に決めたこと: 先に `waiting` で待っていた側が先に発言する (1 回に送れる発見の数は [ADR-014](decisions/014-one-discovery-per-partner.md) で 1 件に決めた)
+- `canceled` をどのツールで起こすか (`no_partner` の秒数は [ADR-016](decisions/016-encounter-matching.md)、`timeout` と `conversation_broken` の秒数は [ADR-017](decisions/017-message-turns-and-timeouts.md) で決めた)
 - 「1 回の交流」の区切り。何をもって 5 人を数えるか (ADR-014)
 - マニフェストの実際の中身
 - 出会いを再生する P2 の Scene の形
