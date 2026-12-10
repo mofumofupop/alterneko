@@ -1,6 +1,5 @@
 import {
   DISCOVERIES_APP_URI,
-  DiscoveryCollectionSchema,
   DiscoveryReportSchema,
   DiscoverySchema,
   EncounterIdSchema,
@@ -14,14 +13,12 @@ import {
   describeDiscoveries,
   SUBMITTED,
 } from "../conversation/guidance.ts";
-import { MESSAGE_LIMIT } from "../conversation/limits.ts";
-import { getOrCreateAvatar } from "../identity/avatars.ts";
 import {
-  collectionItems,
-  DUMMY_NOTICE,
-  dummyText,
-  myAvatar,
-} from "../mcp/dummy-data.ts";
+  MESSAGE_LIMIT,
+  PARTNER_LIMIT,
+  RELEVANCE_MAX_LENGTH,
+} from "../conversation/limits.ts";
+import { getOrCreateAvatar } from "../identity/avatars.ts";
 import type { ToolContext } from "../mcp/tool-context.ts";
 import { failWith, modelOnly } from "../mcp/tool-result.ts";
 import {
@@ -29,6 +26,7 @@ import {
   listDiscoveries,
   submitDiscovery,
 } from "./discoveries.ts";
+import { showDiscoveries } from "./show-discoveries.ts";
 
 // 会話のツールの引数は contracts に入れず、server の中に置く (ADR-009)。
 // 1 回の出会いから送る発見は必ず 1 件 (ADR-014)。相手の発言は多くても MESSAGE_LIMIT 通より少ない。
@@ -81,8 +79,7 @@ const discoveriesResult = (
 });
 
 /**
- * 発見のツール (submit_discoveries、get_discoveries、show_discoveries) を登録する。
- * submit_discoveries と get_discoveries は D1 に読み書きする (#10)。show_discoveries はダミーのままで、#11 で D1 に置き換える。
+ * 発見のツール (submit_discoveries、get_discoveries、show_discoveries) を登録する。3 つとも D1 に読み書きする。
  *
  * @example
  * registerDiscoveryTools(server, context);
@@ -161,35 +158,28 @@ export const registerDiscoveryTools = (
   server.registerTool(
     "show_discoveries",
     {
-      description: `持ち帰った発見を MCP App で一覧にして見せる。relevance には、その発見がご主人にどう関係するかを 200 文字以内で書く。${DUMMY_NOTICE}`,
+      description: `持ち帰った発見を MCP App で一覧にして見せる。relevance には、その発見がご主人にどう関係するかを ${RELEVANCE_MAX_LENGTH} 文字以内で書く。渡すのは話した相手 1 人につき 1 件で、最大 ${PARTNER_LIMIT} 件。同じ出会いや同じ相手の発見を 2 件渡さず、ほかの相手の発見とまとめない。`,
       inputSchema: toolContracts.show_discoveries.input,
       outputSchema: toolContracts.show_discoveries.output,
       _meta: { ui: { ...modelOnly.ui, resourceUri: DISCOVERIES_APP_URI } },
     },
-    ({ items }) => {
-      const unknownIds = items
-        .map((item) => item.discoveryId)
-        .filter((id) => !collectionItems.has(id));
-      if (unknownIds.length > 0) {
-        return failWith({
-          code: "not_found",
-          message: `閲覧者に持ち帰った発見ではない discoveryId: ${unknownIds.join(", ")}`,
-        });
+    async ({ items }) => {
+      const avatar = await getOrCreateAvatar(env.DB, viewer.ownerId);
+      const result = await showDiscoveries(env.DB, avatar.avatarId, items);
+      if (!result.ok) {
+        return failWith({ code: result.reason, message: result.message });
       }
-      const shown = DiscoveryCollectionSchema.parse({
-        viewerAvatar: { appearancePresetId: myAvatar.presetId },
-        discoveries: items.map(({ discoveryId, relevance }) => ({
-          ...collectionItems.get(discoveryId),
-          relevance: { summary: relevance },
-        })),
-      });
+      const { discoveries } = result.collection;
       return {
-        content: dummyText(
-          `発見を ${shown.discoveries.length} 件、App で表示した。\n${shown.discoveries
-            .map((discovery) => `- ${discovery.content.title}`)
-            .join("\n")}`,
-        ),
-        structuredContent: shown,
+        content: [
+          {
+            type: "text",
+            text: `発見を ${discoveries.length} 件、App で表示した。\n${discoveries
+              .map((discovery) => `- ${discovery.content.title}`)
+              .join("\n")}`,
+          },
+        ],
+        structuredContent: result.collection,
       };
     },
   );

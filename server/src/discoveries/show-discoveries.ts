@@ -1,0 +1,111 @@
+import {
+  type AvatarId,
+  DiscoveryCollectionSchema,
+  type DiscoveryId,
+} from "@alterneko/contracts";
+
+type ShownRow = {
+  discovery_id: string;
+  encounter_id: string;
+  source_avatar_id: string;
+  title: string;
+  summary: string;
+  source_preset_id: string | null;
+};
+
+type ShowItem = { discoveryId: DiscoveryId; relevance: string };
+
+const duplicatesOf = (values: string[]) =>
+  values.filter((value, index) => values.indexOf(value) !== index);
+
+/**
+ * 閲覧者に持ち帰った発見を、ホストの LLM が書いた relevance と合わせて DiscoveryCollection にする (ADR-008)。
+ * relevance は閲覧者の発見の行に保存し、呼ばれるたびに上書きする。並びは出会った順 (ADR-014)。
+ * 相手の外見は出会いに入ったときのもの、本人の外見は呼んだ時点のもの (ADR-018)。
+ * 閲覧者の発見でない ID があれば not_found、同じ出会いか同じ相手の発見が 2 件あれば invalid_input を返し、何も保存しない。
+ *
+ * @example
+ * const result = await showDiscoveries(env.DB, avatarId, [{ discoveryId, relevance: "…" }]);
+ * if (!result.ok) return failWith({ code: result.reason, message: result.message });
+ */
+export const showDiscoveries = async (
+  db: D1Database,
+  viewerAvatarId: AvatarId,
+  items: ShowItem[],
+) => {
+  const ids = items.map((item) => item.discoveryId);
+  const [shownResult, viewerResult] = await db.batch([
+    db
+      .prepare(
+        `SELECT d.discovery_id, d.encounter_id, d.source_avatar_id, d.title, d.summary,
+          source.appearance_preset_id AS source_preset_id
+        FROM discoveries AS d
+        JOIN encounters AS e USING (encounter_id)
+        JOIN encounter_participants AS source
+          ON source.encounter_id = d.encounter_id AND source.avatar_id = d.source_avatar_id
+        WHERE d.for_avatar_id = ? AND d.discovery_id IN (SELECT value FROM json_each(?))
+        ORDER BY e.started_at, d.encounter_id`,
+      )
+      .bind(viewerAvatarId, JSON.stringify(ids)),
+    db
+      .prepare("SELECT preset_id FROM avatars WHERE avatar_id = ?")
+      .bind(viewerAvatarId),
+  ]);
+  const rows = shownResult.results as ShownRow[];
+
+  // ほかの人の発見は、あるかどうかも見せない。
+  const found = new Set(rows.map((row) => row.discovery_id));
+  const missing = ids.filter((id) => !found.has(id));
+  if (missing.length > 0) {
+    return {
+      ok: false,
+      reason: "not_found",
+      message: `閲覧者に持ち帰った発見ではない discoveryId: ${missing.join(", ")}。get_discoveries で発見を取り直す`,
+    } as const;
+  }
+  const sameEncounter = duplicatesOf(rows.map((row) => row.encounter_id));
+  if (sameEncounter.length > 0) {
+    return {
+      ok: false,
+      reason: "invalid_input",
+      message: `同じ出会いの発見が 2 件以上ある (encounterId: ${[...new Set(sameEncounter)].join(", ")})。出会い 1 回につき 1 件にして渡す`,
+    } as const;
+  }
+  if (duplicatesOf(rows.map((row) => row.source_avatar_id)).length > 0) {
+    return {
+      ok: false,
+      reason: "invalid_input",
+      message:
+        "同じ相手の発見が 2 件以上ある。相手 1 人につき 1 件にして渡し、ほかの相手の発見とまとめない",
+    } as const;
+  }
+
+  const relevanceById = new Map<string, string>(
+    items.map((item) => [item.discoveryId, item.relevance]),
+  );
+  await db.batch(
+    items.map((item) =>
+      db
+        .prepare(
+          "UPDATE discoveries SET relevance = ? WHERE discovery_id = ? AND for_avatar_id = ?",
+        )
+        .bind(item.relevance, item.discoveryId, viewerAvatarId),
+    ),
+  );
+  const viewer = (viewerResult.results as { preset_id: string }[])[0];
+  return {
+    ok: true,
+    collection: DiscoveryCollectionSchema.parse({
+      viewerAvatar: { appearancePresetId: viewer?.preset_id },
+      discoveries: rows.map((row) => ({
+        id: row.discovery_id,
+        content: { title: row.title, summary: row.summary },
+        sourceAvatar: {
+          avatarId: row.source_avatar_id,
+          appearancePresetId: row.source_preset_id,
+        },
+        relevance: { summary: relevanceById.get(row.discovery_id) },
+      })),
+    }),
+  } as const;
+};
