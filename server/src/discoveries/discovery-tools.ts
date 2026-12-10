@@ -1,67 +1,160 @@
 import {
   DISCOVERIES_APP_URI,
   DiscoveryCollectionSchema,
+  DiscoveryReportSchema,
+  DiscoverySchema,
+  EncounterIdSchema,
+  EventIdSchema,
   toolContracts,
 } from "@alterneko/contracts";
-import type { McpServer } from "@modelcontextprotocol/server";
+import type { CallToolResult, McpServer } from "@modelcontextprotocol/server";
+import * as z from "zod/v4";
+import {
+  CONVERSATION_ERROR_MESSAGES,
+  describeDiscoveries,
+  SUBMITTED,
+} from "../conversation/guidance.ts";
+import { MESSAGE_LIMIT } from "../conversation/limits.ts";
+import { getOrCreateAvatar } from "../identity/avatars.ts";
 import {
   collectionItems,
   DUMMY_NOTICE,
   dummyText,
-  encounters,
   myAvatar,
-  report,
 } from "../mcp/dummy-data.ts";
-import { NO_DISCOVERIES } from "../conversation/guidance.ts";
 import type { ToolContext } from "../mcp/tool-context.ts";
 import { failWith, modelOnly } from "../mcp/tool-result.ts";
+import {
+  type DiscoveryListing,
+  listDiscoveries,
+  submitDiscovery,
+} from "./discoveries.ts";
+
+// 会話のツールの引数は contracts に入れず、server の中に置く (ADR-009)。
+// 1 回の出会いから送る発見は必ず 1 件 (ADR-014)。相手の発言は多くても MESSAGE_LIMIT 通より少ない。
+const SubmitDiscoveriesInputSchema = z.strictObject({
+  encounterId: EncounterIdSchema,
+  items: z
+    .array(
+      z.strictObject({
+        title: DiscoverySchema.shape.title,
+        summary: DiscoverySchema.shape.summary,
+        evidenceEventIds: z.array(EventIdSchema).min(1).max(MESSAGE_LIMIT),
+      }),
+    )
+    .length(1),
+});
+
+const INVALID_EVIDENCE_MESSAGES = {
+  duplicate_evidence:
+    "evidenceEventIds に同じ eventId が 2 回入っている。重ねずに送り直す。",
+  not_partner_message:
+    "evidenceEventIds に、この出会いで相手が送った発言ではない eventId が入っている。get_encounter で相手の発言の一覧を取り直し、その eventId を使う。",
+  evidence_already_used:
+    "evidenceEventIds の発言は、もうほかの発見の根拠に使われている。根拠に使った発言は 1 回しか使えないので、別の発言を根拠にする。",
+} as const;
+
+const notFound = (encounterId: string) =>
+  failWith({
+    code: "not_found",
+    message: `encounterId ${encounterId} の出会いは見つからない。start_encounter が返した encounterId を使う`,
+  });
+
+// 相手の表示名は相手が決めた文字列なので、引用の外には出さない (guidance.ts と同じ)。発見の文面は閲覧者のホストの LLM が書いたもの。
+const discoveriesResult = (
+  { report }: DiscoveryListing,
+  guidance: string,
+): CallToolResult => ({
+  content: [
+    {
+      type: "text",
+      text: [
+        ...report.discoveries.map(
+          (discovery) =>
+            `${discovery.id}: ${discovery.title}\n${discovery.summary}\n`,
+        ),
+        guidance,
+      ].join("\n"),
+    },
+  ],
+  structuredContent: report,
+});
 
 /**
- * 発見のツール (get_discoveries、show_discoveries) を登録する。
- * いまはダミーのデータを返すだけ。#10 と #11 で D1 に保存した発見に置き換える。
+ * 発見のツール (submit_discoveries、get_discoveries、show_discoveries) を登録する。
+ * submit_discoveries と get_discoveries は D1 に読み書きする (#10)。show_discoveries はダミーのままで、#11 で D1 に置き換える。
  *
  * @example
  * registerDiscoveryTools(server, context);
  */
 export const registerDiscoveryTools = (
   server: McpServer,
-  _context: ToolContext,
+  { env, viewer }: ToolContext,
 ) => {
+  server.registerTool(
+    "submit_discoveries",
+    {
+      description:
+        "会話を終えた出会いから、ご主人に持ち帰る発見を 1 件だけ、出会いごとに 1 回だけ送る。新しい発見が見当たらないときは、相手の具体的な経験や、相手から出た問いを 1 件にしてよい。相手の発言にないことは作らない。evidenceEventIds には、根拠にした相手の発言の eventId を入れる。根拠に使った発言は、ほかの発見の根拠には使えない。",
+      inputSchema: SubmitDiscoveriesInputSchema,
+      outputSchema: DiscoveryReportSchema,
+      _meta: modelOnly,
+    },
+    async ({ encounterId, items: [item] }) => {
+      const avatar = await getOrCreateAvatar(env.DB, viewer.ownerId);
+      const result = await submitDiscovery(
+        env.DB,
+        avatar.avatarId,
+        encounterId,
+        item!,
+      );
+      if (result.ok) {
+        return discoveriesResult(result.listing, SUBMITTED);
+      }
+      switch (result.reason) {
+        case "not_found":
+          return notFound(encounterId);
+        case "encounter_not_completed":
+        case "already_submitted":
+          return failWith({
+            code: result.reason,
+            message: CONVERSATION_ERROR_MESSAGES[result.reason],
+          });
+        default:
+          return failWith({
+            code: "invalid_input",
+            message: INVALID_EVIDENCE_MESSAGES[result.reason],
+          });
+      }
+    },
+  );
+
   server.registerTool(
     "get_discoveries",
     {
-      description: `出会いで持ち帰った発見を返す。encounterId を省くとすべての出会いから返す。発見があれば、それぞれがご主人にどう関係するかを書いて show_discoveries に渡す。${DUMMY_NOTICE}`,
+      description:
+        "出会いで持ち帰った発見を、出会った順に返す。encounterId を省くとすべての出会いから返す。発見があれば、それぞれがご主人にどう関係するかを書いて show_discoveries に渡す。",
       inputSchema: toolContracts.get_discoveries.input,
       outputSchema: toolContracts.get_discoveries.output,
       _meta: modelOnly,
     },
-    ({ encounterId }) => {
-      if (encounterId !== undefined && !encounters.has(encounterId)) {
-        return failWith({
-          code: "not_found",
-          message: `ダミーにない encounterId: ${encounterId}`,
-        });
-      }
-      const filtered = {
-        ...report,
-        discoveries: report.discoveries.filter(
-          (discovery) =>
-            encounterId === undefined || discovery.encounterId === encounterId,
-        ),
-      };
-      return {
-        content: dummyText(
-          filtered.discoveries.length === 0
-            ? NO_DISCOVERIES
-            : filtered.discoveries
-                .map(
-                  (discovery) =>
-                    `${discovery.id}: ${discovery.title}\n${discovery.summary}`,
-                )
-                .join("\n\n"),
-        ),
-        structuredContent: filtered,
-      };
+    async ({ encounterId }) => {
+      const avatar = await getOrCreateAvatar(env.DB, viewer.ownerId);
+      const listing = await listDiscoveries(
+        env.DB,
+        avatar.avatarId,
+        encounterId,
+      );
+      return listing === null
+        ? notFound(encounterId!)
+        : discoveriesResult(
+            listing,
+            describeDiscoveries({
+              discoveryCount: listing.report.discoveries.length,
+              unsubmittedEncounterIds: listing.unsubmittedEncounterIds,
+              ongoingEncounterIds: listing.ongoingEncounterIds,
+            }),
+          );
     },
   );
 

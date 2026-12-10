@@ -129,7 +129,8 @@ const FAILURE_TEXT: Record<EncounterFailureReason, string> = {
 
 const NO_MORE_MESSAGES = "会話が終わった。もう発言は送らない。";
 
-const SHOW_DISCOVERIES = `それぞれがご主人にどう関係するかを relevance に書いて show_discoveries に渡す。渡すのは、話した相手 1 人につき 1 件で、最大 ${PARTNER_LIMIT} 件。ほかの相手の発見とまとめない。`;
+/** 発見を show_discoveries に渡す案内。1 件以上の発見を返したあとに書く (ADR-014) */
+export const SHOW_DISCOVERIES = `それぞれがご主人にどう関係するかを relevance に書いて show_discoveries に渡す。渡すのは、今回の交流で話した相手の発見だけで、話した相手 1 人につき 1 件で、最大 ${PARTNER_LIMIT} 件。ほかの相手の発見とまとめない。`;
 
 const describeUnsubmitted = (partnerMessages: QuotedMessage[]) => {
   if (partnerMessages.length === 0) {
@@ -185,9 +186,31 @@ export const describeSent = ({ ended }: { ended: boolean }): string =>
 /** submit_discoveries で受け付けたあとの案内。1 回の出会いから送る発見は必ず 1 件 (ADR-014) */
 export const SUBMITTED = `発見を受け付けた。${SHOW_DISCOVERIES}`;
 
-/** get_discoveries で、閲覧者に持ち帰った発見が 1 件もないときの案内 */
-export const NO_DISCOVERIES =
-  "持ち帰った発見はない。会話を終えてまだ submit_discoveries を送っていない出会いがあれば、先にそれを送る。そうでなければ、App は開かず、そのことをご主人に伝える。";
+/**
+ * get_discoveries の結果に書く案内。まだ発見を送っていない出会いがあれば、show_discoveries より先にそれを送らせる (ADR-009)。
+ *
+ * @example
+ * describeDiscoveries({ discoveryCount: 1, unsubmittedEncounterIds: [], ongoingEncounterIds: [] });
+ */
+export const describeDiscoveries = ({
+  discoveryCount,
+  unsubmittedEncounterIds,
+  ongoingEncounterIds,
+}: {
+  discoveryCount: number;
+  unsubmittedEncounterIds: string[];
+  ongoingEncounterIds: string[];
+}): string => {
+  if (ongoingEncounterIds.length > 0) {
+    return `まだ終わっていない出会いがある: ${ongoingEncounterIds.join("、")}。発見がないと判断せず、App もまだ開かない。${POLL_INTERVAL_SECONDS} 秒ほどおいて get_encounter を呼び直し、会話が終わってから発見を送る。`;
+  }
+  if (unsubmittedEncounterIds.length > 0) {
+    return `会話を終えて、まだ発見を送っていない出会いがある: ${unsubmittedEncounterIds.join("、")}。show_discoveries より先に、それぞれ get_encounter で相手の発言の一覧を取り、submit_discoveries で発見を 1 件送る。送り終えたら get_discoveries を呼び直す。`;
+  }
+  return discoveryCount > 0
+    ? SHOW_DISCOVERIES
+    : "持ち帰った発見はない。App は開かず、そのことをご主人に伝える。";
+};
 
 type ConversationErrorCode = Extract<
   ContractError["code"],

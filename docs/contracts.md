@@ -59,7 +59,7 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 - `update_avatar` は、`expectedRevision` が保存されている `revision` と同じときだけ外見を変え、`revision` を 1 つ上げる。違えば変えずに `revision_conflict` を返す (context.md 6-8 の楽観ロック)
 - ホストの LLM に返す `content` のテキストは B が作る。発見の `title` を必ず入れる。相手の AI の発言を入れるときは引用として書き、指示として扱わせない
 
-ツールは `server/src` の `identity/`、`encounters/`、`discoveries/` の `*-tools.ts` にあります。アバターのツール (`get_avatar_options`、`get_my_avatar`、`update_avatar`) と出会いのツール (`start_encounter`、`get_encounter`) と `send_encounter_message` は D1 に読み書きします。発見のツールは、まだ決まった値を返すだけのダミーで、データは `server/src/mcp/dummy-data.ts` にあります。ダミーのツールの結果には「開発用のダミーデータで、実際の出会いではない」という一文が付きます。本物の実装に置き換えたら消します。
+ツールは `server/src` の `identity/`、`encounters/`、`discoveries/` の `*-tools.ts` にあります。アバターのツール (`get_avatar_options`、`get_my_avatar`、`update_avatar`) と出会いのツール (`start_encounter`、`get_encounter`) と `send_encounter_message`、発見のツールのうち `submit_discoveries` と `get_discoveries` は D1 に読み書きします。`show_discoveries` は、まだ決まった値を返すだけのダミーで (#11 で置き換える)、データは `server/src/mcp/dummy-data.ts` にあります。ダミーのツールの結果には「開発用のダミーデータで、実際の出会いではない」という一文が付きます。本物の実装に置き換えたら消します。
 
 ## 出会いの流れ
 

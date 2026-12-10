@@ -13,7 +13,7 @@ export type EncounterFailureReason = z.infer<
   typeof EncounterFailureReasonSchema
 >;
 
-// 発見がないまま終わった出会いはエラーではない。completed の出会いで、items: [] の submit_discoveries を受け付ける (ADR-009)。
+// submit_discoveries の発見は 1 件ちょうど (ADR-014)。件数や根拠が合わないときは invalid_input を返す。
 export const ContractErrorSchema = z.strictObject({
   code: z.enum([
     ...EncounterFailureReasonSchema.options,
