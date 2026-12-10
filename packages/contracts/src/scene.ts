@@ -1,7 +1,8 @@
 import * as z from "zod/v4";
-import { AvatarPresetSchema } from "./avatar.ts";
+import { AvatarPresetSchema, DisplayNameSchema } from "./avatar.ts";
 import { DiscoverySchema } from "./discovery.ts";
-import { EncounterStatusSchema } from "./encounter.ts";
+import { EncounterStatusSchema, findFailureReasonIssues } from "./encounter.ts";
+import { EncounterFailureReasonSchema } from "./errors.ts";
 import { WorldEventSchema } from "./event.ts";
 import { AvatarIdSchema, EncounterIdSchema } from "./ids.ts";
 
@@ -14,7 +15,7 @@ export type SceneDiscovery = z.infer<typeof SceneDiscoverySchema>;
 
 const SceneAvatarSchema = z.strictObject({
   avatarId: AvatarIdSchema,
-  displayName: z.string().min(1),
+  displayName: DisplayNameSchema,
   ...AvatarPresetSchema.shape,
 });
 export type SceneAvatar = z.infer<typeof SceneAvatarSchema>;
@@ -22,9 +23,14 @@ export type SceneAvatar = z.infer<typeof SceneAvatarSchema>;
 const SceneShapeSchema = z.strictObject({
   schemaVersion: z.literal("1.0"),
   encounterId: EncounterIdSchema,
-  /** だれのために組み立てたか。discoveries はこのアバター向けのものだけが入る */
+  /**
+   * だれのために組み立てたか。discoveries はこのアバター向けのものだけが入る。
+   * ほかの参加者向けの発見の discovery.found イベントも入れない。
+   */
   viewerAvatarId: AvatarIdSchema,
   status: EncounterStatusSchema,
+  /** failed のときだけ入れる */
+  failureReason: EncounterFailureReasonSchema.optional(),
   scene: z.strictObject({ environmentId: z.string().min(1) }),
   avatars: z.array(SceneAvatarSchema),
   events: z.array(WorldEventSchema),
@@ -41,10 +47,10 @@ const duplicates = <T>(values: readonly T[]) =>
 const findReferenceIssues = (scene: SceneShape): Issue[] => {
   const avatarIds = new Set(scene.avatars.map((avatar) => avatar.avatarId));
   const discoveryIds = new Set(scene.discoveries.map((d) => d.id));
-  const messageEventIds = new Set(
+  const messageActorByEventId = new Map(
     scene.events
       .filter((event) => event.type === "message.exchanged")
-      .map((event) => event.id),
+      .map((event) => [event.id, event.actorAvatarId]),
   );
 
   const avatarIssues = duplicates(
@@ -127,20 +133,39 @@ const findReferenceIssues = (scene: SceneShape): Issue[] => {
               message: "sourceAvatarId が avatars にいない",
             },
           ]),
-      ...discovery.evidenceEventIds.flatMap((eventId, evidenceIndex) =>
-        messageEventIds.has(eventId)
-          ? []
-          : [
+      ...discovery.evidenceEventIds.flatMap(
+        (eventId, evidenceIndex): Issue[] => {
+          const path = [
+            "discoveries",
+            index,
+            "evidenceEventIds",
+            evidenceIndex,
+          ];
+          const actorAvatarId = messageActorByEventId.get(eventId);
+          if (actorAvatarId === undefined) {
+            return [
               {
-                path: ["discoveries", index, "evidenceEventIds", evidenceIndex],
+                path,
                 message: `根拠が同じ出会いの発言イベントにない: ${eventId}`,
               },
-            ],
+            ];
+          }
+          // 出所の相手と根拠の発言者が違うと、自分の発言を相手から得た発見として見せられてしまう
+          return actorAvatarId === discovery.sourceAvatarId
+            ? []
+            : [
+                {
+                  path,
+                  message: `根拠の発言者が sourceAvatarId と違う: ${eventId}`,
+                },
+              ];
+        },
       ),
     ],
   );
 
   return [
+    ...findFailureReasonIssues(scene),
     ...avatarIssues,
     ...viewerIssues,
     ...eventIdIssues,
@@ -154,6 +179,8 @@ const findReferenceIssues = (scene: SceneShape): Issue[] => {
  * MCP App が 1 回の出会いを再生するためのデータ。サーバーが閲覧者ごとに組み立てる。
  *
  * 形に加えて、ID の参照 (イベントの参加者、発見の出所と根拠) と sequence の順番も検証する。
+ * 発見の根拠は、sourceAvatarId が公開した発言 (message.exchanged) でなければならない。
+ * waiting のあいだは avatars に閲覧者だけが入り、events は空になる。
  *
  * @example
  * const scene = EncounterSceneSchema.parse(await response.json());

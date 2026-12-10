@@ -6,12 +6,12 @@ export {
 } from "./avatar.ts";
 export type { Discovery, Verification } from "./discovery.ts";
 export { DiscoverySchema, VerificationSchema } from "./discovery.ts";
-export type { EncounterStatus } from "./encounter.ts";
-export { EncounterStatusSchema } from "./encounter.ts";
-export type { ContractError } from "./errors.ts";
-export { ContractErrorSchema } from "./errors.ts";
-export type { WorldEvent } from "./event.ts";
-export { WorldEventSchema } from "./event.ts";
+export type { EncounterStatus, EncounterSummary } from "./encounter.ts";
+export { EncounterStatusSchema, EncounterSummarySchema } from "./encounter.ts";
+export type { ContractError, EncounterFailureReason } from "./errors.ts";
+export { ContractErrorSchema, EncounterFailureReasonSchema } from "./errors.ts";
+export type { KnownMessageAct, WorldEvent } from "./event.ts";
+export { KnownMessageActSchema, WorldEventSchema } from "./event.ts";
 export type {
   AvatarId,
   DiscoveryId,
@@ -30,3 +30,15 @@ export type { AvatarManifest } from "./manifest.ts";
 export { AvatarManifestSchema, createAvatarPresetSchema } from "./manifest.ts";
 export type { EncounterScene, SceneAvatar, SceneDiscovery } from "./scene.ts";
 export { EncounterSceneSchema } from "./scene.ts";
+export type {
+  AvatarOptions,
+  DiscoveryReport,
+  MyAvatar,
+  ToolName,
+} from "./tools.ts";
+export {
+  AvatarOptionsSchema,
+  DiscoveryReportSchema,
+  MyAvatarSchema,
+  toolContracts,
+} from "./tools.ts";

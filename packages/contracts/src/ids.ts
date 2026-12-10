@@ -2,7 +2,10 @@ import * as z from "zod/v4";
 
 // 接頭辞のあとは英数字、_、- だけを許す。生成方法 (UUID など) はサーバーが決める。
 const prefixedId = (prefix: string) =>
-  z.string().regex(new RegExp(`^${prefix}_[A-Za-z0-9_-]+$`));
+  z
+    .string()
+    .max(64)
+    .regex(new RegExp(`^${prefix}_[A-Za-z0-9_-]+$`));
 
 /** 公開してよいアバターの ID。外見を変えても変わらない。 */
 export const AvatarIdSchema = prefixedId("av").brand<"AvatarId">();

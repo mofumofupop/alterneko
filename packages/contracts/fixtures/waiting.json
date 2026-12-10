@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.0",
+  "encounterId": "enc_002",
+  "viewerAvatarId": "av_mike",
+  "status": "waiting",
+  "scene": {
+    "environmentId": "default-plaza"
+  },
+  "avatars": [
+    {
+      "avatarId": "av_mike",
+      "displayName": "みけ",
+      "baseModelId": "default-v1",
+      "variantId": "classic",
+      "colorId": "blue",
+      "accessoryIds": ["glasses"]
+    }
+  ],
+  "events": [],
+  "discoveries": []
+}
