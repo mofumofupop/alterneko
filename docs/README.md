@@ -12,6 +12,7 @@
 | [development.md](development.md) | フォルダ構成、セットアップとコマンド、PR までの流れ |
 | [contracts.md](contracts.md) | `packages/contracts` に置いた型と、未決の点 |
 | [decisions/](decisions/README.md) | 決定の記録 (ADR) |
+| [task-force-A/](task-force-A/handoff-2026-12-10.md) | Task Force A のブリーフと引き継ぎ。App の画面の案と、次にやること |
 | [schedule.md](schedule.md) | 提出の締め切り、発表、開発の日程案 |
 | [glossary.md](glossary.md) | チーム内で使う言葉 |
 | [sources.md](sources.md) | 元の議論や資料の置き場所 |

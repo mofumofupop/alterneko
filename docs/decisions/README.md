@@ -17,6 +17,7 @@
 | [011](011-owner-login.md) | ログインはニックネームとパスワードで行い、OwnerId はサーバーが own_ と UUID で発行する | Accepted |
 | [013](013-conversation-instructions.md) | 会話の指示は猫がご主人のことを話す形で日本語で書き、自分の番の案内の最後に送り方を書く | Proposed |
 | [014](014-one-discovery-per-partner.md) | 発見は話した相手 1 人につき 1 件にし (最大 5 人)、引用した発言は 1 回だけ使う | Accepted |
+| [015](015-app-welcome-home.md) | App は本人の猫が帰ってくる「ただいま」の場面から始め、猫 1 体を発見 1 件として描く | Accepted |
 
 書き方は context.md 13 の案に合わせます。
 
