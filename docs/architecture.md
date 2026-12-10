@@ -12,12 +12,13 @@ context.md の 3-3 の構成案に合わせて、リポジトリを Task Force A
 │       ├── tools/         # MCP App とホストの橋渡し
 │       └── mocks/         # contracts の fixture を読み込むだけ
 ├── server/                # B: MCP サーバー (Cloudflare Worker)
+│   ├── migrations/        # D1 のマイグレーション
 │   └── src/
-│       ├── mcp/           # ツールの定義とハンドラー
-│       ├── identity/      # 所有者の認証、公開アバター
-│       ├── encounters/    # 出会いのセッション、発言のイベント
-│       ├── discoveries/   # 発見の候補の抽出と提示
-│       └── db/            # DB とマイグレーション
+│       ├── mcp/           # MCP サーバーの組み立て、ツールで共通に使うもの
+│       ├── identity/      # 所有者の認証、アバターのツール
+│       ├── encounters/    # 出会いのセッション、発言のイベント、出会いのツール
+│       ├── discoveries/   # 発見の候補の抽出と提示、発見のツール
+│       └── db/            # DB の読み書き
 ├── packages/contracts/    # C: 型の正本
 │   ├── src/
 │   ├── fixtures/
