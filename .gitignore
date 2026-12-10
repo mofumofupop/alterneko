@@ -393,3 +393,5 @@ crashlytics-build.properties
 
 # VRoid source files are not for public distribution (docs/context.md)
 *.vroid
+
+.private/
