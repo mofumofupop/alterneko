@@ -103,11 +103,11 @@ cd server
 pnpm exec cf d1 migrations create <変更の内容>
 ```
 
-ローカルの D1 で SQL を試すときは `cf d1 raw` を使います。
+ローカルの D1 で SQL を試すときは `cf d1 raw` を使います。`cf d1` のコマンドはバインディング名を受け付けないので、`server/d1-database.ts` にあるデータベースの id を渡します。
 
 ```sh
 cd server
-pnpm exec cf d1 raw 49519fb6-586f-4475-bb92-395bbe2fbd1d --local --sql "SELECT * FROM avatars"
+pnpm exec cf d1 raw <データベースの id> --local --sql "SELECT * FROM avatars"
 ```
 
 本番の D1 に流す `pnpm db:migrate` は、マイグレーションを含む PR を main にマージしたあと、権限のある人が実行します。
