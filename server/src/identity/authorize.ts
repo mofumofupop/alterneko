@@ -1,0 +1,291 @@
+import {
+  type AuthRequest,
+  AuthorizationError,
+  type AuthorizationErrorCode,
+  CimdFetchError,
+  type ConsentDescription,
+  type OAuthHelpers,
+} from "@cloudflare/workers-oauth-provider";
+import { Hono } from "hono";
+import * as z from "zod/v4";
+import { LoginNameSchema, loginOrRegister, PasswordSchema } from "./users.ts";
+
+/**
+ * /authorize が使うバインディング。OAUTH_PROVIDER は OAuthProvider が defaultHandler の env に足す。
+ * Env を使うと、cloudflare.config.ts がこのファイルの型から Env を作るので型が循環する。
+ */
+export type AuthorizeEnv = {
+  DB: D1Database;
+  OAUTH_PROVIDER: OAuthHelpers;
+  /** パスワードのハッシュにかけるペッパー。Worker のシークレット (ローカルは server/.dev.vars) に置く */
+  PASSWORD_PEPPER?: string;
+};
+
+/** ログインしたユーザーのトークンに付ける props。ツールのハンドラーに ctx.props として届く */
+export type AuthProps = { ownerId: string };
+
+// 画面に出す値はクライアントが登録したものなので、すべてエスケープする。
+const escape = (value: string) =>
+  value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+
+const page = (title: string, body: string) => `<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escape(title)}</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 28rem; margin: 3rem auto; padding: 0 1rem; line-height: 1.6; }
+  label { display: block; margin-top: 1rem; }
+  input[type=text], input[type=password] { width: 100%; padding: .5rem; box-sizing: border-box; }
+  .error { color: #b00020; }
+  .warning { background: #fff4e5; padding: .5rem; }
+  .actions { margin-top: 1.5rem; display: flex; gap: .5rem; }
+</style>
+${body}
+</html>`;
+
+const consentPage = (
+  details: ConsentDescription,
+  handle: string,
+  options: { error?: string; loginName?: string } = {},
+) => {
+  const name = escape(details.clientName);
+  const origin = details.clientDomain
+    ? `<strong>${escape(details.clientDomain)}</strong> が公開しているアプリです。`
+    : "このアプリは自分で登録したもので、名前は確かめられていません。";
+  const loopback = details.redirectIsLoopback
+    ? '<p class="warning">このパソコンの中のアプリに許可を送ります。いまそのアプリからログインを始めたときだけ進んでください。</p>'
+    : "";
+  const error = options.error
+    ? `<p class="error">${escape(options.error)}</p>`
+    : "";
+  return page(
+    `${details.clientName} に Alterneko の利用を許可する`,
+    `<h1>${name} に Alterneko の利用を許可しますか？</h1>
+<p>${origin} 許可は <strong>${escape(details.redirectHost)}</strong> に送られます。</p>
+${loopback}
+<p>ニックネームとパスワードを入れてください。初めて使うニックネームなら、そのパスワードで新しく登録します。</p>
+${error}
+<form method="post">
+  <input type="hidden" name="handle" value="${escape(handle)}">
+  <label>ニックネーム (32 文字まで)
+    <input type="text" name="loginName" maxlength="64" autocomplete="username" value="${escape(options.loginName ?? "")}">
+  </label>
+  <label>パスワード (8 文字以上)
+    <input type="password" name="password" maxlength="128" autocomplete="current-password">
+  </label>
+  <div class="actions">
+    <button name="decision" value="approve">ログインして許可する</button>
+    <button name="decision" value="deny">許可しない</button>
+  </div>
+</form>`,
+  );
+};
+
+/** どの画面にも付ける。ほかのサイトの枠に埋め込ませず、キャッシュさせない */
+const htmlResponse = (html: string, status = 200, headers = new Headers()) => {
+  headers.set("Content-Type", "text/html; charset=utf-8");
+  headers.set("Cache-Control", "no-store");
+  headers.set("X-Frame-Options", "DENY");
+  headers.set("Content-Security-Policy", "frame-ancestors 'none'");
+  return new Response(html, { status, headers });
+};
+
+/** setCookies には、使い切った handle の cookie を消す Set-Cookie (approveConsent が返したもの) を渡す */
+const errorPage = (message: string, setCookies?: Headers) => {
+  const headers = new Headers();
+  for (const cookie of setCookies?.getSetCookie() ?? []) {
+    headers.append("Set-Cookie", cookie);
+  }
+  return htmlResponse(
+    page("ログインできませんでした", `<p class="error">${escape(message)}</p>`),
+    400,
+    headers,
+  );
+};
+
+const RESTART = "もう一度、アプリからログインをやり直してください。";
+
+// ライブラリの description は英語なので画面には出さず、code から日本語の文言を選ぶ。
+const AUTHORIZATION_ERROR_MESSAGES: Partial<
+  Record<AuthorizationErrorCode, string>
+> = {
+  invalid_request: `ログインの要求が正しくないか、画面を開いてから時間がたちすぎました。${RESTART}`,
+  invalid_scope: `このアプリが求めている権限は使えません。${RESTART}`,
+  invalid_target: `接続先の URL が正しくありません。${RESTART}`,
+  unauthorized_client: `このアプリはログインに使えません。${RESTART}`,
+};
+
+/**
+ * エラーを、リダイレクトか画面のエラーにする。想定内のものは workers-oauth-provider の docs/consent-page.md の表のとおりに扱う。
+ * 想定外のもの (D1 の失敗、登録とずれた redirect_uri など) は原因をログに出し、やり直しを促す画面にする。
+ */
+const handleAuthorizationError = (error: unknown, setCookies?: Headers) => {
+  if (error instanceof AuthorizationError && error.redirectTo) {
+    const headers = new Headers({ Location: error.redirectTo });
+    for (const cookie of setCookies?.getSetCookie() ?? []) {
+      headers.append("Set-Cookie", cookie);
+    }
+    return new Response(null, { status: 302, headers });
+  }
+  if (error instanceof AuthorizationError) {
+    console.warn(
+      "/authorize の要求を受け付けなかった",
+      error.code,
+      error.description,
+    );
+    return errorPage(
+      AUTHORIZATION_ERROR_MESSAGES[error.code] ??
+        `ログインを続けられませんでした。${RESTART}`,
+      setCookies,
+    );
+  }
+  if (error instanceof CimdFetchError) {
+    return errorPage(
+      `このアプリを確かめられませんでした。${RESTART}`,
+      setCookies,
+    );
+  }
+  console.error("/authorize で想定外のエラー", error);
+  return errorPage(`ログインを続けられませんでした。${RESTART}`, setCookies);
+};
+
+/** 同意の画面を出す。新しい handle を作り、その cookie を headers に足す */
+const showConsent = async (
+  oauth: OAuthHelpers,
+  request: AuthRequest,
+  options: { error?: string; loginName?: string; headers?: Headers } = {},
+) => {
+  // describeConsent を先に呼ぶ。失敗したときに KV に何も残さないため。
+  const details = await oauth.describeConsent(request);
+  const consent = await oauth.beginConsent(request);
+  // 前の handle の cookie を消す Set-Cookie (approveConsent が返したもの) も一緒に送る。
+  for (const cookie of options.headers?.getSetCookie() ?? []) {
+    consent.headers.append("Set-Cookie", cookie);
+  }
+  return htmlResponse(
+    consentPage(details, consent.handle, options),
+    options.error === undefined ? 200 : 400,
+    consent.headers,
+  );
+};
+
+/**
+ * グラントの userId。ライブラリは userId を認可コードとトークンの先頭にそのまま入れるので、ownerId を使うと外に出る。
+ * ownerId から推測できない値にするため、SHA-256 にかける。同じユーザーなら同じ値になるので、古いグラントの取り消しは効く。
+ */
+const grantUserId = async (ownerId: string) => {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(`alterneko-grant:${ownerId}`),
+  );
+  return btoa(String.fromCharCode(...new Uint8Array(digest)))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/, "");
+};
+
+const AuthorizeFormSchema = z.object({
+  handle: z.string().min(1).max(512),
+  decision: z.enum(["approve", "deny"]),
+  // 長さの上限は LoginNameSchema と PasswordSchema で見て、画面を出し直す。ここでは大きすぎる入力だけを弾く。
+  loginName: z.string().max(4096).optional(),
+  password: z.string().max(4096).optional(),
+});
+
+const readForm = async (request: Request) => {
+  try {
+    const form = await request.formData();
+    return AuthorizeFormSchema.safeParse(
+      Object.fromEntries(
+        [...form.entries()].filter(([, value]) => typeof value === "string"),
+      ),
+    );
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * OAuth の /authorize。ログインと同意を 1 枚の画面で行う (ADR-011)。
+ * OAuthProvider の defaultHandler に渡す。
+ */
+export const authorizeApp = new Hono<{ Bindings: AuthorizeEnv }>();
+
+authorizeApp.get("/authorize", async (c) => {
+  const oauth = c.env.OAUTH_PROVIDER;
+  try {
+    return await showConsent(oauth, await oauth.parseAuthRequest(c.req.raw));
+  } catch (error) {
+    return handleAuthorizationError(error);
+  }
+});
+
+authorizeApp.post("/authorize", async (c) => {
+  const oauth = c.env.OAUTH_PROVIDER;
+  const form = await readForm(c.req.raw);
+  if (form === undefined || !form.success) {
+    return errorPage("もう一度、アプリからログインをやり直してください。");
+  }
+  const { handle, decision } = form.data;
+  // handle を使い切ったあとに例外が起きても、その cookie を消す Set-Cookie を送るために持っておく。
+  let consumedCookies: Headers | undefined;
+  try {
+    if (decision === "deny") {
+      const denied = await oauth.denyConsent(c.req.raw, handle);
+      return new Response(null, { status: 302, headers: denied.headers });
+    }
+
+    // ログインより先に handle を確かめて消費する。この画面を開いたブラウザからの POST でなければ、ここで弾く。
+    // Alterneko はスコープで権限を分けないので、クライアントが求めたスコープをそのまま認める。
+    const approved = await oauth.approveConsent(c.req.raw, handle);
+    consumedCookies = approved.headers;
+    // 入力をやり直すときは、KV に置いた要求から新しい handle で画面を出し直す。
+    const retry = (error: string, loginName?: string) =>
+      showConsent(oauth, approved.request, {
+        error,
+        loginName,
+        headers: approved.headers,
+      });
+
+    const loginName = LoginNameSchema.safeParse(form.data.loginName);
+    if (!loginName.success) {
+      return await retry(
+        "ニックネームは 1〜32 文字で、見えない文字を入れずに入れてください。",
+        form.data.loginName,
+      );
+    }
+    const password = PasswordSchema.safeParse(form.data.password);
+    if (!password.success) {
+      return await retry(
+        "パスワードは 8〜128 文字で入れてください。",
+        loginName.data,
+      );
+    }
+    const login = await loginOrRegister(
+      c.env.DB,
+      loginName.data,
+      password.data,
+      c.env.PASSWORD_PEPPER ?? "",
+    );
+    if (!login.ok) {
+      return await retry(
+        "パスワードが違います。初めて使うなら、別のニックネームにしてください。",
+        loginName.data,
+      );
+    }
+
+    const props: AuthProps = { ownerId: login.ownerId };
+    const { redirectTo } = await oauth.completeAuthorization({
+      request: approved.request, // フォームではなく KV に置いた要求を使う
+      userId: await grantUserId(login.ownerId),
+      metadata: {},
+      scope: approved.request.scope,
+      props,
+    });
+    approved.headers.set("Location", redirectTo);
+    return new Response(null, { status: 302, headers: approved.headers });
+  } catch (error) {
+    return handleAuthorizationError(error, consumedCookies);
+  }
+});

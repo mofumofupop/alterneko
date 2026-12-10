@@ -9,6 +9,8 @@ export default defineConfig(({ isPreview }) => {
     worker: {
       name: "alterneko",
       compatibilityDate: "2026-12-09",
+      // Client ID Metadata Document を取りに行くときに、内部の宛先に届かないようにする (workers-oauth-provider が要求する)。
+      compatibilityFlags: ["global_fetch_strictly_public"],
       entrypoint,
       observability: { enabled: true },
       // 本番は alterneko.mfmf.moe で受ける。プレビューは workers.dev の Preview URL で見る。
@@ -20,6 +22,8 @@ export default defineConfig(({ isPreview }) => {
         DB: bindings.d1({ id: resources.d1DatabaseId }),
         // KV のバインディングには名前を書けない。deploy のたびに新しく作られないよう、作っておいた KV の id を書く。
         OAUTH_KV: bindings.kv({ id: resources.oauthKvId }),
+        // パスワードのハッシュにかけるペッパー (ADR-011)。本番とプレビューはダッシュボードで、ローカルは server/.dev.vars で設定する。
+        PASSWORD_PEPPER: bindings.secret(),
       },
     },
   };

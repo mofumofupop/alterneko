@@ -10,4 +10,4 @@
 - 決定: C
 - 理由: ログや fixture で ID を見たときに何の ID かが分かる。型が分かれるので、`AvatarId` の引数に `EncounterId` を渡すミスをコンパイル時に見つけられる
 - 代償: 接頭辞のない ID を受け取れない。試作の demo-ai-to-ai の ID とは形が違う
-- 次に検証すること: `OwnerId` の形 (OAuth の subject を使うか、独自に発行するか)。接頭辞のあとを UUID にするか連番にするか
+- 次に検証すること: 接頭辞のあとを UUID にするか連番にするか。`OwnerId` の形は ADR-011 で `own_` と UUID に決めた

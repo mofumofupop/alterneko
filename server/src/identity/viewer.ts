@@ -4,21 +4,21 @@ import type { AuthInfo } from "@modelcontextprotocol/server";
 /** ツールを呼んだ本人。ownerId は内部の ID なので、ツールの結果に入れない */
 export type Viewer = { ownerId: OwnerId };
 
-const DEVELOPMENT_VIEWER: Viewer = {
-  ownerId: OwnerIdSchema.parse("dev-owner"),
-};
-
 /**
  * 認証の情報から、ツールを呼んだ本人を決める。
  *
- * いまは index.ts が mcpHandler.fetch に authInfo を渡していないので、authInfo はいつも undefined になる。
- * そのため #4 (OAuth) ができるまでは、全員を開発用の同じユーザーとして扱う。
- * #4 では 2 か所を変える。index.ts で検証したトークンから authInfo を作って fetch に渡し、
- * この関数で authInfo から ownerId を取り出す。authInfo がなければ dev-owner にせず拒否する。
+ * index.ts が OAuthProvider の検証したトークンの props から authInfo.extra.ownerId を入れて渡す。
+ * OAuthProvider がトークンのないリクエストを 401 で返すので、ここに authInfo なしで来ることはない。
+ * 来たときは開発用のユーザーに落とさず、例外にする (全員が同じデータを読み書きしないようにするため)。
  *
  * @example
  * const viewer = resolveViewer(ctx.authInfo);
- * viewer.ownerId; // => "dev-owner" (#4 まで)
+ * viewer.ownerId; // => "own_0f8fad5b-…"
  */
-export const resolveViewer = (_authInfo: AuthInfo | undefined) =>
-  DEVELOPMENT_VIEWER;
+export const resolveViewer = (authInfo: AuthInfo | undefined): Viewer => {
+  const ownerId = OwnerIdSchema.safeParse(authInfo?.extra?.ownerId);
+  if (!ownerId.success) {
+    throw new Error("認証されたユーザーの ownerId がない");
+  }
+  return { ownerId: ownerId.data };
+};
