@@ -71,12 +71,17 @@ export const showDiscoveries = async (
       message: `同じ出会いの発見が 2 件以上ある (encounterId: ${[...new Set(sameEncounter)].join(", ")})。出会い 1 回につき 1 件にして渡す`,
     } as const;
   }
-  if (duplicatesOf(rows.map((row) => row.source_avatar_id)).length > 0) {
+  const samePartner = new Set(
+    duplicatesOf(rows.map((row) => row.source_avatar_id)),
+  );
+  if (samePartner.size > 0) {
+    const clashing = rows
+      .filter((row) => samePartner.has(row.source_avatar_id))
+      .map((row) => row.discovery_id);
     return {
       ok: false,
       reason: "invalid_input",
-      message:
-        "同じ相手の発見が 2 件以上ある。相手 1 人につき 1 件にして渡し、ほかの相手の発見とまとめない",
+      message: `同じ相手の発見が 2 件以上ある (discoveryId: ${clashing.join(", ")})。相手 1 人につき 1 件にして渡し、ほかの相手の発見とまとめない`,
     } as const;
   }
 

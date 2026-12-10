@@ -203,6 +203,7 @@ describe("showDiscoveries", () => {
     ]);
 
     expect(result).toMatchObject({ ok: false, reason: "invalid_input" });
+    expect(!result.ok && result.message).toContain("disc_1, disc_2");
     expect(relevanceOf(first)).toBeNull();
   });
 
