@@ -395,3 +395,5 @@ crashlytics-build.properties
 *.vroid
 
 .private/
+CLAUDE.local.md
+AGENTS.local.md
