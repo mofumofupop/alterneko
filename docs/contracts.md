@@ -48,7 +48,7 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 
 ## ツール
 
-ツールの一覧は [ADR-008](decisions/008-app-shows-discoveries.md) にあります。サーバーは `toolContracts` のスキーマを `registerTool` の `inputSchema` と `outputSchema` に渡します。
+ツールの一覧は [ADR-008](decisions/008-app-shows-discoveries.md) と [ADR-009](decisions/009-host-llm-runs-conversation.md) にあります。サーバーは `toolContracts` のスキーマを `registerTool` の `inputSchema` と `outputSchema` に渡します。会話のツール (`send_encounter_message` と `submit_discoveries`) の引数のスキーマは server の中に置き、結果には contracts の型を使います。
 
 - どのツールもホストの LLM だけが呼ぶ。`_meta.ui.visibility` は `["model"]` にする。App はツールを呼ばない
 - App を開くのは `show_discoveries` だけで、`_meta.ui.resourceUri` は `DISCOVERIES_APP_URI` (`ui://alterneko/discoveries`)。App は自分を開いたツールの結果だけを読み、ツールの引数は読まない
@@ -60,11 +60,15 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 
 ## 出会いの流れ
 
-1. ホストの LLM が `start_encounter` を呼ぶ。サーバーは相手を待たずに `waiting` の `EncounterSummary` を返す ([ADR-006](decisions/006-encounter-lifecycle.md))
-2. ホストの LLM は 10 秒ほど待って `get_encounter` を呼び直し、`content` のテキストで進み具合をご主人に伝える。`turnCount` はそこまでに交わした発言の数
-3. `completed` になったら、`get_discoveries` で発見を取る
-4. 発見があれば、ホストの LLM がそれぞれがご主人にどう関係するかを書き、`show_discoveries` に `discoveryId` と `relevance` を渡す。App が開いて一覧を見せる
-5. 発見が 0 件のとき、`failed` と `canceled` のときは App を開かず、ホストの LLM がテキストで伝える
+会話と発見はホストの LLM が進めます。サーバーは会話用の LLM を動かさず、相手と組むこと、発言と発見の保存、順番と根拠の検証だけをします ([ADR-009](decisions/009-host-llm-runs-conversation.md))。
+
+1. ホストの LLM が `start_encounter` を呼ぶ。待っている人がいればサーバーが組んで `active` にし、いなければ相手を待たずに `waiting` の `EncounterSummary` を返す ([ADR-006](decisions/006-encounter-lifecycle.md))
+2. ホストの LLM は 10 秒ほど待って `get_encounter` を呼び直す。`get_encounter` は待たずにすぐ返し、`content` のテキストに相手の新しい発言を引用として、発言のイベントの ID と、次に呼ぶツールを入れる。ホストの LLM は進み具合をご主人に伝える。`turnCount` はそこまでに交わした発言の数
+3. 自分の番になったら、ホストの LLM が `send_encounter_message` で発言を送る (2000 文字まで)。最後の発言では `end` を `true` にする。2 と 3 を会話が終わるまで繰り返す
+4. 会話が終わったら、ホストの LLM が相手の発言から発見を取り出し、`submit_discoveries` で 1 回だけ送る。`evidenceEventIds` は相手の発言のイベントを指す
+5. `submit_discoveries` の結果か `get_discoveries` で、閲覧者が持ち帰った発見を取る
+6. 発見があれば、ホストの LLM がそれぞれがご主人にどう関係するかを書き、`show_discoveries` に `discoveryId` と `relevance` を渡す。App が開いて一覧を見せる
+7. 発見が 0 件のとき、`failed` と `canceled` のときは App を開かず、ホストの LLM がテキストで伝える
 
 | status | 意味 |
 | --- | --- |
@@ -129,6 +133,7 @@ pnpm test
 - 会話ログの保存期間 (context.md 6-3)
 - `revision` による楽観ロックの使い方 (context.md 6-8)
 - `timeout` と `no_partner` の秒数、`canceled` をどのツールで起こすか
+- ADR-009 で仮に決めたこと: 先に `waiting` で待っていた側が先に発言する、発見を送らないまま終わった出会いは発見 0 件の `completed` にする、1 回に送れる発見は 3 件まで
 - マニフェストの実際の中身
 - 出会いを再生する P2 の Scene の形
 
