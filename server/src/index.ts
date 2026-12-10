@@ -79,11 +79,23 @@ const providerFor = (origin: string): OAuthProvider<AuthorizeEnv> => {
   return provider;
 };
 
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
 export default {
-  fetch: (
+  fetch: async (
     request: Request,
     env: AuthorizeEnv,
     ctx: ExecutionContext,
-  ): Promise<Response> =>
-    providerFor(new URL(request.url).origin).fetch(request, env, ctx),
+  ): Promise<Response> => {
+    const url = new URL(request.url);
+    // OAuth は https か、ループバックの http でしか使えない。ほかの http は OAuthProvider を作るときに例外になる。
+    if (url.protocol !== "https:" && !LOOPBACK_HOSTS.has(url.hostname)) {
+      return new Response("https か localhost で開いてください。", {
+        status: 400,
+      });
+    }
+    // OAuthProvider は env.OAUTH_PROVIDER がまだなければ足す。env は同じ isolate のリクエストで共有されるので、
+    // そのまま渡すと最初の origin の OAUTH_PROVIDER がほかの origin でも使われる。リクエストごとに写して渡す。
+    return providerFor(url.origin).fetch(request, { ...env }, ctx);
+  },
 };

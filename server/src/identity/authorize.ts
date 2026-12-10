@@ -63,7 +63,7 @@ ${error}
 <form method="post">
   <input type="hidden" name="handle" value="${escape(handle)}">
   <label>ニックネーム (32 文字まで)
-    <input type="text" name="loginName" autocomplete="username" value="${escape(options.loginName ?? "")}">
+    <input type="text" name="loginName" maxlength="64" autocomplete="username" value="${escape(options.loginName ?? "")}">
   </label>
   <label>パスワード (8 文字以上)
     <input type="password" name="password" maxlength="128" autocomplete="current-password">
@@ -91,7 +91,10 @@ const errorPage = (message: string) =>
     400,
   );
 
-/** ライブラリが投げる想定内のエラーを、リダイレクトか画面のエラーにする (workers-oauth-provider の docs/consent-page.md の表のとおり) */
+/**
+ * エラーを、リダイレクトか画面のエラーにする。想定内のものは workers-oauth-provider の docs/consent-page.md の表のとおりに扱う。
+ * 想定外のもの (D1 の失敗、登録とずれた redirect_uri など) は原因をログに出し、やり直しを促す画面にする。
+ */
 const handleAuthorizationError = (error: unknown) => {
   if (error instanceof AuthorizationError && error.redirectTo) {
     return Response.redirect(error.redirectTo, 302);
@@ -104,7 +107,10 @@ const handleAuthorizationError = (error: unknown) => {
   if (error instanceof CimdFetchError) {
     return errorPage("このアプリを確かめられませんでした。");
   }
-  throw error;
+  console.error("/authorize で想定外のエラー", error);
+  return errorPage(
+    "ログインを続けられませんでした。もう一度、アプリからログインをやり直してください。",
+  );
 };
 
 /** 同意の画面を出す。新しい handle を作り、その cookie を headers に足す */
@@ -145,8 +151,9 @@ const grantUserId = async (ownerId: string) => {
 const AuthorizeFormSchema = z.object({
   handle: z.string().min(1).max(512),
   decision: z.enum(["approve", "deny"]),
-  loginName: z.string().max(256).optional(),
-  password: z.string().max(1024).optional(),
+  // 長さの上限は LoginNameSchema と PasswordSchema で見て、画面を出し直す。ここでは大きすぎる入力だけを弾く。
+  loginName: z.string().max(4096).optional(),
+  password: z.string().max(4096).optional(),
 });
 
 const readForm = async (request: Request) => {

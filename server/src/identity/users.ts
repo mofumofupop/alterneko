@@ -15,7 +15,14 @@ export const LoginNameSchema = z
     return length >= 1 && length <= 32;
   });
 
-export const PasswordSchema = z.string().min(8).max(128);
+/** パスワード。全角と半角の違いで照合に失敗しないよう NFKC にする。前後の空白は意味があるかもしれないので残す */
+export const PasswordSchema = z
+  .string()
+  .transform((value) => value.normalize("NFKC"))
+  .refine((value) => {
+    const length = [...value].length;
+    return length >= 8 && length <= 128;
+  });
 
 type UserRow = { owner_id: string; password_hash: string };
 
