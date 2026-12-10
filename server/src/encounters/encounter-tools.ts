@@ -6,10 +6,43 @@ import {
   encounters,
   waitingEncounter,
 } from "../mcp/dummy-data.ts";
-import { describeEncounter, ESSENTIALS } from "../conversation/guidance.ts";
+import {
+  describeEncounter,
+  ESSENTIALS,
+  type EncounterGuidanceInput,
+} from "../conversation/guidance.ts";
 import { POLL_INTERVAL_SECONDS } from "../conversation/limits.ts";
 import type { ToolContext } from "../mcp/tool-context.ts";
 import { failWith, modelOnly } from "../mcp/tool-result.ts";
+
+// ダミーには手番も発言もないので、active は相手の番、送っていない completed は相手の発言なしとして案内する。
+// #7 と #8 で、保存した手番と発言から作るように置き換える。
+const dummyGuidance = (summary: EncounterSummary): EncounterGuidanceInput => {
+  switch (summary.status) {
+    case "waiting":
+    case "canceled":
+      return { status: summary.status };
+    case "active":
+      return {
+        status: "active",
+        turnCount: summary.turnCount ?? 0,
+        turn: { kind: "partner" },
+      };
+    case "completed":
+      return summary.discoveriesSubmitted === true
+        ? { status: "completed", discoveriesSubmitted: true }
+        : {
+            status: "completed",
+            discoveriesSubmitted: false,
+            partnerMessages: [],
+          };
+    case "failed":
+      return {
+        status: "failed",
+        failureReason: summary.failureReason ?? "conversation_broken",
+      };
+  }
+};
 
 const encounterResult = (
   summary: EncounterSummary,
@@ -18,7 +51,7 @@ const encounterResult = (
   content: dummyText(
     [
       `encounterId: ${summary.encounterId}、状態: ${summary.status}`,
-      describeEncounter({ summary }),
+      describeEncounter(dummyGuidance(summary)),
       ...(withEssentials ? ["", ESSENTIALS] : []),
     ].join("\n"),
   ),

@@ -11,9 +11,6 @@ export const MESSAGE_MAX_LENGTH = 2000;
 /** 1 回の submit_discoveries で送れる発見の候補の数。ADR-009 で仮に決めた値で、#26 で見直す */
 export const DISCOVERY_CANDIDATE_LIMIT = 3;
 
-/** ご主人に届ける発見の数は、話した相手の数まで。1 回の交流で話す相手は最大 5 人 (#26) */
-export const PARTNER_LIMIT = 5;
-
 /** get_encounter を呼び直すまでに待つ秒数 (ADR-008) */
 export const POLL_INTERVAL_SECONDS = 10;
 
