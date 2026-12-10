@@ -131,6 +131,27 @@ describe("showDiscoveries", () => {
     });
   });
 
+  it("相手が先に待っていた側でも、相手の外見は出会ったときのものにする", async () => {
+    const { db, createAvatar, setPreset, meet, addDiscovery } = setup();
+    const alice = await createAvatar("alice", "blue-glasses");
+    const bob = await createAvatar("bob", "pink-ribbon");
+    const discoveryId = addDiscovery(
+      "disc_bob",
+      await meet(bob, alice),
+      alice,
+      bob,
+    );
+    setPreset(bob, "white-plain");
+
+    const result = await showDiscoveries(db, alice, [
+      { discoveryId, relevance: "先に待っていた相手" },
+    ]);
+
+    expect(result.ok && result.collection.discoveries[0]?.sourceAvatar).toEqual(
+      { avatarId: bob, appearancePresetId: "pink-ribbon" },
+    );
+  });
+
   it("relevance を保存し、呼び直すと上書きする", async () => {
     const { db, createAvatar, meet, addDiscovery, relevanceOf } = setup();
     const alice = await createAvatar("alice", "blue-glasses");
