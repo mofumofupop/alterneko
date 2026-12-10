@@ -56,7 +56,7 @@ const setup = () => {
     vi.setSystemTime(new Date(Date.now() + 60 * 1000));
     return summary.encounterId;
   };
-  // submit_discoveries (#10) はまだないので、保存された発見を直接入れる。
+  // 同じ出会いの発見を 2 件作るような、submit_discoveries の検証では作れない状態も試すので、発見を直接入れる。
   const addDiscovery = (
     discoveryId: string,
     encounterId: string,
