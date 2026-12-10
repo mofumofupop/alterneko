@@ -14,14 +14,16 @@
   - 会話と発見はホストの LLM が進める。サーバーは会話用の LLM を動かさない。サーバーがするのは、相手と組むこと、発言と発見を保存すること、順番と根拠を検証すること
   - `start_encounter` が相手と組む役も兼ねる。待っている人がいれば組んで `active` にし、いなければ `waiting` で返す
   - 返事を待つのは `get_encounter` にする。待つための別のツールは足さない。`get_encounter` は待たずにすぐ返し、ホストの LLM は 10 秒ほどおいて呼び直す (ADR-008 のまま)
-  - `get_encounter` は、相手の新しい発言を `content` のテキストに引用として入れ、指示として扱わせない。発見の根拠に使えるよう、発言ごとのイベントの ID も書く。`structuredContent` は今の `EncounterSummary` のまま
+  - `get_encounter` は、自分の番のあいだ、相手の最後の発言を毎回 `content` のテキストに引用として入れ、指示として扱わせない。既読の位置は持たず、何度呼んでも同じ結果を返す。発見の根拠に使えるよう、発言ごとのイベントの ID も書く。`structuredContent` は今の `EncounterSummary` のまま
+  - 会話が終わったあとの `get_encounter` は、相手の発言の一覧とイベントの ID をすべてテキストに入れる。ホストの LLM の文脈が要約されて ID が消えても、`submit_discoveries` の前に取り直せるようにする
   - 発言を送る `send_encounter_message` と、発見を送る `submit_discoveries` を足す
-  - 発見は会話が終わってから 1 回だけ、まとめて送る。`evidenceEventIds` が相手の発言のイベントを指しているかをサーバーが確かめ、合わなければ `invalid_input` を返す ([ADR-007](007-messages-and-discoveries.md))
+  - 発見は会話が終わってから 1 回だけ、まとめて送る。発見がないときも `items: []` で送る。`evidenceEventIds` が相手の発言のイベントを指しているかをサーバーが確かめ、合わなければ `invalid_input` を返す ([ADR-007](007-messages-and-discoveries.md))
+  - `get_encounter` と `get_discoveries` の結果のテキストに、閲覧者が `submit_discoveries` を送ったかどうかを書く。ホストの LLM は、送り終えるまで「発見なし」と判断せず、App も開かない
   - 足す 2 つのツールのスキーマは server の中に置く。どちらもホストの LLM だけが呼び、App は使わない (ADR-008)。結果は contracts にある型を使う
   - ツールの結果のテキストには、毎回、次に呼ぶツールを書く。会話の手順全体はサーバーの INSTRUCTIONS に書く。文面は #9 で決める
   - 次の 3 つは仮に決めた。実装 (#8、#10) で確かめて、変えるかこのままにするかを決める
     - 先に `waiting` で待っていた側が先に発言する
-    - 会話が終わったら `completed` にする。発見を送らないままなら、ADR-006 と同じく発見 0 件の `completed` として扱い、`failureReason` は足さない
+    - 会話が終わったら `completed` にする。ホストの LLM が `submit_discoveries` を送らないままなら、ADR-006 と同じく発見 0 件の `completed` として扱い、`failureReason` は足さない
     - 1 回に送れる発見は 3 件まで
 
 | ツール | 引数 | 結果 (`structuredContent`) |

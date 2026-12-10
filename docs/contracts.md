@@ -1,6 +1,6 @@
 # 共通の契約 (Task Force C)
 
-`packages/contracts` に置いた型と、決まっていない点をまとめます。型の元になったのは context.md の 5 と 6 です。ID の形、テストの方法、マニフェストは [decisions/](decisions/README.md) の ADR-001、003、004 に記録した案に沿っていて、設計会議で確定するまでは Proposed です。出会いの状態、発見のルール、ツールの一覧と App に渡すデータは ADR-006〜008 で決めました。
+`packages/contracts` に置いた型と、決まっていない点をまとめます。型の元になったのは context.md の 5 と 6 です。ID の形、テストの方法、マニフェストは [decisions/](decisions/README.md) の ADR-001、003、004 に記録した案に沿っていて、設計会議で確定するまでは Proposed です。出会いの状態、発見のルール、ツールの一覧と App に渡すデータは ADR-006〜009 で決めました。
 
 ## ファイル
 
@@ -63,10 +63,10 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 会話と発見はホストの LLM が進めます。サーバーは会話用の LLM を動かさず、相手と組むこと、発言と発見の保存、順番と根拠の検証だけをします ([ADR-009](decisions/009-host-llm-runs-conversation.md))。
 
 1. ホストの LLM が `start_encounter` を呼ぶ。待っている人がいればサーバーが組んで `active` にし、いなければ相手を待たずに `waiting` の `EncounterSummary` を返す ([ADR-006](decisions/006-encounter-lifecycle.md))
-2. ホストの LLM は 10 秒ほど待って `get_encounter` を呼び直す。`get_encounter` は待たずにすぐ返し、`content` のテキストに相手の新しい発言を引用として、発言のイベントの ID と、次に呼ぶツールを入れる。ホストの LLM は進み具合をご主人に伝える。`turnCount` はそこまでに交わした発言の数
+2. ホストの LLM は 10 秒ほど待って `get_encounter` を呼び直す。`get_encounter` は待たずにすぐ返し、自分の番のあいだは、`content` のテキストに相手の最後の発言を引用として、発言のイベントの ID と、次に呼ぶツールを毎回入れる。何度呼んでも同じ結果になる。ホストの LLM は進み具合をご主人に伝える。`turnCount` はそこまでに交わした発言の数
 3. 自分の番になったら、ホストの LLM が `send_encounter_message` で発言を送る (2000 文字まで)。最後の発言では `end` を `true` にする。2 と 3 を会話が終わるまで繰り返す
-4. 会話が終わったら、ホストの LLM が相手の発言から発見を取り出し、`submit_discoveries` で 1 回だけ送る。`evidenceEventIds` は相手の発言のイベントを指す
-5. `submit_discoveries` の結果か `get_discoveries` で、閲覧者が持ち帰った発見を取る
+4. 会話が終わったら、ホストの LLM が相手の発言から発見を取り出し、`submit_discoveries` で 1 回だけ送る。発見がないときも `items: []` で送る。`evidenceEventIds` は相手の発言のイベントを指す。会話が終わったあとの `get_encounter` のテキストには、相手の発言の一覧とイベントの ID がすべて入るので、ID はそこから取り直せる
+5. `submit_discoveries` の結果か `get_discoveries` で、閲覧者が持ち帰った発見を取る。`get_encounter` と `get_discoveries` のテキストには、閲覧者が発見を送ったかどうかが入る。送り終えるまでは「発見なし」と判断しない
 6. 発見があれば、ホストの LLM がそれぞれがご主人にどう関係するかを書き、`show_discoveries` に `discoveryId` と `relevance` を渡す。App が開いて一覧を見せる
 7. 発見が 0 件のとき、`failed` と `canceled` のときは App を開かず、ホストの LLM がテキストで伝える
 
