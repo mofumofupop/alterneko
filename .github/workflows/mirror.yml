@@ -17,10 +17,17 @@ jobs:
     steps:
       - name: ミラー先に全ブランチとタグを反映する
         env:
-          MIRROR_TOKEN: ${{ secrets.MIRROR_TOKEN }}
+          MIRROR_SSH_KEY: ${{ secrets.MIRROR_SSH_KEY }}
+          # GitHub の SSH のホスト鍵 (https://api.github.com/meta の ssh_keys)。接続先のすり替わりを防ぐため固定する
+          GITHUB_HOST_KEY: github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
         run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$MIRROR_SSH_KEY" > ~/.ssh/mirror
+          chmod 600 ~/.ssh/mirror
+          printf '%s\n' "$GITHUB_HOST_KEY" > ~/.ssh/known_hosts
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/mirror -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
           git clone --bare "https://github.com/${GITHUB_REPOSITORY}.git" source.git
           cd source.git
           # --mirror は GitHub が拒否する refs/pull/* まで送るので、ブランチとタグだけを指定する
-          git push --prune "https://x-access-token:${MIRROR_TOKEN}@github.com/p2hacks2026/pre-04.git" \
+          git push --prune git@github.com:p2hacks2026/pre-04.git \
             '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*'

@@ -36,7 +36,7 @@
 
 [p2hacks2026/pre-04](https://github.com/p2hacks2026/pre-04) は P2HACKS2026 に提出するためのミラーです。alterneko に push したりブランチを消したりすると、`.github/workflows/mirror.yml` が全ブランチとタグを pre-04 に上書きで反映します。コミットはそのまま送るので、SHA と author は両方で同じです。pre-04 に直接 push したコミットは次の反映で消えるので、pre-04 には push しません。
 
-ミラーは alterneko の Secret `MIRROR_TOKEN` にある fine-grained personal access token で pre-04 に書き込みます。p2hacks2026 の org では deploy key が無効になっているためです。トークンの対象は pre-04 だけで、権限は Contents と Workflows の書き込みです。Workflows の権限がないと `.github/workflows/` を変えたコミットを送れません。トークンの期限が切れたらミラーの Action が失敗するので、作り直して `gh secret set MIRROR_TOKEN -R mofumofupop/alterneko` で登録し直します。
+ミラーはミラー専用の bot アカウントの SSH 鍵で pre-04 に書き込みます。bot は pre-04 にだけ Write 権限のコラボレーターとして入っているので、鍵が漏れても書き込めるのは pre-04 だけです。秘密鍵は alterneko の Secret `MIRROR_SSH_KEY` にあります。p2hacks2026 の org では deploy key が無効で、fine-grained personal access token には運営の承認が必要なため、この方法にしています。鍵を作り直したときは、公開鍵を bot のアカウントに登録し、秘密鍵を `gh secret set MIRROR_SSH_KEY -R mofumofupop/alterneko` で登録し直します。
 
 ```sh
 git clone https://github.com/mofumofupop/alterneko.git
