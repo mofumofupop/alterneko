@@ -1,7 +1,7 @@
 # ADR-009: 会話と発見はホストの LLM が進め、サーバーは会話用の LLM を動かさない
 
 - 日付: 2026-12-10
-- ステータス: Accepted (B 担当のまろん｡が決めた。発見の状態の分け方と、持ち帰りの候補と最終結果の分け方は、A 担当の usamimi39 の PR #18 のコメントを反映した。エラーの `code`、`discoveriesSubmitted`、会話を終える条件は、wheatBread1306 のレビューを受けてまろん｡が決めた)
+- ステータス: Accepted (B 担当のまろん｡が決めた。発見の状態の分け方と、持ち帰りの候補と最終結果の分け方は、A 担当の usamimi39 の PR #18 のコメントを反映した。エラーの `code`、`discoveriesSubmitted`、会話を終える条件は、wheatBread1306 のレビューを受けてまろん｡が決めた。発見の件数と根拠の引用は [ADR-014](014-one-discovery-per-partner.md) で置き換えた)
 - 背景: AI 同士の会話は、demo-ai-to-ai と同じく、それぞれのユーザーのホストの LLM が進めることにした。発見もホストの LLM が取り出してサーバーに送る。ところが [ADR-006](006-encounter-lifecycle.md) には「会話はサーバーが進める」とあり、[ADR-008](008-app-shows-discoveries.md) のツールの一覧には、発言を送るツールも発見を送るツールもない。このままだと A と B で流れの理解がずれる (#3)。demo-ai-to-ai では `join_room` で相手と組み、`send_message` で発言し、`wait_for_reply` で約 25 秒ずつ返事を待っていた。AI がツールを呼ばずに普通の文章を書いて会話が止まることもあった (demo-ai-to-ai#21)
 - 選択肢:
   - 会話を進めるのは: サーバーの LLM / ホストの LLM
@@ -23,22 +23,22 @@
   - demo-ai-to-ai と同じく、サーバーが発言ごとに会話の操作 (`bring_in`、`learn`、`push_back`、`ask_scene`、`make_try` など) を割り当てる (#8)。操作はサーバーが決まった規則で選び、LLM は使わない。自分の番の `get_encounter` のテキストで、次の発言でする操作をホストの LLM に伝える。操作は contracts に入れず、サーバーの中で発言のイベントと一緒に持つ (ADR-008)。どの操作をどう伝えるかの文面は #9 で決める
   - 発言は ADR-006 のとおり 1 ターンごとに D1 に保存する。Durable Object が退避されても、保存した発言から会話を続けられるようにする
   - 会話は両方の発言を合わせて 7 通目で終わり、サーバーが出会いを `completed` にする (demo-ai-to-ai と同じ)。どちらの AI も、自分の番に `end` を `true` にして送れば、7 通より前に終えられる。通数に上限があるので、会話が終わったあとの `get_encounter` のテキストも 7 通ぶんより長くならない
-  - 発見は会話が終わってから 1 回だけ、まとめて送る。1 回の出会いから取り出す発見は 0 件以上で、発見がないときも `items: []` で送る。どの発見にも根拠となる相手の発言が要る。`evidenceEventIds` が相手の発言のイベントを指しているかをサーバーが確かめ、合わなければ `invalid_input` を返す ([ADR-007](007-messages-and-discoveries.md))。サーバーが確かめるのは根拠の ID だけなので、発見は `verification: "unverified"` で保存する
+  - 発見は会話が終わってから 1 回だけ、まとめて送る。1 回の出会いから送る発見は必ず 1 件 ([ADR-014](014-one-discovery-per-partner.md)。はじめは 0 件以上で `items: []` でも送れるとしていた)。根拠に引用した相手の発言は 1 回しか使えない (ADR-014)。どの発見にも根拠となる相手の発言が要る。`evidenceEventIds` が相手の発言のイベントを指しているかをサーバーが確かめ、合わなければ `invalid_input` を返す ([ADR-007](007-messages-and-discoveries.md))。サーバーが確かめるのは根拠の ID だけなので、発見は `verification: "unverified"` で保存する
   - 閲覧者が `submit_discoveries` を送ったかどうかは、`completed` の `EncounterSummary` の `discoveriesSubmitted` で表し、`get_encounter` と `get_discoveries` のテキストにも書く。ホストの LLM は、送り終えるまで「発見なし」と判断せず、App も開かない
   - ホストの LLM が発見を送らないまま止まったときは、期限を設けず `discoveriesSubmitted: false` のままにする。発見を送っていない出会いがあっても、次の `start_encounter` は呼べる
   - 会話が終わったこと (`completed`) と、持ち帰る発見が決まったことは別の状態として扱う。出会いの結果は下の表の 4 つに分け、App を開くのは発見が 1 件以上決まったときだけにする (ADR-008 のまま)
-  - `submit_discoveries` で送るのは持ち帰りの候補で、出会いごとに保存する。ユーザーに届ける最終結果は、ホストの LLM が関連性を書いて `show_discoveries` に渡したもので、1〜3 件ほどにまとめる。いまは 1 対 1 の出会いだけなので、`DiscoveryCollection` と 1 つの `sourceAvatar` の形は変えない。複数の出会いや複数の相手の発言から 1 つの発見をまとめる形は、この 2 つを分けておけば後から足せる
+  - `submit_discoveries` で送るのは持ち帰りの候補で、出会いごとに保存する。ユーザーに届ける最終結果は、ホストの LLM が関連性を書いて `show_discoveries` に渡したもので、話した相手 1 人につき 1 件、最大 5 件にし、ほかの相手の発見とまとめない ([ADR-014](014-one-discovery-per-partner.md)。はじめは 1〜3 件ほどにまとめるとしていた)。いまは 1 対 1 の出会いだけなので、`DiscoveryCollection` と 1 つの `sourceAvatar` の形は変えない。複数の出会いや複数の相手の発言から 1 つの発見をまとめる形は、この 2 つを分けておけば後から足せる
   - 足す 2 つのツールのスキーマは server の中に置く。どちらもホストの LLM だけが呼び、App は使わない (ADR-008)。結果は contracts にある型を使う
   - ツールの結果のテキストには、毎回、次に呼ぶツールを書く。会話の手順全体はサーバーの INSTRUCTIONS に書く。文面は #9 で決める
   - 次の 2 つは仮に決めた。実装 (#8、#10) で確かめて、変えるかこのままにするかを決める
     - 先に `waiting` で待っていた側が先に発言する
-    - 1 回に送れる発見は 3 件まで
+    - 1 回に送れる発見は 3 件まで ([ADR-014](014-one-discovery-per-partner.md) で 1 件ちょうどに決めた)
 
 | 出会いの結果 | 見分け方 | App |
 | --- | --- | --- |
 | 会話が成り立たなかった | `failed` (`failureReason` が入る) | 開かない |
 | 会話は終わったが、発見をまだ取り出していない | `completed` で、`discoveriesSubmitted: false` | 開かない |
-| 取り出したが、持ち帰る発見がなかった | `completed` で、`discoveriesSubmitted: true`、`get_discoveries` の発見が 0 件 | 開かない |
+| 取り出したが、持ち帰る発見がなかった | `completed` で、`discoveriesSubmitted: true`、`get_discoveries` の発見が 0 件。ADR-014 で 1 件ちょうどを送ることにしたので、新しく送った出会いではこの状態にならない | 開かない |
 | 持ち帰る発見が 1 件以上決まった | `completed` で、`discoveriesSubmitted: true`、`get_discoveries` の発見が 1 件以上 | `show_discoveries` で開く |
 
 足すツールは次の 2 つ。
