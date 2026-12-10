@@ -16,6 +16,7 @@
 | [010](010-d1-and-one-avatar.md) | データは D1 に置き、1 人のユーザーにアバターは 1 体にする | Accepted |
 | [011](011-owner-login.md) | ログインはニックネームとパスワードで行い、OwnerId はサーバーが own_ と UUID で発行する | Accepted |
 | [013](013-conversation-instructions.md) | 会話の指示は猫がご主人のことを話す形で日本語で書き、自分の番の案内の最後に送り方を書く | Proposed |
+| [014](014-one-discovery-per-partner.md) | 発見は話した相手 1 人につき 1 件にし (最大 5 人)、引用した発言は 1 回だけ使う | Accepted |
 
 書き方は context.md 13 の案に合わせます。
 

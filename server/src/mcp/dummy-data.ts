@@ -1,12 +1,10 @@
 import {
-  AvatarManifestSchema,
   DiscoveryCollectionSchema,
   DiscoveryReportSchema,
   EncounterSummarySchema,
   MyAvatarSchema,
 } from "@alterneko/contracts";
 import discoveryCollectionJson from "@alterneko/contracts/fixtures/discovery-collection.json";
-import manifestJson from "../../../assets/avatars/manifest.json";
 
 // 本物の実装に置き換えたツールから順にここを使わなくなる。すべて置き換えたらこのファイルを消す。
 
@@ -18,7 +16,6 @@ export const dummyText = (body: string) => [
   { type: "text" as const, text: `${DUMMY_NOTICE}\n\n${body}` },
 ];
 
-export const manifest = AvatarManifestSchema.parse(manifestJson);
 const collection = DiscoveryCollectionSchema.parse(discoveryCollectionJson);
 
 export const myAvatar = MyAvatarSchema.parse({

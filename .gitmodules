@@ -1,0 +1,8 @@
+[submodule "prototypes/demo-ai-to-ai"]
+	path = prototypes/demo-ai-to-ai
+	url = https://github.com/mofumofupop/demo-ai-to-ai.git
+	branch = main
+[submodule "prototypes/demo-mcp-apps-vroid"]
+	path = prototypes/demo-mcp-apps-vroid
+	url = https://github.com/mofumofupop/demo-mcp-apps-vroid.git
+	branch = main
