@@ -49,10 +49,13 @@ const toGuidance = (
             partnerMessages: [],
           };
     case "failed":
-      return {
-        status: "failed",
-        failureReason: summary.failureReason ?? "conversation_broken",
-      };
+      // EncounterSummarySchema が failed には failureReason を必ず入れさせるので、ないなら契約が壊れている。
+      if (summary.failureReason === undefined) {
+        throw new Error(
+          `failed の出会い ${summary.encounterId} に failureReason がない`,
+        );
+      }
+      return { status: "failed", failureReason: summary.failureReason };
   }
 };
 
