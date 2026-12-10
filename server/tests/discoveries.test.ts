@@ -151,6 +151,26 @@ describe("submitDiscovery", () => {
     );
   });
 
+  it("同時に 2 回送られても、発見は 1 件だけで、あとの方は already_submitted になる", async () => {
+    const { db, createAvatar, converse, eventIdsBy } = setup();
+    const alice = await createAvatar("alice");
+    const bob = await createAvatar("bob");
+    const encounterId = await converse(alice, bob, ["a1", "b1", "a2", "b2"]);
+    const [first, second] = await eventIdsBy(alice, encounterId, "partner");
+
+    // どちらも送った印を読んでから書くので、2 回目は batch の中の条件で弾かれる。
+    const results = await Promise.all([
+      submitDiscovery(db, alice, encounterId, discovery([first!])),
+      submitDiscovery(db, alice, encounterId, discovery([second!])),
+    ]);
+
+    expect(results.map((result) => result.ok).sort()).toEqual([false, true]);
+    expect(results).toContainEqual({ ok: false, reason: "already_submitted" });
+    expect((await listDiscoveries(db, alice))!.report.discoveries).toHaveLength(
+      1,
+    );
+  });
+
   it("会話の途中の出会いには encounter_not_completed を返す", async () => {
     const { db, createAvatar } = setup();
     const alice = await createAvatar("alice");
@@ -285,13 +305,19 @@ describe("根拠の発言を 1 回だけ使う", () => {
     const [evidence] = await eventIdsBy(alice, encounterId, "partner");
     useAsEvidence(sqlite, encounterId, alice, bob, evidence!);
 
+    sqlite
+      .prepare(
+        "INSERT INTO discoveries (discovery_id, encounter_id, for_avatar_id, source_avatar_id, title, summary, verification, created_at) VALUES ('disc_other2', ?, ?, ?, 't', 's', 'unverified', ?)",
+      )
+      .run(encounterId, alice, bob, START.toISOString());
+
     expect(() =>
       sqlite
         .prepare(
-          "INSERT INTO discovery_evidence (discovery_id, event_id) VALUES ('disc_other', ?)",
+          "INSERT INTO discovery_evidence (discovery_id, event_id) VALUES ('disc_other2', ?)",
         )
         .run(evidence!),
-    ).toThrow(/UNIQUE/);
+    ).toThrow(/UNIQUE constraint failed: discovery_evidence\.event_id/);
   });
 });
 
@@ -318,8 +344,28 @@ describe("listDiscoveries", () => {
     expect(
       listing.report.discoveries.map((found) => found.encounterId),
     ).toEqual([withBob, withCarol]);
-    const [fromBob] = listing.report.discoveries;
-    expect(listing.sourceNames.get(fromBob!.id)).toBe("名無しの猫");
+  });
+
+  it("会話を終えて、まだ発見を送っていない出会いも返す", async () => {
+    const { db, createAvatar, converse, eventIdsBy } = setup();
+    const alice = await createAvatar("alice");
+    const bob = await createAvatar("bob");
+    const carol = await createAvatar("carol");
+    const withBob = await converse(alice, bob, ["a1", "b1"]);
+    const withCarol = await converse(alice, carol, ["a1", "c1"]);
+    await submitDiscovery(
+      db,
+      alice,
+      withBob,
+      discovery(await eventIdsBy(alice, withBob, "partner")),
+    );
+
+    expect((await listDiscoveries(db, alice))!.unsubmittedEncounterIds).toEqual(
+      [withCarol],
+    );
+    expect(
+      (await listDiscoveries(db, alice, withBob))!.unsubmittedEncounterIds,
+    ).toEqual([]);
   });
 
   it("encounterId を渡すと、その出会いの発見だけを返す", async () => {

@@ -13,7 +13,6 @@ type DiscoveryRow = {
   encounter_id: string;
   for_avatar_id: string;
   source_avatar_id: string;
-  source_display_name: string;
   title: string;
   summary: string;
   verification: string;
@@ -22,10 +21,10 @@ type DiscoveryRow = {
 
 type EvidenceRow = { discovery_id: string; event_id: string };
 
-/** 閲覧者に持ち帰った発見と、出所の相手の表示名。表示名はホストの LLM が読む案内にだけ使う */
+/** 閲覧者に持ち帰った発見と、会話を終えたのにまだ発見を送っていない出会い */
 export type DiscoveryListing = {
   report: DiscoveryReport;
-  sourceNames: Map<string, string>;
+  unsubmittedEncounterIds: string[];
 };
 
 const readDiscoveries = async (
@@ -35,14 +34,12 @@ const readDiscoveries = async (
 ): Promise<DiscoveryListing> => {
   // encounterId を省いたときは、NULL との比較ですべての出会いを対象にする。
   const encounterFilter = "(?2 IS NULL OR d.encounter_id = ?2)";
-  const [discoveryResult, evidenceResult] = await db.batch([
+  const [discoveryResult, evidenceResult, unsubmittedResult] = await db.batch([
     db
       .prepare(
         `SELECT d.discovery_id, d.encounter_id, d.for_avatar_id, d.source_avatar_id,
-          a.display_name AS source_display_name, d.title, d.summary, d.verification, d.created_at
-        FROM discoveries AS d
-          JOIN encounters AS e USING (encounter_id)
-          JOIN avatars AS a ON a.avatar_id = d.source_avatar_id
+          d.title, d.summary, d.verification, d.created_at
+        FROM discoveries AS d JOIN encounters AS e USING (encounter_id)
         WHERE d.for_avatar_id = ?1 AND ${encounterFilter}
         ORDER BY e.started_at, d.created_at`,
       )
@@ -55,6 +52,14 @@ const readDiscoveries = async (
           JOIN events AS ev ON ev.event_id = de.event_id
         WHERE d.for_avatar_id = ?1 AND ${encounterFilter}
         ORDER BY ev.sequence`,
+      )
+      .bind(viewerAvatarId, encounterId ?? null),
+    db
+      .prepare(
+        `SELECT p.encounter_id FROM encounter_participants AS p JOIN encounters AS e USING (encounter_id)
+        WHERE p.avatar_id = ?1 AND (?2 IS NULL OR p.encounter_id = ?2)
+          AND e.status = 'completed' AND p.discoveries_submitted_at IS NULL
+        ORDER BY e.started_at`,
       )
       .bind(viewerAvatarId, encounterId ?? null),
   ]);
@@ -81,9 +86,9 @@ const readDiscoveries = async (
         createdAt: row.created_at,
       })),
     }),
-    sourceNames: new Map(
-      rows.map((row) => [row.discovery_id, row.source_display_name]),
-    ),
+    unsubmittedEncounterIds: (
+      unsubmittedResult.results as { encounter_id: string }[]
+    ).map((row) => row.encounter_id),
   };
 };
 
@@ -108,6 +113,9 @@ export const listDiscoveries = async (
   }
   return readDiscoveries(db, viewerAvatarId, encounterId);
 };
+
+const EVIDENCE_CONFLICT =
+  /UNIQUE constraint failed: discovery_evidence\.event_id/;
 
 /** submit_discoveries で送る発見 1 件。id、出所、時刻などはサーバーが決める */
 export type SubmittedDiscovery = {
@@ -172,7 +180,7 @@ export const submitDiscovery = async (
   const nowIso = new Date().toISOString();
   // 読んでから書くまでに、同じ人の別の呼び出しが先に送っていることがある。
   // 送った印 (discoveries_submitted_at) がまだないときだけ発見を作り、作れたときだけ印と根拠を書く。
-  const [inserted] = await db.batch([
+  const batch = db.batch([
     db
       .prepare(
         `INSERT INTO discoveries (discovery_id, encounter_id, for_avatar_id, source_avatar_id, title, summary, verification, created_at)
@@ -204,6 +212,19 @@ export const submitDiscovery = async (
       )
       .bind(discoveryId, JSON.stringify(evidenceIds)),
   ]);
+  // 確かめてから書くまでに同じ発言がほかの発見の根拠に使われると、0004 の UNIQUE で batch ごと取り消される。
+  const inserted = await batch.then(
+    ([first]) => first,
+    (error: unknown) => {
+      if (EVIDENCE_CONFLICT.test(String(error))) {
+        return null;
+      }
+      throw error;
+    },
+  );
+  if (inserted === null) {
+    return { ok: false, reason: "evidence_already_used" } as const;
+  }
   if (inserted.results.length === 0) {
     return { ok: false, reason: "already_submitted" } as const;
   }

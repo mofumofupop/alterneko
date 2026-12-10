@@ -11,8 +11,7 @@ import type { CallToolResult, McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 import {
   CONVERSATION_ERROR_MESSAGES,
-  NO_DISCOVERIES,
-  SHOW_DISCOVERIES,
+  describeDiscoveries,
   SUBMITTED,
 } from "../conversation/guidance.ts";
 import { MESSAGE_LIMIT } from "../conversation/limits.ts";
@@ -61,28 +60,24 @@ const notFound = (encounterId: string) =>
     message: `encounterId ${encounterId} の出会いは見つからない。start_encounter が返した encounterId を使う`,
   });
 
-const listingText = ({ report, sourceNames }: DiscoveryListing) =>
-  report.discoveries
-    .map(
-      (discovery) =>
-        `${discovery.id} (${sourceNames.get(discovery.id)} の話から): ${discovery.title}\n${discovery.summary}`,
-    )
-    .join("\n\n");
-
+// 相手の表示名は相手が決めた文字列なので、引用の外には出さない (guidance.ts と同じ)。発見の文面は閲覧者のホストの LLM が書いたもの。
 const discoveriesResult = (
-  listing: DiscoveryListing,
+  { report }: DiscoveryListing,
   guidance: string,
 ): CallToolResult => ({
   content: [
     {
       type: "text",
-      text:
-        listing.report.discoveries.length === 0
-          ? NO_DISCOVERIES
-          : `${listingText(listing)}\n\n${guidance}`,
+      text: [
+        ...report.discoveries.map(
+          (discovery) =>
+            `${discovery.id}: ${discovery.title}\n${discovery.summary}\n`,
+        ),
+        guidance,
+      ].join("\n"),
     },
   ],
-  structuredContent: listing.report,
+  structuredContent: report,
 });
 
 /**
@@ -152,7 +147,13 @@ export const registerDiscoveryTools = (
       );
       return listing === null
         ? notFound(encounterId!)
-        : discoveriesResult(listing, SHOW_DISCOVERIES);
+        : discoveriesResult(
+            listing,
+            describeDiscoveries({
+              discoveryCount: listing.report.discoveries.length,
+              unsubmittedEncounterIds: listing.unsubmittedEncounterIds,
+            }),
+          );
     },
   );
 

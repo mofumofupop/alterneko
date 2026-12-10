@@ -186,9 +186,26 @@ export const describeSent = ({ ended }: { ended: boolean }): string =>
 /** submit_discoveries で受け付けたあとの案内。1 回の出会いから送る発見は必ず 1 件 (ADR-014) */
 export const SUBMITTED = `発見を受け付けた。${SHOW_DISCOVERIES}`;
 
-/** get_discoveries で、閲覧者に持ち帰った発見が 1 件もないときの案内 */
-export const NO_DISCOVERIES =
-  "持ち帰った発見はない。会話を終えてまだ submit_discoveries を送っていない出会いがあれば、先にそれを送る。そうでなければ、App は開かず、そのことをご主人に伝える。";
+/**
+ * get_discoveries の結果に書く案内。まだ発見を送っていない出会いがあれば、show_discoveries より先にそれを送らせる (ADR-009)。
+ *
+ * @example
+ * describeDiscoveries({ discoveryCount: 1, unsubmittedEncounterIds: [] });
+ */
+export const describeDiscoveries = ({
+  discoveryCount,
+  unsubmittedEncounterIds,
+}: {
+  discoveryCount: number;
+  unsubmittedEncounterIds: string[];
+}): string => {
+  if (unsubmittedEncounterIds.length > 0) {
+    return `会話を終えて、まだ発見を送っていない出会いがある: ${unsubmittedEncounterIds.join("、")}。show_discoveries より先に、それぞれ get_encounter で相手の発言の一覧を取り、submit_discoveries で発見を 1 件送る。送り終えたら get_discoveries を呼び直す。`;
+  }
+  return discoveryCount > 0
+    ? SHOW_DISCOVERIES
+    : "持ち帰った発見はない。App は開かず、そのことをご主人に伝える。";
+};
 
 type ConversationErrorCode = Extract<
   ContractError["code"],
