@@ -67,9 +67,10 @@ pnpm install
 | --- | --- |
 | `pnpm dev` | `server` をローカルで起動する (`cf dev`) |
 | `pnpm build` | `server` をビルドする (`cf build`) |
-| `pnpm deploy` | `server` を Cloudflare にデプロイする (`cf deploy`)。権限のある人だけ |
+| `pnpm deploy` | `server` を手でデプロイする (`cf deploy`)。ふだんは Workers Builds がデプロイするので使わない。権限のある人だけ |
 | `pnpm db:migrate:local` | ローカルの D1 にマイグレーションを流す |
-| `pnpm db:migrate:remote` | 本番の D1 にマイグレーションを流す。権限のある人だけ |
+| `pnpm db:migrate:remote` | 本番の D1 にマイグレーションを流す。ふだんは Workers Builds が流す。権限のある人だけ |
+| `pnpm db:migrate:preview` | プレビュー用の D1 にマイグレーションを流す。ふだんは Workers Builds が流す。権限のある人だけ |
 | `pnpm typecheck` | すべてのパッケージの型チェック |
 | `pnpm test` | テストを実行する。いまは `packages/contracts` の契約テスト (Vitest) だけ |
 | `pnpm lint` | oxlint で静的解析する |
@@ -105,14 +106,40 @@ cd server
 pnpm exec cf d1 migrations create <変更の内容>
 ```
 
-ローカルの D1 で SQL を試すときは `cf d1 raw` を使います。`cf d1` のコマンドはバインディング名を受け付けないので、`server/d1-database.ts` にあるデータベースの id を渡します。
+ローカルの D1 で SQL を試すときは `cf d1 raw` を使います。`cf d1` のコマンドはバインディング名を受け付けないので、`server/cloudflare-resources.ts` にあるデータベースの id を渡します。
 
 ```sh
 cd server
 pnpm exec cf d1 raw <データベースの id> --local --sql "SELECT * FROM avatars"
 ```
 
-本番の D1 に流す `pnpm db:migrate:remote` は、マイグレーションを含む PR を main にマージしたあと、権限のある人が実行します。
+本番とプレビュー用の D1 には、Workers Builds がデプロイの前にマイグレーションを流します (次の節)。
+
+## デプロイ
+
+server は Cloudflare の Workers Builds が GitHub の push を受けてデプロイします。手でデプロイする必要はありません。
+
+| ブランチ | 行き先 | 使う D1 と KV |
+| --- | --- | --- |
+| `main` | 本番。`https://alterneko.mfmf.moe` | `alterneko`、`alterneko-oauth` |
+| それ以外 | ブランチごとのプレビュー。`<ブランチ名>-alterneko.<サブドメイン>.workers.dev` | `alterneko-preview`、`alterneko-oauth-preview` (プレビューすべてで共有する) |
+
+プレビューは本番の D1 と KV を受け継がないので、本番のデータには触りません。プレビュー用の D1 と KV の id は、本番のものと一緒に `server/cloudflare-resources.ts` にあり、`cloudflare.config.ts` がプレビューのときにこちらを選びます。
+
+Workers Builds の設定は Cloudflare のダッシュボード (Worker の **Settings** > **Build**) にあり、リポジトリには入っていません。
+
+| 設定 | 値 |
+| --- | --- |
+| ルートディレクトリ | `/` |
+| ビルドのコマンド | なし (`cf deploy` と `cf previews deploy` がビルドする) |
+| デプロイのコマンド | `pnpm db:migrate:remote && pnpm --filter @alterneko/server exec cf deploy --force` |
+| プレビューのコマンド | `pnpm db:migrate:preview && pnpm --filter @alterneko/server exec cf previews deploy` |
+
+`cf deploy` は、ダッシュボードで変えた Worker の設定が `cloudflare.config.ts` と食い違うと止まります。設定は `cloudflare.config.ts` を正とするので、`--force` を付けてダッシュボードの設定を上書きします。ダッシュボードで設定したシークレットは消えません。
+
+Node.js のバージョンは `.node-version`、pnpm のバージョンは `package.json` の `packageManager` で決まります。マイグレーションを流すので、Workers Builds の API トークンには D1 の編集の権限が要ります。
+
+シークレットの `PASSWORD_PEPPER` は、Worker の **Settings** > **Variables and Secrets** で設定します。プレビューは本番のシークレットを受け継がないので、**Preview Base** の側にも別に設定します。
 
 ## 動作確認
 
@@ -129,7 +156,7 @@ curl -si http://localhost:<port>/mcp \
 
 つなぐと Inspector が OAuth を始め、Alterneko のログイン画面が開きます。ニックネームとパスワードを入れて許可すると、ツールを呼べるようになります。初めて使うニックネームなら、そのパスワードで登録されます。ローカルのユーザーは `server/.cloudflare/state` の D1 に入るので、本番とは別です。
 
-Claude や ChatGPT から試すときは、デプロイした Worker の `/mcp` をカスタムコネクタとして追加します。手順は試作の demo-mcp-apps-vroid の `GUIDE.md` が参考になります。
+Claude や ChatGPT から試すときは、デプロイした Worker の `/mcp` (本番なら `https://alterneko.mfmf.moe/mcp`) をカスタムコネクタとして追加します。手順は試作の demo-mcp-apps-vroid の `GUIDE.md` が参考になります。
 
 ## 作業の流れ
 
