@@ -1,7 +1,7 @@
 # ADR-008: App は出会いが終わってから発見の一覧だけを見せる
 
 - 日付: 2026-12-10
-- ステータス: Accepted (App の見せ方は A 担当の usamimi39 が決め、B に任された点は B 担当のまろん｡が決めた)
+- ステータス: Accepted (App の見せ方は A 担当の usamimi39 が決め、B に任された点は B 担当のまろん｡が決めた)。[ADR-009](009-host-llm-runs-conversation.md) で、ツールの一覧に `send_encounter_message` と `submit_discoveries` を足した
 - 背景: ADR-005 と ADR-006 では、App が `get_encounter_scene` で出会いを取り直して再生することになっていた。A が UX を決め、App は出会いを再生せず、終わったあとに発見をまとめて見せるためだけに開くことにした (PR #1 の usamimi39 のレビュー)。App を開かないあいだに出会いの終わりを知る方法と、ご主人との関連性をだれが書くかを決める必要があった
 - 選択肢:
   - `EncounterScene`: contracts から消す / P2 の再生のために残す

@@ -13,7 +13,7 @@ export type EncounterFailureReason = z.infer<
   typeof EncounterFailureReasonSchema
 >;
 
-// 発見がないまま終わった出会いはエラーではない。discoveries が空の配列の、完了した出会いとして表す。
+// 発見がないまま終わった出会いはエラーではない。completed の出会いで、items: [] の submit_discoveries を受け付ける (ADR-009)。
 export const ContractErrorSchema = z.strictObject({
   code: z.enum([
     ...EncounterFailureReasonSchema.options,
@@ -25,6 +25,14 @@ export const ContractErrorSchema = z.strictObject({
     "not_found",
     /** 認証できない */
     "unauthorized",
+    /** send_encounter_message を、active でない出会いに送った */
+    "encounter_not_active",
+    /** send_encounter_message を、相手の番に送った */
+    "not_your_turn",
+    /** submit_discoveries を、completed でない出会いに送った (会話の途中、failed、canceled) */
+    "encounter_not_completed",
+    /** submit_discoveries を、受け付け済みの出会いにもう一度送った */
+    "already_submitted",
   ]),
   message: z.string().min(1).max(500),
 });

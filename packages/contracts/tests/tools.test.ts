@@ -35,11 +35,21 @@ describe("EncounterSummary", () => {
       },
     },
     {
-      name: "completed",
+      name: "completed で発見をまだ送っていない",
       summary: {
         ...waitingSummary,
         status: "completed",
         endedAt: "2026-12-10T10:05:00Z",
+        discoveriesSubmitted: false,
+      },
+    },
+    {
+      name: "completed で発見を送った",
+      summary: {
+        ...waitingSummary,
+        status: "completed",
+        endedAt: "2026-12-10T10:05:00Z",
+        discoveriesSubmitted: true,
       },
     },
     {
@@ -71,9 +81,30 @@ describe("EncounterSummary", () => {
         ...waitingSummary,
         status: "completed",
         endedAt: "2026-12-10T10:05:00Z",
+        discoveriesSubmitted: false,
         failureReason: "timeout",
       },
       path: ["failureReason"],
+    },
+    {
+      name: "completed なのに discoveriesSubmitted がない",
+      summary: {
+        ...waitingSummary,
+        status: "completed",
+        endedAt: "2026-12-10T10:05:00Z",
+      },
+      path: ["discoveriesSubmitted"],
+    },
+    {
+      name: "completed でないのに discoveriesSubmitted がある",
+      summary: {
+        ...waitingSummary,
+        status: "failed",
+        endedAt: "2026-12-10T10:05:00Z",
+        failureReason: "timeout",
+        discoveriesSubmitted: false,
+      },
+      path: ["discoveriesSubmitted"],
     },
     {
       name: "終わっていないのに endedAt がある",
@@ -82,7 +113,11 @@ describe("EncounterSummary", () => {
     },
     {
       name: "終わったのに endedAt がない",
-      summary: { ...waitingSummary, status: "completed" },
+      summary: {
+        ...waitingSummary,
+        status: "completed",
+        discoveriesSubmitted: false,
+      },
       path: ["endedAt"],
     },
     {

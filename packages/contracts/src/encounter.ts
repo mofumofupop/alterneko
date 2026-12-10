@@ -46,6 +46,11 @@ export const EncounterSummarySchema = z
     endedAt: TimestampSchema.optional(),
     /** failed のときだけ入れる */
     failureReason: EncounterFailureReasonSchema.optional(),
+    /**
+     * completed のときだけ入れる。閲覧者が submit_discoveries を送ったかどうか。
+     * false は「まだ送っていない」で、「発見がなかった」とは違う (ADR-009)
+     */
+    discoveriesSubmitted: z.boolean().optional(),
   })
   .superRefine((summary, ctx) => {
     if (isFinished(summary.status) !== (summary.endedAt !== undefined)) {
@@ -65,6 +70,17 @@ export const EncounterSummarySchema = z
         input: summary,
         path: ["failureReason"],
         message: "failureReason は failed のときだけ入れる",
+      });
+    }
+    if (
+      (summary.status === "completed") !==
+      (summary.discoveriesSubmitted !== undefined)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        input: summary,
+        path: ["discoveriesSubmitted"],
+        message: "discoveriesSubmitted は completed のときだけ入れる",
       });
     }
   });

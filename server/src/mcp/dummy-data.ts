@@ -47,6 +47,7 @@ export const encounters = new Map(
       turnCount: 6,
       startedAt: "2026-12-10T10:00:00Z",
       endedAt: "2026-12-10T10:04:00Z",
+      discoveriesSubmitted: true,
     },
     {
       encounterId: "enc_002",
@@ -55,6 +56,7 @@ export const encounters = new Map(
       turnCount: 4,
       startedAt: "2026-12-10T11:00:00Z",
       endedAt: "2026-12-10T11:03:00Z",
+      discoveriesSubmitted: true,
     },
     waitingEncounter,
     {
