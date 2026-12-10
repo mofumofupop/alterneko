@@ -11,8 +11,10 @@ const DEVELOPMENT_VIEWER: Viewer = {
 /**
  * 認証の情報から、ツールを呼んだ本人を決める。
  *
- * #4 (OAuth) ができるまでは authInfo が来ないので、全員を開発用の同じユーザーとして扱う。
- * #4 では authInfo から ownerId を取り出すように、この関数の中身だけを書き換える。
+ * いまは index.ts が mcpHandler.fetch に authInfo を渡していないので、authInfo はいつも undefined になる。
+ * そのため #4 (OAuth) ができるまでは、全員を開発用の同じユーザーとして扱う。
+ * #4 では 2 か所を変える。index.ts で検証したトークンから authInfo を作って fetch に渡し、
+ * この関数で authInfo から ownerId を取り出す。authInfo がなければ dev-owner にせず拒否する。
  *
  * @example
  * const viewer = resolveViewer(ctx.authInfo);
