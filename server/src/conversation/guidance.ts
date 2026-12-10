@@ -87,7 +87,7 @@ const quoteMessage = (message: QuotedMessage) =>
   `[eventId: ${message.eventId}]\n${quoteLines(message.text)}`;
 
 const END_EARLY =
-  "早く終えるときは end を true にし、残った質問に答えるだけにして、新しい質問はしない。";
+  "早く終えるときは end を true にし、操作は行わず、残った質問に答えるだけにして、新しい質問はしない。";
 
 const describeTurn = (turn: Turn) => {
   switch (turn.kind) {
@@ -122,10 +122,8 @@ const describeTurn = (turn: Turn) => {
 
 const FAILURE_TEXT: Record<EncounterFailureReason, string> = {
   no_partner: "相手が見つからなかった。会話も発見もない",
-  timeout:
-    "会話が時間内に終わらなかった。途中までの会話はあったが、発見は持ち帰れない",
-  conversation_broken:
-    "会話が途中で切れた。途中までの会話はあったが、発見は持ち帰れない",
+  timeout: "会話が時間内に終わらなかった。発見は持ち帰れない",
+  conversation_broken: "会話が途中で切れた。発見は持ち帰れない",
 };
 
 const NO_MORE_MESSAGES = "会話が終わった。もう発言は送らない。";
@@ -160,7 +158,7 @@ export const describeEncounter = (input: EncounterGuidanceInput): string => {
     case "waiting":
       return `相手を探している。${POLL_AGAIN}`;
     case "active":
-      return `ここまで ${input.turnCount} 通 (${MESSAGE_LIMIT} 通で終わる)。進み具合をご主人に短く伝えてよい。\n${describeTurn(input.turn)}`;
+      return `ここまで ${input.turnCount} 通 (${MESSAGE_LIMIT} 通で終わる)。\n${describeTurn(input.turn)}`;
     case "completed":
       return input.discoveriesSubmitted
         ? `会話が終わり、持ち帰る発見の候補も送ってある。get_discoveries で発見を取る。${SHOW_DISCOVERIES}`

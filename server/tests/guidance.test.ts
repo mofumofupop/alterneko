@@ -79,7 +79,7 @@ describe("自分の番の案内", () => {
 
   it("操作付きの返事では、end で早く終える 1 通に新しい質問をしないと伝える", () => {
     expect(active({ kind: "reply", lastMessage, move: "push_back" })).toContain(
-      "新しい質問はしない",
+      "操作は行わず",
     );
   });
 });
