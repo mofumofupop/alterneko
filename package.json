@@ -12,6 +12,7 @@
     "deploy": "pnpm --filter @alterneko/server deploy",
     "db:migrate:local": "pnpm --filter @alterneko/server db:migrate:local",
     "db:migrate:remote": "pnpm --filter @alterneko/server db:migrate:remote",
+    "db:migrate:preview": "pnpm --filter @alterneko/server db:migrate:preview",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "lint": "oxlint",
