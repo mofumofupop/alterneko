@@ -91,7 +91,7 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 
 - 発見の事実 (`content` の `title` と `summary`、`sourceAvatar`) と、ホストの LLM の解釈 (`relevance`) を別のフィールドに分ける。A も分けて表示する
 - `sourceAvatar` には `avatarId` と `appearancePresetId` だけを入れる。`publicBio` などの相手のプロフィールは入れない
-- `viewerAvatar` には、閲覧者本人の外見として `appearancePresetId` だけを入れる。`avatarId`、`displayName`、`publicBio`、`ownerId` は入れない。外見は `show_discoveries` を呼んだ時点のもの (#30)。外見の要素が増えたら、`viewerAvatar` と `sourceAvatar` の同じ場所に足す
+- `viewerAvatar` には、閲覧者本人の外見として `appearancePresetId` だけを入れる。`avatarId`、`displayName`、`publicBio`、`ownerId` は入れない。外見は `show_discoveries` を呼んだ時点のもの (仮。#30 で A の提案のとおりにした。確定は #11 で A と決める)。外見の要素が増えたら、`viewerAvatar` と `sourceAvatar` の同じ場所に足す
 - 3D の配置や演出の情報は入れない。見せ方は A が決める
 - `discoveries` は 1〜5 件で、話した相手 1 人につき 1 件。同じ相手 (`sourceAvatar.avatarId`) の発見は 2 件入れない ([ADR-014](decisions/014-one-discovery-per-partner.md))
 - `discoveries` は、サーバーが出会った順 (出会いの `startedAt` の昇順) にそろえる。ホストの LLM が渡した順には左右されないので、App は配列の順に並べればよい

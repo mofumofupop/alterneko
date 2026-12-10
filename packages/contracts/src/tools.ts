@@ -45,20 +45,20 @@ const hasUniqueIds = (ids: string[]) => new Set(ids).size === ids.length;
 export const DISCOVERY_COLLECTION_LIMIT = 5;
 
 /** 外見を決めるものだけを入れる。publicBio などのプロフィールは入れない */
-const AppearanceSchema = { appearancePresetId: AvatarPresetIdSchema };
+const AppearanceShape = { appearancePresetId: AvatarPresetIdSchema };
 
 /**
  * show_discoveries の結果で、MCP App が表示する発見の一覧。
  * 発見の事実 (`content` と `sourceAvatar`) と、ホストの LLM の解釈 (`relevance`) を分けて持つ。
  * `discoveries` は相手 1 人につき 1 件で、サーバーが出会った順 (出会いの `startedAt` の昇順) にそろえる (ADR-014)。
- * `viewerAvatar` は、show_discoveries を呼んだ時点の閲覧者本人の外見 (#30)。
+ * `viewerAvatar` は、show_discoveries を呼んだ時点の閲覧者本人の外見 (仮。#30)。
  *
  * @example
  * const { viewerAvatar, discoveries } = DiscoveryCollectionSchema.parse(result.structuredContent);
  */
 export const DiscoveryCollectionSchema = z.strictObject({
   /** 閲覧者本人の外見。avatarId や displayName は入れない */
-  viewerAvatar: z.strictObject(AppearanceSchema),
+  viewerAvatar: z.strictObject(AppearanceShape),
   discoveries: z
     .array(
       z.strictObject({
@@ -66,7 +66,7 @@ export const DiscoveryCollectionSchema = z.strictObject({
         content: DiscoverySchema.pick({ title: true, summary: true }),
         sourceAvatar: z.strictObject({
           avatarId: AvatarIdSchema,
-          ...AppearanceSchema,
+          ...AppearanceShape,
         }),
         relevance: z.strictObject({ summary: RelevanceSummarySchema }),
       }),

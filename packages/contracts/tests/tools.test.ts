@@ -208,7 +208,7 @@ describe("DiscoveryCollection", () => {
   it("同じ発見が 2 回入ると拒否される", () => {
     const result = DiscoveryCollectionSchema.safeParse({
       viewerAvatar,
-      discoveries: [first, first],
+      discoveries: [first, { ...discoveries[1]!, id: first!.id }],
     });
     expect(result.success).toBe(false);
   });
