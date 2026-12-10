@@ -1,0 +1,21 @@
+{
+  "viewerAvatar": {
+    "appearancePresetId": "blue-glasses"
+  },
+  "discoveries": [
+    {
+      "id": "disc_001",
+      "content": {
+        "title": "衣装のシルエット設計",
+        "summary": "服飾の、シルエットから決める考え方を 3D の衣装づくりに応用できるかもしれない"
+      },
+      "sourceAvatar": {
+        "avatarId": "av_shiro",
+        "appearancePresetId": "pink-ribbon"
+      },
+      "relevance": {
+        "summary": "あなたが制作している 3D アバターの衣装設計に役立ちそう"
+      }
+    }
+  ]
+}

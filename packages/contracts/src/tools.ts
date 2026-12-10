@@ -41,31 +41,45 @@ const RelevanceSummarySchema = z.string().min(1).max(200);
 
 const hasUniqueIds = (ids: string[]) => new Set(ids).size === ids.length;
 
+/** show_discoveries に渡せる発見の数。1 回の交流で話す相手は最大 5 人で、発見は相手 1 人につき 1 件 (ADR-014) */
+export const DISCOVERY_COLLECTION_LIMIT = 5;
+
+/** 外見を決めるものだけを入れる。publicBio などのプロフィールは入れない */
+const AppearanceShape = { appearancePresetId: AvatarPresetIdSchema };
+
 /**
  * show_discoveries の結果で、MCP App が表示する発見の一覧。
  * 発見の事実 (`content` と `sourceAvatar`) と、ホストの LLM の解釈 (`relevance`) を分けて持つ。
+ * `discoveries` は相手 1 人につき 1 件で、サーバーが出会った順 (出会いの `startedAt` の昇順) にそろえる (ADR-014)。
+ * `viewerAvatar` は、show_discoveries を呼んだ時点の閲覧者本人の外見 (仮。#30)。
  *
  * @example
- * const { discoveries } = DiscoveryCollectionSchema.parse(result.structuredContent);
+ * const { viewerAvatar, discoveries } = DiscoveryCollectionSchema.parse(result.structuredContent);
  */
 export const DiscoveryCollectionSchema = z.strictObject({
+  /** 閲覧者本人の外見。avatarId や displayName は入れない */
+  viewerAvatar: z.strictObject(AppearanceShape),
   discoveries: z
     .array(
       z.strictObject({
         id: DiscoveryIdSchema,
         content: DiscoverySchema.pick({ title: true, summary: true }),
-        /** 外見を決めるものだけを入れる。publicBio などのプロフィールは入れない */
         sourceAvatar: z.strictObject({
           avatarId: AvatarIdSchema,
-          appearancePresetId: AvatarPresetIdSchema,
+          ...AppearanceShape,
         }),
         relevance: z.strictObject({ summary: RelevanceSummarySchema }),
       }),
     )
     .min(1)
+    .max(DISCOVERY_COLLECTION_LIMIT)
     .refine((items) => hasUniqueIds(items.map((item) => item.id)), {
       message: "発見の id が重複している",
-    }),
+    })
+    .refine(
+      (items) => hasUniqueIds(items.map((item) => item.sourceAvatar.avatarId)),
+      { message: "同じ相手の発見が 2 件入っている" },
+    ),
 });
 export type DiscoveryCollection = z.infer<typeof DiscoveryCollectionSchema>;
 
@@ -124,6 +138,7 @@ export const toolContracts = {
           }),
         )
         .min(1)
+        .max(DISCOVERY_COLLECTION_LIMIT)
         .refine(
           (items) => hasUniqueIds(items.map((item) => item.discoveryId)),
           { message: "discoveryId が重複している" },

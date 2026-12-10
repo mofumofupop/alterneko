@@ -9,6 +9,7 @@ import {
   DUMMY_NOTICE,
   dummyText,
   encounters,
+  myAvatar,
   report,
 } from "../mcp/dummy-data.ts";
 import { NO_DISCOVERIES } from "../conversation/guidance.ts";
@@ -83,6 +84,7 @@ export const registerDiscoveryTools = (
         });
       }
       const shown = DiscoveryCollectionSchema.parse({
+        viewerAvatar: { appearancePresetId: myAvatar.presetId },
         discoveries: items.map(({ discoveryId, relevance }) => ({
           ...collectionItems.get(discoveryId),
           relevance: { summary: relevance },
