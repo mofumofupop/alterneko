@@ -68,17 +68,18 @@ C は「DB 担当に任せる作業」ではなく、全員で最初に設計し
 - zod (`zod/v4`)
 - Vite と `vite-plugin-singlefile` (MCP App のビューを 1 つの HTML にする)
 - pnpm workspaces、TypeScript 7、oxlint、oxfmt
+- 保存先: D1 (ADR-010)。OAuth のトークンとグラントは KV
+- 認証: `@cloudflare/workers-oauth-provider` の OAuth。ログインはニックネームとパスワード (ADR-011)
 
 候補 (未決):
 
 - three.js と `@pixiv/three-vrm`、`@modelcontextprotocol/ext-apps` (試作の demo-mcp-apps-vroid で使っている)
-- 保存先: D1、Durable Object の SQLite。context.md 9-2 では、DB がなければ D1 を候補にし、Durable Objects はリアルタイム性が本当に必要なときだけ使う方針
-- 認証: OAuth (`cloudflare/workers-oauth-provider` が参考に挙がっている)
+- Durable Objects。context.md 9-2 では、リアルタイム性が本当に必要なときだけ使う方針
 
 ## 未決のこと
 
 context.md の 6、9-3、10 と、2026-12-09 に times-marron に投稿されたたたき台から、構成に関わるものを抜き出しました。
 
-- C: ID と公開範囲 (`ownerId` と `avatarId` の分け方、OAuth を前提にするか)、プリセットとアセットの対応、`EncounterScene` の確定 JSON、会話の保存先とデータの保持期間
+- C: ID と公開範囲 (`ownerId` と `avatarId` の分け方)、プリセットとアセットの対応、`EncounterScene` の確定 JSON、会話の保存先とデータの保持期間
 - B: 会話の進め方 (AI に任せるか、サーバーが操作を割り当てるか)、会話を終える条件、マッチングの方法、メモリーをどこまで相手に出すか、`send_message` を呼ばずに会話が切れる失敗 (demo-ai-to-ai#21) への対策
 - A: 発見の見せ方、カスタマイズをどこまで最初の版に入れるか、複数アバターの同時表示とホストごとの互換性
