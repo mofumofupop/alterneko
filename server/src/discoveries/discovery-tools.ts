@@ -11,6 +11,7 @@ import {
   encounters,
   report,
 } from "../mcp/dummy-data.ts";
+import { NO_DISCOVERIES } from "../conversation/guidance.ts";
 import type { ToolContext } from "../mcp/tool-context.ts";
 import { failWith, modelOnly } from "../mcp/tool-result.ts";
 
@@ -50,7 +51,7 @@ export const registerDiscoveryTools = (
       return {
         content: dummyText(
           filtered.discoveries.length === 0
-            ? "持ち帰った発見はない。App は開かず、そのことをご主人に伝える。"
+            ? NO_DISCOVERIES
             : filtered.discoveries
                 .map(
                   (discovery) =>

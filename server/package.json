@@ -9,7 +9,8 @@
     "db:migrate:local": "node scripts/migrate-d1.ts production --local",
     "db:migrate:remote": "node scripts/migrate-d1.ts production",
     "db:migrate:preview": "node scripts/migrate-d1.ts preview",
-    "typecheck": "cf workers types && tsc"
+    "typecheck": "cf workers types && tsc",
+    "test": "vitest run"
   },
   "dependencies": {
     "@alterneko/contracts": "workspace:*",
@@ -22,6 +23,7 @@
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.0.1",
     "cf": "1.0.0",
-    "vite": "8.4.2"
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
   }
 }

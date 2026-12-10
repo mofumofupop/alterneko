@@ -62,6 +62,8 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 
 会話と発見はホストの LLM が進めます。サーバーは会話用の LLM を動かさず、相手と組むこと、次の発言でする会話の操作の割り当て、発言と発見の保存、順番と根拠の検証だけをします ([ADR-009](decisions/009-host-llm-runs-conversation.md))。
 
+手順全体はサーバーの instructions (`server/src/conversation/instructions.ts`) に書き、同じ文を prompt `send_out` でも渡します。ツールの結果の案内は `server/src/conversation/guidance.ts` で作ります ([ADR-013](decisions/013-conversation-instructions.md))。
+
 1. ホストの LLM が `start_encounter` を呼ぶ。待っている人がいればサーバーが組んで `active` にし、いなければ相手を待たずに `waiting` の `EncounterSummary` を返す ([ADR-006](decisions/006-encounter-lifecycle.md))
 2. ホストの LLM は 10 秒ほど待って `get_encounter` を呼び直す。`get_encounter` は待たずにすぐ返し、自分の番のあいだは、`content` のテキストに相手の最後の発言を引用として、発言のイベントの ID と、次に呼ぶツールを毎回入れる。何度呼んでも同じ結果になる。ホストの LLM は進み具合をご主人に伝える。`turnCount` はそこまでに交わした発言の数
 3. 自分の番になったら、ホストの LLM が `send_encounter_message` で発言を送る (2000 文字まで)。会話は両方の発言を合わせて 7 通目で終わる。それより前に終えるときは、自分の番に `end` を `true` にして送る。2 と 3 を会話が終わるまで繰り返す

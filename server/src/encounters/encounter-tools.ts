@@ -6,29 +6,21 @@ import {
   encounters,
   waitingEncounter,
 } from "../mcp/dummy-data.ts";
+import { describeEncounter, ESSENTIALS } from "../conversation/guidance.ts";
+import { POLL_INTERVAL_SECONDS } from "../conversation/limits.ts";
 import type { ToolContext } from "../mcp/tool-context.ts";
 import { failWith, modelOnly } from "../mcp/tool-result.ts";
 
-const POLL_INTERVAL_SECONDS = 10;
-
-const describeProgress = (summary: EncounterSummary) => {
-  switch (summary.status) {
-    case "waiting":
-      return `相手を探している。${POLL_INTERVAL_SECONDS} 秒ほど待ってから get_encounter で状態を確かめる。`;
-    case "active":
-      return `会話の途中で、${summary.turnCount ?? 0} 回の発言まで進んだ。${POLL_INTERVAL_SECONDS} 秒ほど待ってから get_encounter で状態を確かめる。`;
-    case "completed":
-      return "会話が終わった。get_discoveries で持ち帰った発見を確かめる。";
-    case "failed":
-      return `出会いは失敗した (${summary.failureReason})。発見はない。App は開かず、そのことをご主人に伝える。`;
-    case "canceled":
-      return "出会いは取りやめになった。App は開かない。";
-  }
-};
-
-const encounterResult = (summary: EncounterSummary): CallToolResult => ({
+const encounterResult = (
+  summary: EncounterSummary,
+  { withEssentials = false } = {},
+): CallToolResult => ({
   content: dummyText(
-    `encounterId: ${summary.encounterId}、状態: ${summary.status}\n${describeProgress(summary)}`,
+    [
+      `encounterId: ${summary.encounterId}、状態: ${summary.status}`,
+      describeEncounter({ summary }),
+      ...(withEssentials ? ["", ESSENTIALS] : []),
+    ].join("\n"),
   ),
   structuredContent: summary,
 });
@@ -52,7 +44,7 @@ export const registerEncounterTools = (
       outputSchema: toolContracts.start_encounter.output,
       _meta: modelOnly,
     },
-    () => encounterResult(waitingEncounter),
+    () => encounterResult(waitingEncounter, { withEssentials: true }),
   );
 
   server.registerTool(
