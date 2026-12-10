@@ -13,7 +13,11 @@ export const LoginNameSchema = z
   .refine((value) => {
     const length = [...value].length;
     return length >= 1 && length <= 32;
-  });
+  })
+  // ゼロ幅スペースなどの見えない文字や制御文字を入れると、見た目が同じで別のユーザーができるので弾く。
+  .refine(
+    (value) => value.isWellFormed() && !/[\p{Cc}\p{Cf}\p{Cs}]/u.test(value),
+  );
 
 /** パスワード。全角と半角の違いで照合に失敗しないよう NFKC にする。前後の空白は意味があるかもしれないので残す */
 export const PasswordSchema = z
@@ -22,7 +26,9 @@ export const PasswordSchema = z
   .refine((value) => {
     const length = [...value].length;
     return length >= 8 && length <= 128;
-  });
+  })
+  // 孤立サロゲートは TextEncoder で U+FFFD になり、別のパスワードが同じハッシュになるので弾く。
+  .refine((value) => value.isWellFormed());
 
 type UserRow = { owner_id: string; password_hash: string };
 

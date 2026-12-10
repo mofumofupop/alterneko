@@ -1,6 +1,7 @@
 import {
   type AuthRequest,
   AuthorizationError,
+  type AuthorizationErrorCode,
   CimdFetchError,
   type ConsentDescription,
   type OAuthHelpers,
@@ -85,32 +86,63 @@ const htmlResponse = (html: string, status = 200, headers = new Headers()) => {
   return new Response(html, { status, headers });
 };
 
-const errorPage = (message: string) =>
-  htmlResponse(
+/** setCookies には、使い切った handle の cookie を消す Set-Cookie (approveConsent が返したもの) を渡す */
+const errorPage = (message: string, setCookies?: Headers) => {
+  const headers = new Headers();
+  for (const cookie of setCookies?.getSetCookie() ?? []) {
+    headers.append("Set-Cookie", cookie);
+  }
+  return htmlResponse(
     page("ログインできませんでした", `<p class="error">${escape(message)}</p>`),
     400,
+    headers,
   );
+};
+
+const RESTART = "もう一度、アプリからログインをやり直してください。";
+
+// ライブラリの description は英語なので画面には出さず、code から日本語の文言を選ぶ。
+const AUTHORIZATION_ERROR_MESSAGES: Partial<
+  Record<AuthorizationErrorCode, string>
+> = {
+  invalid_request: `ログインの要求が正しくないか、画面を開いてから時間がたちすぎました。${RESTART}`,
+  invalid_scope: `このアプリが求めている権限は使えません。${RESTART}`,
+  invalid_target: `接続先の URL が正しくありません。${RESTART}`,
+  unauthorized_client: `このアプリはログインに使えません。${RESTART}`,
+};
 
 /**
  * エラーを、リダイレクトか画面のエラーにする。想定内のものは workers-oauth-provider の docs/consent-page.md の表のとおりに扱う。
  * 想定外のもの (D1 の失敗、登録とずれた redirect_uri など) は原因をログに出し、やり直しを促す画面にする。
  */
-const handleAuthorizationError = (error: unknown) => {
+const handleAuthorizationError = (error: unknown, setCookies?: Headers) => {
   if (error instanceof AuthorizationError && error.redirectTo) {
-    return Response.redirect(error.redirectTo, 302);
+    const headers = new Headers({ Location: error.redirectTo });
+    for (const cookie of setCookies?.getSetCookie() ?? []) {
+      headers.append("Set-Cookie", cookie);
+    }
+    return new Response(null, { status: 302, headers });
   }
   if (error instanceof AuthorizationError) {
+    console.warn(
+      "/authorize の要求を受け付けなかった",
+      error.code,
+      error.description,
+    );
     return errorPage(
-      `${error.description} もう一度、アプリからログインをやり直してください。`,
+      AUTHORIZATION_ERROR_MESSAGES[error.code] ??
+        `ログインを続けられませんでした。${RESTART}`,
+      setCookies,
     );
   }
   if (error instanceof CimdFetchError) {
-    return errorPage("このアプリを確かめられませんでした。");
+    return errorPage(
+      `このアプリを確かめられませんでした。${RESTART}`,
+      setCookies,
+    );
   }
   console.error("/authorize で想定外のエラー", error);
-  return errorPage(
-    "ログインを続けられませんでした。もう一度、アプリからログインをやり直してください。",
-  );
+  return errorPage(`ログインを続けられませんでした。${RESTART}`, setCookies);
 };
 
 /** 同意の画面を出す。新しい handle を作り、その cookie を headers に足す */
@@ -191,6 +223,8 @@ authorizeApp.post("/authorize", async (c) => {
     return errorPage("もう一度、アプリからログインをやり直してください。");
   }
   const { handle, decision } = form.data;
+  // handle を使い切ったあとに例外が起きても、その cookie を消す Set-Cookie を送るために持っておく。
+  let consumedCookies: Headers | undefined;
   try {
     if (decision === "deny") {
       const denied = await oauth.denyConsent(c.req.raw, handle);
@@ -200,6 +234,7 @@ authorizeApp.post("/authorize", async (c) => {
     // ログインより先に handle を確かめて消費する。この画面を開いたブラウザからの POST でなければ、ここで弾く。
     // Alterneko はスコープで権限を分けないので、クライアントが求めたスコープをそのまま認める。
     const approved = await oauth.approveConsent(c.req.raw, handle);
+    consumedCookies = approved.headers;
     // 入力をやり直すときは、KV に置いた要求から新しい handle で画面を出し直す。
     const retry = (error: string, loginName?: string) =>
       showConsent(oauth, approved.request, {
@@ -210,7 +245,10 @@ authorizeApp.post("/authorize", async (c) => {
 
     const loginName = LoginNameSchema.safeParse(form.data.loginName);
     if (!loginName.success) {
-      return await retry("ニックネームは 1〜32 文字で入れてください。");
+      return await retry(
+        "ニックネームは 1〜32 文字で、見えない文字を入れずに入れてください。",
+        form.data.loginName,
+      );
     }
     const password = PasswordSchema.safeParse(form.data.password);
     if (!password.success) {
@@ -242,6 +280,6 @@ authorizeApp.post("/authorize", async (c) => {
     approved.headers.set("Location", redirectTo);
     return new Response(null, { status: 302, headers: approved.headers });
   } catch (error) {
-    return handleAuthorizationError(error);
+    return handleAuthorizationError(error, consumedCookies);
   }
 });
