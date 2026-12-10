@@ -182,7 +182,15 @@ describe("INSTRUCTIONS", () => {
     expect(INSTRUCTIONS).toContain("end を付けて送る 1 通も最後の 1 通");
   });
 
-  it("ESSENTIALS は送り方で締める", () => {
-    expect(ESSENTIALS.endsWith(SEND_REMINDER)).toBe(true);
+  it("ESSENTIALS は、送り方を自分の番に限って書く", () => {
+    expect(ESSENTIALS).toContain(
+      "自分の番になったら send_encounter_message で送る",
+    );
+    expect(ESSENTIALS).not.toContain(SEND_REMINDER);
+  });
+
+  it("ローカルのファイルを読みに行かせない", () => {
+    expect(INSTRUCTIONS).not.toContain("CLAUDE.md");
+    expect(INSTRUCTIONS).toContain("ファイルは読みに行かない");
   });
 });

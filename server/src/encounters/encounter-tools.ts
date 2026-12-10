@@ -51,8 +51,9 @@ const encounterResult = (
   content: dummyText(
     [
       `encounterId: ${summary.encounterId}、状態: ${summary.status}`,
+      // 最後の行は次に呼ぶツールにする (ADR-013)。守ることの要点は案内より前に置く。
+      ...(withEssentials ? [ESSENTIALS, ""] : []),
       describeEncounter(dummyGuidance(summary)),
-      ...(withEssentials ? ["", ESSENTIALS] : []),
     ].join("\n"),
   ),
   structuredContent: summary,
