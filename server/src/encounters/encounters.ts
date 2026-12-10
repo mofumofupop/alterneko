@@ -55,8 +55,15 @@ const PAIRED_AT = `(SELECT p.joined_at FROM encounter_participants AS p
 const secondsBefore = (now: Date, seconds: number) =>
   new Date(now.getTime() - seconds * 1000).toISOString();
 
+// 最後の発言の時刻。まだ発言がなければ組んだ時刻。
+const LAST_ACTIVITY_AT = `coalesce(
+  (SELECT max(e.created_at) FROM events AS e WHERE e.encounter_id = encounters.encounter_id),
+  ${PAIRED_AT}
+)`;
+
 // 期限を見張るものはないので、出会いを読み書きするたびに、期限を過ぎた出会いを先に failed にする。
-// 会話全体の上限を先に当てるので、両方を過ぎた出会いは timeout になる。
+// active の失敗の理由は、呼ばれた時刻ではなく、2 つの期限 (最後の発言 + IDLE、組んだ時刻 + TIMEOUT) のどちらが先に来たかで決める。
+// 最後の発言 + IDLE <= 組んだ時刻 + TIMEOUT を、最後の発言 <= 組んだ時刻 + (TIMEOUT - IDLE) として比べる。
 const expireStale = (db: D1Database, now: Date) => {
   const nowIso = now.toISOString();
   return [
@@ -67,19 +74,18 @@ const expireStale = (db: D1Database, now: Date) => {
       .bind(nowIso, secondsBefore(now, WAITING_TIMEOUT_SECONDS)),
     db
       .prepare(
-        `UPDATE encounters SET status = 'failed', failure_reason = 'timeout', ended_at = ?
-        WHERE status = 'active' AND ${PAIRED_AT} <= ?`,
+        `UPDATE encounters SET status = 'failed', ended_at = ?,
+          failure_reason = CASE
+            WHEN ${LAST_ACTIVITY_AT} <= strftime('%Y-%m-%dT%H:%M:%fZ', ${PAIRED_AT}, ?)
+            THEN 'conversation_broken' ELSE 'timeout' END
+        WHERE status = 'active' AND (${LAST_ACTIVITY_AT} <= ? OR ${PAIRED_AT} <= ?)`,
       )
-      .bind(nowIso, secondsBefore(now, CONVERSATION_TIMEOUT_SECONDS)),
-    db
-      .prepare(
-        `UPDATE encounters SET status = 'failed', failure_reason = 'conversation_broken', ended_at = ?
-        WHERE status = 'active' AND coalesce(
-          (SELECT max(e.created_at) FROM events AS e WHERE e.encounter_id = encounters.encounter_id),
-          ${PAIRED_AT}
-        ) <= ?`,
-      )
-      .bind(nowIso, secondsBefore(now, CONVERSATION_IDLE_SECONDS)),
+      .bind(
+        nowIso,
+        `+${CONVERSATION_TIMEOUT_SECONDS - CONVERSATION_IDLE_SECONDS} seconds`,
+        secondsBefore(now, CONVERSATION_IDLE_SECONDS),
+        secondsBefore(now, CONVERSATION_TIMEOUT_SECONDS),
+      ),
   ];
 };
 

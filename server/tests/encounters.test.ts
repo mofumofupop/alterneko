@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MESSAGE_LIMIT } from "../src/conversation/limits.ts";
 import {
   CONVERSATION_IDLE_SECONDS,
+  CONVERSATION_TIMEOUT_SECONDS,
   getEncounter,
   sendEncounterMessage,
   startEncounter,
@@ -29,7 +30,7 @@ const setup = () => {
       .run(ownerId, name, START.toISOString());
     return (await getOrCreateAvatar(db, ownerId)).avatarId;
   };
-  return { db, createAvatar };
+  return { db, sqlite, createAvatar };
 };
 
 const advanceSeconds = (seconds: number) =>
@@ -188,14 +189,14 @@ describe("getEncounter", () => {
 
 describe("sendEncounterMessage", () => {
   const pair = async () => {
-    const { db, createAvatar } = setup();
+    const { db, sqlite, createAvatar } = setup();
     const alice = await createAvatar("alice");
     const bob = await createAvatar("bob");
     const { encounterId } = await start(db, alice);
     await start(db, bob);
     const send = (author: typeof alice, text: string, end = false) =>
       sendEncounterMessage(db, author, encounterId, { text, end });
-    return { db, alice, bob, encounterId, send };
+    return { db, sqlite, alice, bob, encounterId, send };
   };
 
   it("先に待っていた人が 1 通目を送ると保存され、会話は続く", async () => {
@@ -302,5 +303,34 @@ describe("sendEncounterMessage", () => {
       failureReason: "conversation_broken",
     });
     expect((await start(db, alice)).encounterId).not.toBe(encounterId);
+  });
+
+  it("止まった会話は、次に呼ばれたのが全体の上限を過ぎてからでも conversation_broken になる", async () => {
+    const { db, alice, encounterId, send } = await pair();
+    await send(alice, "1 通目");
+    advanceSeconds(CONVERSATION_TIMEOUT_SECONDS + 60);
+
+    expect(await get(db, alice, encounterId)).toMatchObject({
+      status: "failed",
+      failureReason: "conversation_broken",
+    });
+  });
+
+  it("全体の上限が、止まった会話の期限より先に来ていたら timeout になる", async () => {
+    const { db, sqlite, alice, encounterId, send } = await pair();
+    await send(alice, "1 通目");
+    // 今の数値では 7 通のうちにこうはならないので、最後の発言を上限の直前に動かして作る。
+    const lastMessageAt = new Date(
+      START.getTime() + (CONVERSATION_TIMEOUT_SECONDS - 60) * 1000,
+    );
+    sqlite
+      .prepare("UPDATE events SET created_at = ?")
+      .run(lastMessageAt.toISOString());
+    advanceSeconds(CONVERSATION_TIMEOUT_SECONDS + CONVERSATION_IDLE_SECONDS);
+
+    expect(await get(db, alice, encounterId)).toMatchObject({
+      status: "failed",
+      failureReason: "timeout",
+    });
   });
 });
