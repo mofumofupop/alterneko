@@ -8,8 +8,8 @@ export const MESSAGE_LIMIT = 7;
 /** 1 回の発言の文字数の上限 (ADR-007)。発言は contracts に入れないので、server の中に置く */
 export const MESSAGE_MAX_LENGTH = 2000;
 
-/** 1 回の submit_discoveries で送れる発見の候補の数。ADR-009 で仮に決めた値で、#26 で見直す */
-export const DISCOVERY_CANDIDATE_LIMIT = 3;
+/** 1 回の交流で話す相手の最大の人数。ご主人に届ける発見は相手 1 人につき 1 件なので、発見もこの数まで (ADR-014) */
+export const PARTNER_LIMIT = 5;
 
 /** get_encounter を呼び直すまでに待つ秒数 (ADR-008) */
 export const POLL_INTERVAL_SECONDS = 10;

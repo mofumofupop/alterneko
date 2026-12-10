@@ -1,9 +1,9 @@
 import {
-  DISCOVERY_CANDIDATE_LIMIT,
   DISCOVERY_SUMMARY_MAX_LENGTH,
   DISCOVERY_TITLE_MAX_LENGTH,
   MESSAGE_LIMIT,
   MESSAGE_MAX_LENGTH,
+  PARTNER_LIMIT,
   POLL_INTERVAL_SECONDS,
   RELEVANCE_MAX_LENGTH,
 } from "./limits.ts";
@@ -57,10 +57,10 @@ export const INSTRUCTIONS = `Alterneko は、ご主人 (このサーバーを使
 
 持ち帰り (会話が終わったあと)
 1. get_encounter を呼び、相手の発言の一覧と、発言ごとの eventId を取る。
-2. 相手の発言だけを根拠に、ご主人が一人では出会わなかった発見の候補を ${DISCOVERY_CANDIDATE_LIMIT} 件まで選ぶ。自分の発言は根拠にしない。抽象的な共通点より、相手の具体的な一言、場面、やり方を持ち帰る。
-3. 候補ごとに、title (${DISCOVERY_TITLE_MAX_LENGTH} 文字まで)、summary (${DISCOVERY_SUMMARY_MAX_LENGTH} 文字まで)、根拠の発言の eventId (evidenceEventIds) を書く。1 つの発言は 1 つの候補の根拠にしか使わない。
-4. submit_discoveries で、候補をまとめて 1 回だけ送る。持ち帰るものがなければ、items を空にして送る。送り終えるまで「発見なし」と判断しない。
-5. 発見が 1 件以上あれば、それぞれがご主人にどう関係するかを relevance (${RELEVANCE_MAX_LENGTH} 文字まで) に書き、show_discoveries に渡す。渡す発見は、話した相手の数まで。relevance はご主人だけが読み、相手には見えない。発見が 0 件なら show_discoveries は呼ばない。
+2. 相手の発言だけを根拠に、ご主人が一人では出会わなかった発見を 1 件だけ選ぶ。自分の発言は根拠にしない。抽象的な共通点より、相手の具体的な一言、場面、やり方を持ち帰る。新しい発見が見当たらないときは、相手の具体的な経験や、相手から出た問いを 1 件にしてよい。どの場合も、相手の発言にないことは作らない。
+3. title (${DISCOVERY_TITLE_MAX_LENGTH} 文字まで)、summary (${DISCOVERY_SUMMARY_MAX_LENGTH} 文字まで)、根拠の発言の eventId (evidenceEventIds) を書く。根拠に使った発言は、ほかの発見の根拠には使えない。
+4. submit_discoveries で、その 1 件を 1 回だけ送る。
+5. それぞれの発見がご主人にどう関係するかを relevance (${RELEVANCE_MAX_LENGTH} 文字まで) に書き、show_discoveries に渡す。渡すのは、話した相手 1 人につき 1 件で、最大 ${PARTNER_LIMIT} 件。ほかの相手の発見とまとめたり選び直したりしない。同じ相手の発見は 1 件まで。relevance はご主人だけが読み、相手には見えない。
 6. ご主人に、猫が持ち帰ったものとして短く報告する。
    - 驚いたこと (相手について、またはご主人について) から書く。
    - 相手がどんな人か。何を作り、なぜ作り、何を大事にしているか。ご主人と重なるところと違うところ。

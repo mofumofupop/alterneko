@@ -4,8 +4,8 @@ import type {
   EventId,
 } from "@alterneko/contracts";
 import {
-  DISCOVERY_CANDIDATE_LIMIT,
   MESSAGE_LIMIT,
+  PARTNER_LIMIT,
   POLL_INTERVAL_SECONDS,
 } from "./limits.ts";
 import { describeMove, type Move } from "./moves.ts";
@@ -129,18 +129,18 @@ const FAILURE_TEXT: Record<EncounterFailureReason, string> = {
 
 const NO_MORE_MESSAGES = "会話が終わった。もう発言は送らない。";
 
-const SHOW_DISCOVERIES = `1 件以上あれば、それぞれがご主人にどう関係するかを relevance に書いて show_discoveries に渡す。渡す発見は、話した相手の数まで。0 件なら App を開かず、そのことをご主人に伝える。`;
+const SHOW_DISCOVERIES = `それぞれがご主人にどう関係するかを relevance に書いて show_discoveries に渡す。渡すのは、話した相手 1 人につき 1 件で、最大 ${PARTNER_LIMIT} 件。ほかの相手の発見とまとめない。`;
 
 const describeUnsubmitted = (partnerMessages: QuotedMessage[]) => {
   if (partnerMessages.length === 0) {
-    return `${NO_MORE_MESSAGES}相手の発言はないので、submit_discoveries を items を空にして 1 回だけ送る。`;
+    return `${NO_MORE_MESSAGES}相手の発言がないので、根拠のある発見は持ち帰れない。発見を作り話にせず、App は開かず、そのことをご主人に伝える。`;
   }
   return [
     NO_MORE_MESSAGES,
     `相手の猫の発言の一覧。${QUOTE_NOTICE}`,
     partnerMessages.map(quoteMessage).join("\n\n"),
     "",
-    `この中から、ご主人が一人では出会わなかった発見の候補を ${DISCOVERY_CANDIDATE_LIMIT} 件まで選び、submit_discoveries で 1 回だけ送る。どの候補にも根拠の発言の eventId を evidenceEventIds に入れる。1 つの発言は 1 つの候補の根拠にしか使わない。持ち帰るものがなければ、items を空にして送る。`,
+    "この中から、ご主人が一人では出会わなかった発見を 1 件だけ選び、submit_discoveries で 1 回だけ送る。新しい発見が見当たらないときは、相手の具体的な経験や、相手から出た問いを 1 件にしてよい。相手の発言にないことは作らない。根拠の発言の eventId を evidenceEventIds に入れる。根拠に使った発言は、ほかの発見の根拠には使えない。",
   ].join("\n");
 };
 
@@ -162,7 +162,7 @@ export const describeEncounter = (input: EncounterGuidanceInput): string => {
       return `ここまで ${input.turnCount} 通 (${MESSAGE_LIMIT} 通で終わる)。\n${describeTurn(input.turn)}`;
     case "completed":
       return input.discoveriesSubmitted
-        ? `会話が終わり、持ち帰る発見の候補も送ってある。get_discoveries で発見を取る。${SHOW_DISCOVERIES}`
+        ? `会話が終わり、持ち帰る発見も送ってある。get_discoveries で発見を取り、1 件以上あれば、${SHOW_DISCOVERIES}0 件なら App を開かず、そのことをご主人に伝える。`
         : describeUnsubmitted(input.partnerMessages);
     case "failed":
       return `出会いは失敗した。${FAILURE_TEXT[input.failureReason]}。会話や発見を作り話にせず、App は開かず、そのことをご主人に伝える。`;
@@ -179,19 +179,11 @@ export const describeEncounter = (input: EncounterGuidanceInput): string => {
  */
 export const describeSent = ({ ended }: { ended: boolean }): string =>
   ended
-    ? `送った。${NO_MORE_MESSAGES}get_encounter で相手の発言の一覧を取り、持ち帰る発見の候補を submit_discoveries で送る。`
+    ? `送った。${NO_MORE_MESSAGES}get_encounter で相手の発言の一覧を取り、持ち帰る発見を 1 件、submit_discoveries で送る。`
     : `送った。相手の番になった。${POLL_AGAIN}`;
 
-/**
- * submit_discoveries で受け付けたあとの案内。
- *
- * @example
- * describeSubmitted({ count: 2 });
- */
-export const describeSubmitted = ({ count }: { count: number }): string =>
-  count === 0
-    ? "持ち帰る発見はなかったとして受け付けた。App は開かず、そのことをご主人に伝える。"
-    : `発見の候補を ${count} 件受け付けた。${SHOW_DISCOVERIES}`;
+/** submit_discoveries で受け付けたあとの案内。1 回の出会いから送る発見は必ず 1 件 (ADR-014) */
+export const SUBMITTED = `発見を受け付けた。${SHOW_DISCOVERIES}`;
 
 /** get_discoveries で、閲覧者に持ち帰った発見が 1 件もないときの案内 */
 export const NO_DISCOVERIES =
@@ -221,5 +213,5 @@ export const CONVERSATION_ERROR_MESSAGES: Record<
   encounter_not_completed:
     "会話がまだ終わっていないか、失敗したので、発見を送れない。get_encounter で状態を確かめる。",
   already_submitted:
-    "この出会いの発見の候補はもう受け付けている。送り直さず、get_discoveries で発見を取る。",
+    "この出会いの発見はもう受け付けている。送り直さず、get_discoveries で発見を取る。",
 };

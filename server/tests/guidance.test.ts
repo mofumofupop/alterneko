@@ -4,19 +4,19 @@ import {
   CONVERSATION_ERROR_MESSAGES,
   describeEncounter,
   describeSent,
-  describeSubmitted,
   ESSENTIALS,
   NO_DISCOVERIES,
   SEND_REMINDER,
+  SUBMITTED,
   type Turn,
 } from "../src/conversation/guidance.ts";
 import { INSTRUCTIONS } from "../src/conversation/instructions.ts";
 import {
-  DISCOVERY_CANDIDATE_LIMIT,
   DISCOVERY_SUMMARY_MAX_LENGTH,
   DISCOVERY_TITLE_MAX_LENGTH,
   MESSAGE_LIMIT,
   MESSAGE_MAX_LENGTH,
+  PARTNER_LIMIT,
   POLL_INTERVAL_SECONDS,
   RELEVANCE_MAX_LENGTH,
 } from "../src/conversation/limits.ts";
@@ -93,18 +93,13 @@ describe("続きがある案内には、次に呼ぶツールを書く", () => {
       discoveriesSubmitted: false,
       partnerMessages: [lastMessage],
     }),
-    completedWithoutMessages: describeEncounter({
-      status: "completed",
-      discoveriesSubmitted: false,
-      partnerMessages: [],
-    }),
     submitted: describeEncounter({
       status: "completed",
       discoveriesSubmitted: true,
     }),
     sent: describeSent({ ended: false }),
     sentAndEnded: describeSent({ ended: true }),
-    submittedSome: describeSubmitted({ count: 2 }),
+    submittedOne: SUBMITTED,
     noDiscoveries: NO_DISCOVERIES,
     ...CONVERSATION_ERROR_MESSAGES,
   };
@@ -113,14 +108,26 @@ describe("続きがある案内には、次に呼ぶツールを書く", () => {
     expect(toolNames.some((name) => text.includes(name))).toBe(true);
   });
 
-  it("相手の発言があるときは、空で送らせずに発言の一覧を入れる", () => {
+  it("相手の発言があるときは、発言の一覧を入れ、発見を 1 件だけ送らせる (ADR-014)", () => {
     expect(texts.completedWithMessages).toContain("[eventId: evt_002]");
-    expect(texts.completedWithMessages).not.toContain("相手の発言はない");
+    expect(texts.completedWithMessages).toContain("1 件だけ");
+    expect(texts.completedWithMessages).toContain(
+      "相手の具体的な経験や、相手から出た問い",
+    );
   });
 
-  it("show_discoveries に渡す発見は、話した相手の数までと伝える", () => {
-    expect(texts.submitted).toContain("話した相手の数まで");
-    expect(texts.submittedSome).toContain("話した相手の数まで");
+  it("どの案内も、空の items で送らせない", () => {
+    for (const text of [...Object.values(texts), INSTRUCTIONS]) {
+      expect(text).not.toContain("items を空");
+    }
+  });
+
+  it("show_discoveries に渡す発見は、相手 1 人につき 1 件で最大 5 件と伝える", () => {
+    for (const text of [texts.submitted, texts.submittedOne]) {
+      expect(text).toContain(
+        `話した相手 1 人につき 1 件で、最大 ${PARTNER_LIMIT} 件`,
+      );
+    }
   });
 });
 
@@ -133,7 +140,11 @@ describe("続きがない案内", () => {
       failureReason: "conversation_broken",
     }),
     describeEncounter({ status: "canceled" }),
-    describeSubmitted({ count: 0 }),
+    describeEncounter({
+      status: "completed",
+      discoveriesSubmitted: false,
+      partnerMessages: [],
+    }),
   ])("App を開かずにご主人に伝える: %s", (text) => {
     expect(text).toContain("App は開かず");
     expect(text).toContain("ご主人に伝える");
@@ -157,7 +168,7 @@ describe("INSTRUCTIONS", () => {
     for (const expected of [
       `${MESSAGE_LIMIT} 通で終わる`,
       `${MESSAGE_MAX_LENGTH} 文字まで`,
-      `${DISCOVERY_CANDIDATE_LIMIT} 件まで`,
+      `最大 ${PARTNER_LIMIT} 件`,
       `title (${DISCOVERY_TITLE_MAX_LENGTH} 文字まで)`,
       `summary (${DISCOVERY_SUMMARY_MAX_LENGTH} 文字まで)`,
       `relevance (${RELEVANCE_MAX_LENGTH} 文字まで)`,
