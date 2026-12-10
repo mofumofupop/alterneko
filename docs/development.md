@@ -67,7 +67,7 @@ pnpm install
 | `pnpm build` | `server` をビルドする (`cf build`) |
 | `pnpm deploy` | `server` を Cloudflare にデプロイする (`cf deploy`)。権限のある人だけ |
 | `pnpm db:migrate:local` | ローカルの D1 にマイグレーションを流す |
-| `pnpm db:migrate` | 本番の D1 にマイグレーションを流す。権限のある人だけ |
+| `pnpm db:migrate:remote` | 本番の D1 にマイグレーションを流す。権限のある人だけ |
 | `pnpm typecheck` | すべてのパッケージの型チェック |
 | `pnpm test` | テストを実行する。いまは `packages/contracts` の契約テスト (Vitest) だけ |
 | `pnpm lint` | oxlint で静的解析する |
@@ -110,7 +110,7 @@ cd server
 pnpm exec cf d1 raw <データベースの id> --local --sql "SELECT * FROM avatars"
 ```
 
-本番の D1 に流す `pnpm db:migrate` は、マイグレーションを含む PR を main にマージしたあと、権限のある人が実行します。
+本番の D1 に流す `pnpm db:migrate:remote` は、マイグレーションを含む PR を main にマージしたあと、権限のある人が実行します。
 
 ## 動作確認
 
