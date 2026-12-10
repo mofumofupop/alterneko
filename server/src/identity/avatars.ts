@@ -32,19 +32,12 @@ const findAvatarRow = (db: D1Database, ownerId: OwnerId) =>
     .bind(ownerId)
     .first<AvatarRow>();
 
-// login_name はコードポイントで 32 文字までだが、DisplayNameSchema は UTF-16 のコード単位で 32 までなので、
-// 絵文字などのサロゲートペアを含む名前は切り詰める。ペアの途中では切らない。
-const toInitialDisplayName = (loginName: string) => {
-  const chars = [...loginName];
-  const overflowAt = chars.findIndex(
-    (_, index) => chars.slice(0, index + 1).join("").length > 32,
-  );
-  return overflowAt === -1 ? loginName : chars.slice(0, overflowAt).join("");
-};
+// ログイン名は総当たりの標的になり、本人が公開を選んだ名前でもないので、表示名には使わない (#27 のレビュー)。
+const INITIAL_DISPLAY_NAME = "名無しの猫";
 
 /**
  * 閲覧者のアバターを返す。まだなければ、デフォルトのプリセットで作ってから返す (#6)。
- * 表示名はログイン名から作る。ログインを作り直すとき (#25) に、チャットで本人に聞いて決めるように変える。
+ * 表示名は「名無しの猫」で作る。ログインを作り直すとき (#25) に、チャットで本人に聞いて決めるように変える。
  *
  * @example
  * const avatar = await getOrCreateAvatar(env.DB, viewer.ownerId);
@@ -58,13 +51,6 @@ export const getOrCreateAvatar = async (
   if (found !== null) {
     return toMyAvatar(found);
   }
-  const user = await db
-    .prepare("SELECT login_name FROM users WHERE owner_id = ?")
-    .bind(ownerId)
-    .first<{ login_name: string }>();
-  if (user === null) {
-    throw new Error("認証されたユーザーが users にない");
-  }
   const now = new Date().toISOString();
   // 同じユーザーの最初の呼び出しが重なったときは、あとの INSERT を何もしないで済ませ、先に作られた行を返す。
   await db
@@ -74,7 +60,7 @@ export const getOrCreateAvatar = async (
     .bind(
       `av_${crypto.randomUUID()}`,
       ownerId,
-      toInitialDisplayName(user.login_name),
+      INITIAL_DISPLAY_NAME,
       manifest.presets[0].id,
       now,
       now,
