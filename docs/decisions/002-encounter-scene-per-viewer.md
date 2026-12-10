@@ -1,7 +1,7 @@
 # ADR-002: EncounterScene は閲覧者ごとに組み立てる
 
 - 日付: 2026-12-09
-- ステータス: Proposed (まろん｡が選んだ案。設計会議で確定する)
+- ステータス: Superseded ([ADR-008](008-app-shows-discoveries.md)。App が出会いを再生しなくなり、`EncounterScene` を contracts から消した)
 - 背景: context.md 5-4 の `EncounterScene` の例では、`discoveries` から `encounterId`、`forAvatarId`、`createdAt` が抜けていて、意図したものか書き漏れかが未決だった。context.md 6-2 は、見る人によって持ち帰る発見が違うので、サーバーが閲覧者ごとに組み立てることを提案している
 - 選択肢:
   - A. 5-4 の例のまま

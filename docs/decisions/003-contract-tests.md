@@ -12,4 +12,4 @@
 - 代償: devDependencies が増える
 - 次に検証すること: `server` と `apps/mcp-app` のテストも同じランナーにするか
 
-fixture は `happy-path.json`、`no-discovery.json`、`invalid-reference.json` の 3 つ (context.md 11-1 の必須分) を置いた。
+fixture は `happy-path.json`、`no-discovery.json`、`invalid-reference.json` の 3 つ (context.md 11-1 の必須分) を置いた。 [ADR-008](008-app-shows-discoveries.md) で `EncounterScene` を消したので、いまの fixture は `discovery-collection.json` だけになった。

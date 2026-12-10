@@ -5,12 +5,13 @@
 | ADR | 内容 | ステータス |
 | --- | --- | --- |
 | [001](001-id-format.md) | ID は接頭辞付きの文字列にし、brand で型を分ける | Proposed |
-| [002](002-encounter-scene-per-viewer.md) | EncounterScene は閲覧者ごとに組み立てる | Proposed |
+| [002](002-encounter-scene-per-viewer.md) | EncounterScene は閲覧者ごとに組み立てる | Superseded |
 | [003](003-contract-tests.md) | 契約テストは Vitest で fixture を検証する | Proposed |
 | [004](004-avatar-manifest.md) | 使えるプリセットは静的なマニフェストで決める | Proposed |
-| [005](005-tool-list.md) | MCP のツールの一覧と呼ぶ側 | Accepted |
+| [005](005-tool-list.md) | MCP のツールの一覧と呼ぶ側 | Superseded |
 | [006](006-encounter-lifecycle.md) | 出会いの状態の移り方と失敗の理由 | Accepted |
 | [007](007-messages-and-discoveries.md) | 発言のイベント、発見の根拠、文字数の上限、時刻の形 | Accepted |
+| [008](008-app-shows-discoveries.md) | App は出会いが終わってから発見の一覧だけを見せる | Accepted |
 
 書き方は context.md 13 の案に合わせます。
 
