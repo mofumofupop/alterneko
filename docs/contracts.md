@@ -65,10 +65,10 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 1. ホストの LLM が `start_encounter` を呼ぶ。待っている人がいればサーバーが組んで `active` にし、いなければ相手を待たずに `waiting` の `EncounterSummary` を返す ([ADR-006](decisions/006-encounter-lifecycle.md))
 2. ホストの LLM は 10 秒ほど待って `get_encounter` を呼び直す。`get_encounter` は待たずにすぐ返し、自分の番のあいだは、`content` のテキストに相手の最後の発言を引用として、発言のイベントの ID と、次に呼ぶツールを毎回入れる。何度呼んでも同じ結果になる。ホストの LLM は進み具合をご主人に伝える。`turnCount` はそこまでに交わした発言の数
 3. 自分の番になったら、ホストの LLM が `send_encounter_message` で発言を送る (2000 文字まで)。最後の発言では `end` を `true` にする。2 と 3 を会話が終わるまで繰り返す
-4. 会話が終わったら、ホストの LLM が相手の発言から発見を取り出し、`submit_discoveries` で 1 回だけ送る。発見がないときも `items: []` で送る。`evidenceEventIds` は相手の発言のイベントを指す。会話が終わったあとの `get_encounter` のテキストには、相手の発言の一覧とイベントの ID がすべて入るので、ID はそこから取り直せる
+4. 会話が終わったら、ホストの LLM が相手の発言から発見を取り出し、`submit_discoveries` で 1 回だけ送る。送るのは持ち帰りの候補で、0 件以上。発見がないときも `items: []` で送る。どの発見にも根拠となる相手の発言が要る。`evidenceEventIds` は相手の発言のイベントを指す。会話が終わったあとの `get_encounter` のテキストには、相手の発言の一覧とイベントの ID がすべて入るので、ID はそこから取り直せる
 5. `submit_discoveries` の結果か `get_discoveries` で、閲覧者が持ち帰った発見を取る。`get_encounter` と `get_discoveries` のテキストには、閲覧者が発見を送ったかどうかが入る。送り終えるまでは「発見なし」と判断しない
-6. 発見があれば、ホストの LLM がそれぞれがご主人にどう関係するかを書き、`show_discoveries` に `discoveryId` と `relevance` を渡す。App が開いて一覧を見せる
-7. 発見が 0 件のとき、`failed` と `canceled` のときは App を開かず、ホストの LLM がテキストで伝える
+6. 発見があれば、ホストの LLM がそれぞれがご主人にどう関係するかを書き、`show_discoveries` に `discoveryId` と `relevance` を渡す。これがユーザーに届ける最終結果で、1〜3 件ほどにまとめる。App が開いて一覧を見せる
+7. 発見をまだ送っていないとき、送った発見が 0 件のとき、`failed` と `canceled` のときは App を開かず、ホストの LLM がテキストで伝える。会話が終わったこと (`completed`) と、持ち帰る発見が決まったことは別に扱う ([ADR-009](decisions/009-host-llm-runs-conversation.md) の表)
 
 | status | 意味 |
 | --- | --- |
@@ -133,7 +133,7 @@ pnpm test
 - 会話ログの保存期間 (context.md 6-3)
 - `revision` による楽観ロックの使い方 (context.md 6-8)
 - `timeout` と `no_partner` の秒数、`canceled` をどのツールで起こすか
-- ADR-009 で仮に決めたこと: 先に `waiting` で待っていた側が先に発言する、発見を送らないまま終わった出会いは発見 0 件の `completed` にする、1 回に送れる発見は 3 件まで
+- ADR-009 で仮に決めたこと: 先に `waiting` で待っていた側が先に発言する、1 回に送れる発見は 3 件まで
 - マニフェストの実際の中身
 - 出会いを再生する P2 の Scene の形
 
