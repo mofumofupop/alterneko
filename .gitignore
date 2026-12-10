@@ -397,3 +397,6 @@ crashlytics-build.properties
 .private/
 CLAUDE.local.md
 AGENTS.local.md
+
+# 実証実験で使うローカルだけのアセット (購入したモデルの変換結果など)。コミットしない
+apps/mcp-app/.local/
