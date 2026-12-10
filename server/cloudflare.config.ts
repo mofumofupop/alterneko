@@ -8,10 +8,11 @@ export default defineConfig({
     compatibilityDate: "2026-12-09",
     entrypoint,
     observability: { enabled: true },
-    // id を書いていないので、cf deploy のときに D1 と KV が自動で作られる。
     env: {
+      // id を書いていないので、cf deploy のときに自動で作られる。
       DB: bindings.d1({ name: "alterneko" }),
-      OAUTH_KV: bindings.kv(),
+      // KV のバインディングには名前を書けない。deploy のたびに新しく作られないよう、作っておいた alterneko-oauth の id を書く。
+      OAUTH_KV: bindings.kv({ id: "6029efcdf83e4ec4bc788a79010ef0f2" }),
     },
   },
 });
