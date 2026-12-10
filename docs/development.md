@@ -71,6 +71,7 @@ pnpm install
 | `pnpm lint` | oxlint で静的解析する |
 | `pnpm format` | oxfmt で整形する |
 | `pnpm format:check` | 整形されているかを確かめる |
+| `pnpm inspector` | MCP Inspector をブラウザで開き、ローカルの server (`http://localhost:5173/mcp`) につなぐ |
 
 パッケージごとに実行するもの:
 
@@ -92,6 +93,14 @@ curl -s http://localhost:<port>/mcp \
   -H 'content-type: application/json' \
   -H 'accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"0"}}}'
+```
+
+ツールを呼んで結果を目で確かめるときは MCP Inspector を使います。`pnpm dev` を起動したまま、別のターミナルで `pnpm inspector` を実行するとブラウザで開きます。つなぐ先は `http://localhost:5173/mcp` にしてあります。`cf dev` が別のポートで起動したときは、Inspector の画面で URL を書き換えます。
+
+画面を開かずにコマンドだけで確かめることもできます。
+
+```sh
+pnpm exec mcp-inspector --cli http://localhost:5173/mcp --transport http --method tools/list
 ```
 
 Claude や ChatGPT から試すときは、デプロイした Worker の `/mcp` をカスタムコネクタとして追加します。手順は試作の demo-mcp-apps-vroid の `GUIDE.md` が参考になります。
