@@ -7,6 +7,8 @@ export default defineConfig({
   worker: {
     name: "alterneko",
     compatibilityDate: "2026-12-09",
+    // Client ID Metadata Document を取りに行くときに、内部の宛先に届かないようにする (workers-oauth-provider が要求する)。
+    compatibilityFlags: ["global_fetch_strictly_public"],
     entrypoint,
     observability: { enabled: true },
     env: {

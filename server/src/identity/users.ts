@@ -1,0 +1,72 @@
+import { type OwnerId, OwnerIdSchema } from "@alterneko/contracts";
+import * as z from "zod/v4";
+import { hashPassword, verifyPassword } from "./password.ts";
+
+/**
+ * ログイン名。全角と半角、前後の空白の違いで別のユーザーができないよう、NFKC にして前後の空白を除いてから比べる。
+ * 大文字と小文字は users.login_name の COLLATE NOCASE で同じ名前として扱う。
+ */
+export const LoginNameSchema = z
+  .string()
+  .transform((value) => value.normalize("NFKC").trim())
+  .pipe(z.string().min(1).max(32));
+
+export const PasswordSchema = z.string().min(8).max(128);
+
+type UserRow = { owner_id: string; password_hash: string };
+
+export type LoginResult =
+  | { ok: true; ownerId: OwnerId; created: boolean }
+  | { ok: false; reason: "wrong_password" };
+
+const findUser = (db: D1Database, loginName: string) =>
+  db
+    .prepare("SELECT owner_id, password_hash FROM users WHERE login_name = ?")
+    .bind(loginName)
+    .first<UserRow>();
+
+/**
+ * ログイン名とパスワードでログインする。初めての名前なら新しく登録する (ADR-011)。
+ * loginName と password は LoginNameSchema と PasswordSchema に通したものを渡す。
+ *
+ * @example
+ * await loginOrRegister(env.DB, "みけ", "correct horse");
+ * // => { ok: true, ownerId: "own_…", created: true }
+ */
+export const loginOrRegister = async (
+  db: D1Database,
+  loginName: string,
+  password: string,
+): Promise<LoginResult> => {
+  let user = await findUser(db, loginName);
+  if (user === null) {
+    const ownerId = OwnerIdSchema.parse(`own_${crypto.randomUUID()}`);
+    // 同じ名前で同時に登録されたときは、あとの INSERT を何もしないで済ませ、先に登録された行で照合する。
+    const inserted = await db
+      .prepare(
+        "INSERT INTO users (owner_id, login_name, password_hash, created_at) VALUES (?, ?, ?, ?) ON CONFLICT (login_name) DO NOTHING",
+      )
+      .bind(
+        ownerId,
+        loginName,
+        await hashPassword(password),
+        new Date().toISOString(),
+      )
+      .run();
+    if (inserted.meta.changes === 1) {
+      return { ok: true, ownerId, created: true };
+    }
+    user = await findUser(db, loginName);
+    if (user === null) {
+      throw new Error("登録できず、既存のユーザーも見つからなかった");
+    }
+  }
+  if (!(await verifyPassword(password, user.password_hash))) {
+    return { ok: false, reason: "wrong_password" };
+  }
+  return {
+    ok: true,
+    ownerId: OwnerIdSchema.parse(user.owner_id),
+    created: false,
+  };
+};
