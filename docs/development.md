@@ -66,6 +66,8 @@ pnpm install
 | `pnpm dev` | `server` をローカルで起動する (`cf dev`) |
 | `pnpm build` | `server` をビルドする (`cf build`) |
 | `pnpm deploy` | `server` を Cloudflare にデプロイする (`cf deploy`)。権限のある人だけ |
+| `pnpm db:migrate:local` | ローカルの D1 にマイグレーションを流す |
+| `pnpm db:migrate` | 本番の D1 にマイグレーションを流す。権限のある人だけ |
 | `pnpm typecheck` | すべてのパッケージの型チェック |
 | `pnpm test` | テストを実行する。いまは `packages/contracts` の契約テスト (Vitest) だけ |
 | `pnpm lint` | oxlint で静的解析する |
@@ -83,6 +85,32 @@ pnpm --filter @alterneko/mcp-app build   # dist/index.html を作る
 設定は `.oxlintrc.json` と `.oxfmtrc.json` にあります。Markdown は oxfmt の対象から外しています。
 
 `server` の `typecheck` は `cf workers types` で `.cloudflare/types` に型を作ってから `tsc` を実行します。
+
+## データベース
+
+データベースは D1 の `alterneko` で、server からは `env.DB` で使います。テーブルは `server/migrations` の SQL で作ります。
+
+初めて `pnpm dev` を起動する前と、マイグレーションが増えたときは、ローカルの D1 にマイグレーションを流します。ローカルのデータは `server/.cloudflare/state` に置かれます。
+
+```sh
+pnpm db:migrate:local
+```
+
+テーブルを変えるときは、新しいマイグレーションを足します。マージ済みのマイグレーションは書き換えません。ファイルは次のコマンドで作り、中身の SQL を書きます。
+
+```sh
+cd server
+pnpm exec cf d1 migrations create <変更の内容>
+```
+
+ローカルの D1 で SQL を試すときは `cf d1 raw` を使います。
+
+```sh
+cd server
+pnpm exec cf d1 raw 49519fb6-586f-4475-bb92-395bbe2fbd1d --local --sql "SELECT * FROM avatars"
+```
+
+本番の D1 に流す `pnpm db:migrate` は、マイグレーションを含む PR を main にマージしたあと、権限のある人が実行します。
 
 ## 動作確認
 

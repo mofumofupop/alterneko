@@ -6,6 +6,8 @@
     "dev": "cf dev",
     "build": "cf build",
     "deploy": "cf deploy",
+    "db:migrate:local": "cf d1 migrations apply 49519fb6-586f-4475-bb92-395bbe2fbd1d --local",
+    "db:migrate": "cf d1 migrations apply 49519fb6-586f-4475-bb92-395bbe2fbd1d",
     "typecheck": "cf workers types && tsc"
   },
   "dependencies": {
