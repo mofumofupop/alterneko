@@ -160,13 +160,13 @@ Claude や ChatGPT から試すときは、デプロイした Worker の `/mcp` 
 
 ## 作業の流れ
 
-1. Issue を作るか、既存の Issue を選ぶ。GitHub Projects の mfmf-alterneko (mofumofupop の Project 7) にカードがある。Issue には担当の Task Force のラベル (`task-force: A`、`task-force: B`、`task-force: C`) を付ける
+1. Issue を作るか、既存の Issue を選ぶ。GitHub Projects の mfmf-alterneko (mofumofupop の Project 7) にカードがある。Issue には担当の Task Force のラベル (`task-force: A`、`task-force: B`、`task-force: C`) を付ける (どれにも当たらなければ付けない)
 2. 取り掛かると決めたら自分を Assign し、カードを Ready か Processing に動かす
 3. main から作業用のブランチを切る
 4. `pnpm typecheck`、`pnpm test`、`pnpm lint`、`pnpm format:check` を通してから PR を出す。CI でも同じものを確認する
 5. レビューはおんねないに頼む。`packages/contracts` を変えたときは A と B の両方の担当者にも頼む
 
-2 と 5 は 2026-12-08 に step-mcp で決まった手順です。1 のラベルは 2026-12-10 に追加しました。A は `apps/mcp-app`、B は `server`、C は `packages/contracts` の作業に付けます。複数の Task Force にまたがる Issue には、関係するラベルをすべて付けます。審査されるのは pre-04 の main ブランチだけなので、main には PR を通して入れます。
+2 と 5 は 2026-12-08 に step-mcp で決まった手順です。1 のラベルは 2026-12-10 に追加しました。A は `apps/mcp-app`、B は `server`、C は `packages/contracts` の作業に付けます。複数の Task Force にまたがる Issue には、関係するラベルをすべて付けます。デザインや発表のように、どの Task Force にも当たらない Issue には付けません。`bug` や `enhancement` などの元からあるラベルは、どの Issue にも追加で付けて構いません。審査されるのは pre-04 の main ブランチだけなので、main には PR を通して入れます。
 
 ## 書くときのルール
 

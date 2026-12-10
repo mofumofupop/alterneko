@@ -34,7 +34,7 @@ pnpm deploy            # Cloudflare にデプロイする (権限のある人だ
 
 - 開発は [mofumofupop/alterneko](https://github.com/mofumofupop/alterneko) で行います。[p2hacks2026/pre-04](https://github.com/p2hacks2026/pre-04) は提出用のミラーで、alterneko に push されるたびに GitHub Actions が全ブランチとタグを上書きで反映します。pre-04 に直接 push しないでください。
 - 審査されるのは pre-04 の main ブランチだけです。main には PR を通して入れます。
-- Issue には担当の Task Force のラベル (`task-force: A`、`task-force: B`、`task-force: C`) を付けます。
+- Issue には担当の Task Force のラベル (`task-force: A`、`task-force: B`、`task-force: C`) を付けます。デザインや発表のように、どの Task Force にも当たらない Issue には付けません。`bug` や `enhancement` などの元からあるラベルは、どの Issue にも追加で付けて構いません。
 - PR を出す前に `pnpm typecheck`、`pnpm test`、`pnpm lint`、`pnpm format:check` を通します。CI でも同じものを確認します。
 - コードの識別子は英語で書きます。コードのコメント、ドキュメント、Issue、PR のタイトルと本文は日本語で書きます。
 - コミットメッセージは `feat:`、`fix(server):` のような Conventional Commits の接頭辞だけを英語にし、件名と本文は日本語で書きます。例: `feat(contracts): 出会いのイベントのスキーマを追加`
