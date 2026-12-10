@@ -1,7 +1,7 @@
 # ADR-015: App は本人の猫が帰ってくる「ただいま」の場面から始め、猫 1 体を発見 1 件として描く
 
 - 日付: 2026-12-10
-- ステータス: Accepted (A 担当の usamimi39 が決めた)。本人の外見 (`viewerAvatar`) は #32 で contracts に入れ、#11 でサーバーが返すようにした。相手の外見を出会ったときのものにすることは [ADR-018](018-partner-appearance-at-encounter.md) で決めた
+- ステータス: Accepted (A 担当の usamimi39 が決めた)。本人の外見 (`viewerAvatar`) は #32 で contracts に入れ、#34 でサーバーが返すようにした。外見の時点 (本人は `show_discoveries` を呼んだとき、相手は出会ったとき) は [ADR-018](018-partner-appearance-at-encounter.md) で決めた
 - 背景: [ADR-008](008-app-shows-discoveries.md) で、App は出会いが終わってから発見の一覧だけを見せることにした。どう見せるかは A が決めることになっていた。2026-12-09 のホワイトボード (step-wb IMG_5407) で、体験の核を「自分ごととして捉えられること」と「他人の存在を感じられること」の 2 つにした ([product.md](../product.md))。[ADR-014](014-one-discovery-per-partner.md) で、発見は話した相手 1 人につき 1 件、最大 5 件になった。いまの `DiscoveryCollection` には相手の外見 (`sourceAvatar`) しか入っておらず、本人の猫を描けない
 - 選択肢:
   - App を開いた最初の場面: 発見 (おみやげ) を主役にする / 相手の猫を主役にする / 本人の猫が帰ってきて、出会った相手と発見を見せる
@@ -21,5 +21,4 @@
 - 次に検証すること:
   - MCP App の中で、相手 1 体と本人の猫を表示して軽く動くか。inline の表示で使える高さ
   - 共通の VRM を App にどう届けるか (ビルドした 1 つの HTML に埋め込むか、外から読むか)。#11 で B と決める
-  - 本人の外見を `show_discoveries` を呼んだ時点のものにするか (#30)。相手の外見を出会ったときのものにするか、いまのものにするか (#11)
   - 「ただいま」から詳細までの演出の案 ([task-force-A/handoff-2026-12-10.md](../task-force-A/handoff-2026-12-10.md))
