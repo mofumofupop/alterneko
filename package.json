@@ -14,7 +14,8 @@
     "test": "pnpm -r test",
     "lint": "oxlint",
     "format": "oxfmt",
-    "format:check": "oxfmt --check"
+    "format:check": "oxfmt --check",
+    "inspector": "mcp-inspector --web --transport http --server-url http://localhost:5173/mcp"
   },
   "devDependencies": {
     "@modelcontextprotocol/inspector": "2.18.0",

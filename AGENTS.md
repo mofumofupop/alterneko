@@ -25,6 +25,7 @@ pnpm typecheck    # すべてのパッケージの型チェック
 pnpm test         # テストを実行する (いまは packages/contracts の契約テスト)
 pnpm lint         # oxlint で静的解析する
 pnpm format       # oxfmt で整形する
+pnpm inspector    # MCP Inspector で pnpm dev の server につなぎ、ツールを試す
 pnpm deploy       # Cloudflare にデプロイする (権限のある人だけ)
 ```
 
