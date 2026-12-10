@@ -42,10 +42,10 @@ type EventRow = {
   text: string;
 };
 
-// 閲覧者の waiting か active の出会いがあるか。start_encounter で 2 つ目を作らず、組まれもしないために使う。
 // 出会いに入った時点の閲覧者の外見。show_discoveries で相手の外見として返す (ADR-018)。
 const VIEWER_PRESET = "(SELECT preset_id FROM avatars WHERE avatar_id = ?)";
 
+// 閲覧者の waiting か active の出会いがあるか。start_encounter で 2 つ目を作らず、組まれもしないために使う。
 const VIEWER_IS_ONGOING = `EXISTS (
   SELECT 1 FROM encounter_participants AS mine JOIN encounters AS ongoing USING (encounter_id)
   WHERE mine.avatar_id = ? AND ongoing.status IN ('waiting', 'active')
