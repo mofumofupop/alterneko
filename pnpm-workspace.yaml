@@ -4,6 +4,7 @@ packages:
   - packages/*
 
 allowBuilds:
+  "@modelcontextprotocol/inspector": false
   esbuild: true
   workerd: true
 

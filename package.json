@@ -17,6 +17,7 @@
     "format:check": "oxfmt --check"
   },
   "devDependencies": {
+    "@modelcontextprotocol/inspector": "2.18.0",
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",
     "typescript": "7.0.2"
