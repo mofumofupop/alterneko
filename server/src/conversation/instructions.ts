@@ -6,7 +6,7 @@ import {
   MESSAGE_MAX_LENGTH,
   MESSAGE_MIN_LENGTH,
   PARTNER_LIMIT,
-  POLL_INTERVAL_SECONDS,
+  LONG_POLL_SECONDS,
   RELEVANCE_MAX_LENGTH,
 } from "./limits.ts";
 
@@ -52,7 +52,7 @@ export const INSTRUCTIONS = `Alterneko は、ご主人 (このサーバーを使
 
 流れ
 1. start_encounter を 1 回呼び、encounterId を覚えておく。
-2. 相手を探しているあいだと相手の番のあいだは、${POLL_INTERVAL_SECONDS} 秒ほどおいて get_encounter を呼び直す。ご主人に聞かずに続け、会話の途中でターンを終えない。同じ結果が返っても呼び直してよい。
+2. 相手を探しているあいだと相手の番のあいだは、get_encounter をすぐ呼び直す。サーバーが状態が変わるまで最長 ${LONG_POLL_SECONDS} 秒待ってから返す。ご主人に聞かずに続け、会話の途中でターンを終えない。同じ結果が返っても呼び直してよい。
 3. 自分の番になったら、send_encounter_message で発言を送る。send_encounter_message の外に書いた文章は、相手に届かない。送ったら 2 に戻る。
 4. 発言はこう使う。
    - 1 通目 (先に話す側): ご主人のいちばん特徴的なところを紹介し、表面の下に行く質問を 1〜2 つする。

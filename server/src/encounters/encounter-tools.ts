@@ -17,7 +17,7 @@ import {
   MESSAGE_LIMIT,
   MESSAGE_MAX_LENGTH,
   MESSAGE_MIN_LENGTH,
-  POLL_INTERVAL_SECONDS,
+  LONG_POLL_SECONDS,
 } from "../conversation/limits.ts";
 import { getOrCreateAvatar } from "../identity/avatars.ts";
 import type { ToolContext } from "../mcp/tool-context.ts";
@@ -26,10 +26,10 @@ import { catchUnexpectedFailure } from "../mcp/unexpected-failure.ts";
 import {
   type Conversation,
   CONVERSATION_IDLE_SECONDS,
-  getEncounter,
   sendEncounterMessage,
   startEncounter,
   WAITING_TIMEOUT_SECONDS,
+  waitForEncounter,
 } from "./encounters.ts";
 import { END_REASONS } from "./message-rules.ts";
 import { nextTurn, partnerMessages } from "./turns.ts";
@@ -162,7 +162,7 @@ export const registerEncounterTools = (
     "get_encounter",
     {
       title: "会話の様子を見る",
-      description: `出会いの状態と進み具合を返す。自分の番なら、相手の最後の発言と次の 1 通でする操作も返す。waiting か active のあいだは、${POLL_INTERVAL_SECONDS} 秒ほど待ってから呼び直す。`,
+      description: `出会いの状態と進み具合を返す。自分の番なら、相手の最後の発言と次の 1 通でする操作も返す。相手を探しているあいだと相手の番のあいだは、状態が変わるまでサーバーが最長 ${LONG_POLL_SECONDS} 秒待ってから返すので、返ってきたらすぐ呼び直してよい。`,
       inputSchema: toolContracts.get_encounter.input,
       annotations: {
         readOnlyHint: true,
@@ -176,7 +176,7 @@ export const registerEncounterTools = (
     },
     catchUnexpectedFailure("get_encounter", async ({ encounterId }) => {
       const avatar = await getOrCreateAvatar(env.DB, viewer.ownerId);
-      const conversation = await getEncounter(
+      const conversation = await waitForEncounter(
         env.DB,
         avatar.avatarId,
         encounterId,

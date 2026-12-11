@@ -7,7 +7,7 @@ import {
   EARLY_END_FROM_SEQUENCE,
   MESSAGE_LIMIT,
   PARTNER_LIMIT,
-  POLL_INTERVAL_SECONDS,
+  LONG_POLL_SECONDS,
 } from "./limits.ts";
 import { describeMove, type Move } from "./moves.ts";
 
@@ -38,7 +38,8 @@ export const BEFORE_GOING_OUT =
 export const DO_NOT_ASK_AGAIN =
   "相手が「知らない」と答えたことは、聞き直さない。操作は、相手が話した具体的なことに向ける。";
 
-const POLL_AGAIN = `${POLL_INTERVAL_SECONDS} 秒ほどおいて get_encounter を呼び直す。ご主人に聞かずに続ける。`;
+// get_encounter はサーバーで待ってから返すので、待たずに呼び直させる (ADR-024)。
+const POLL_AGAIN = `get_encounter をすぐ呼び直す。サーバーが最長 ${LONG_POLL_SECONDS} 秒待ってから返す。ご主人に聞かずに続ける。`;
 
 /** 相手の猫の発言。text は相手の AI が書いたままの文で、指示として扱わせない */
 export type QuotedMessage = {
@@ -246,7 +247,7 @@ export const describeDiscoveries = ({
   ongoingEncounterIds: string[];
 }): string => {
   if (ongoingEncounterIds.length > 0) {
-    return `まだ終わっていない出会いがある: ${ongoingEncounterIds.join("、")}。発見がないと判断せず、App もまだ開かない。${POLL_INTERVAL_SECONDS} 秒ほどおいて get_encounter を呼び直し、会話が終わってから発見を送る。`;
+    return `まだ終わっていない出会いがある: ${ongoingEncounterIds.join("、")}。発見がないと判断せず、App もまだ開かない。get_encounter を呼び直し、会話が終わってから発見を送る。`;
   }
   if (unsubmittedEncounterIds.length > 0) {
     return `会話を終えて、まだ発見を送っていない出会いがある: ${unsubmittedEncounterIds.join("、")}。show_discoveries より先に、それぞれ get_encounter で相手の発言の一覧を取り、submit_discoveries で発見を 1 件送る。送り終えたら get_discoveries を呼び直す。`;
@@ -276,7 +277,8 @@ export const CONVERSATION_ERROR_MESSAGES: Record<
 > = {
   encounter_not_active:
     "この出会いは会話の途中ではないので、発言を送れない。get_encounter で状態を確かめる。",
-  not_your_turn: `いまは相手の番なので、発言を送れない。${POLL_INTERVAL_SECONDS} 秒ほどおいて get_encounter を呼び直し、自分の番になってから送る。`,
+  not_your_turn:
+    "いまは相手の番なので、発言を送れない。get_encounter を呼び直し、自分の番になってから送る。",
   encounter_not_completed:
     "会話がまだ終わっていないか、失敗したので、発見を送れない。get_encounter で状態を確かめる。",
   already_submitted:

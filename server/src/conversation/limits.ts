@@ -20,8 +20,11 @@ export const EARLY_END_FROM_SEQUENCE = 4;
 /** 1 回の交流で話す相手の最大の人数。ご主人に届ける発見は相手 1 人につき 1 件なので、発見もこの数まで (ADR-014) */
 export const PARTNER_LIMIT = 5;
 
-/** get_encounter を呼び直すまでに待つ秒数 (ADR-008) */
-export const POLL_INTERVAL_SECONDS = 10;
+/**
+ * get_encounter が、相手を探しているあいだと相手の番のあいだ、状態が変わるのをサーバーで待つ最長の秒数 (ADR-024)。
+ * ChatGPT と Claude Code は、ツールの呼び出しを 60 秒ほどで打ち切ると報告されているので、それより十分短くする。
+ */
+export const LONG_POLL_SECONDS = 25;
 
 export const DISCOVERY_TITLE_MAX_LENGTH = DiscoverySchema.shape.title.maxLength;
 export const DISCOVERY_SUMMARY_MAX_LENGTH =

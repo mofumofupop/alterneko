@@ -2,6 +2,7 @@ import { type EncounterId, OwnerIdSchema } from "@alterneko/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   EARLY_END_FROM_SEQUENCE,
+  LONG_POLL_SECONDS,
   MESSAGE_LIMIT,
 } from "../src/conversation/limits.ts";
 import {
@@ -11,6 +12,7 @@ import {
   sendEncounterMessage,
   startEncounter,
   WAITING_TIMEOUT_SECONDS,
+  waitForEncounter,
 } from "../src/encounters/encounters.ts";
 import type { EndReason } from "../src/encounters/message-rules.ts";
 import { getOrCreateAvatar } from "../src/identity/avatars.ts";
@@ -457,5 +459,106 @@ describe("sendEncounterMessage", () => {
       status: "failed",
       failureReason: "timeout",
     });
+  });
+});
+
+// ホストの LLM は自分で 10 秒待てず、呼び直しの途中で止まることもあるので、サーバーで待ってから返す (#50)。
+describe("waitForEncounter", () => {
+  const LONG_POLL_MS = LONG_POLL_SECONDS * 1000;
+
+  const pairForWait = async () => {
+    const { db, createAvatar } = setup();
+    const alice = await createAvatar("alice");
+    const bob = await createAvatar("bob");
+    const { encounterId } = await start(db, bob);
+    await start(db, alice);
+    return { db, alice, bob, encounterId };
+  };
+
+  // 待つあいだに経った時間だけ時計を進める。onSleep で、待っているあいだに相手がしたことを再現する。
+  const fakeSleep = (onSleep?: (calls: number) => Promise<void>) => {
+    const sleep = vi.fn(async (ms: number) => {
+      advanceSeconds(ms / 1000);
+      await onSleep?.(sleep.mock.calls.length);
+    });
+    return sleep;
+  };
+
+  it("自分の番なら待たずに返す", async () => {
+    const { db, alice, encounterId } = await pairForWait();
+    const sleep = fakeSleep();
+
+    const conversation = await waitForEncounter(db, alice, encounterId, {
+      sleep,
+    });
+
+    expect(conversation?.summary.status).toBe("active");
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
+  it("相手の番のあいだは待ち、相手が送ったら自分の番として返す", async () => {
+    const { db, alice, bob, encounterId } = await pairForWait();
+    const sleep = fakeSleep(async (calls) => {
+      if (calls === 2) {
+        await sendEncounterMessage(db, alice, encounterId, {
+          text: messageText("1 通目"),
+          end: false,
+        });
+      }
+    });
+
+    const conversation = await waitForEncounter(db, bob, encounterId, {
+      sleep,
+    });
+
+    expect(conversation?.summary.turnCount).toBe(1);
+    expect(sleep).toHaveBeenCalledTimes(2);
+  });
+
+  it(`何も起きなければ、${LONG_POLL_SECONDS} 秒で相手の番のまま返す`, async () => {
+    const { db, bob, encounterId } = await pairForWait();
+    const sleep = fakeSleep();
+    const startedAt = Date.now();
+
+    const conversation = await waitForEncounter(db, bob, encounterId, {
+      sleep,
+    });
+
+    expect(conversation?.summary).toMatchObject({
+      status: "active",
+      turnCount: 0,
+    });
+    expect(Date.now() - startedAt).toBe(LONG_POLL_MS);
+  });
+
+  it("相手を探しているあいだも待ち、組まれたら返す", async () => {
+    const { db, createAvatar } = setup();
+    const alice = await createAvatar("alice");
+    const bob = await createAvatar("bob");
+    const { encounterId } = await start(db, bob);
+    const sleep = fakeSleep(async (calls) => {
+      if (calls === 1) {
+        await start(db, alice);
+      }
+    });
+
+    const conversation = await waitForEncounter(db, bob, encounterId, {
+      sleep,
+    });
+
+    expect(conversation?.summary.status).toBe("active");
+  });
+
+  it("ない出会いには、待たずに null を返す", async () => {
+    const { db, createAvatar } = setup();
+    const alice = await createAvatar("alice");
+    const sleep = fakeSleep();
+
+    expect(
+      await waitForEncounter(db, alice, "enc_missing" as EncounterId, {
+        sleep,
+      }),
+    ).toBeNull();
+    expect(sleep).not.toHaveBeenCalled();
   });
 });

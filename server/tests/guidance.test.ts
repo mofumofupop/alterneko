@@ -19,7 +19,7 @@ import {
   MESSAGE_MAX_LENGTH,
   MESSAGE_MIN_LENGTH,
   PARTNER_LIMIT,
-  POLL_INTERVAL_SECONDS,
+  LONG_POLL_SECONDS,
   RELEVANCE_MAX_LENGTH,
 } from "../src/conversation/limits.ts";
 import { describeMove, MOVES } from "../src/conversation/moves.ts";
@@ -241,7 +241,7 @@ describe("INSTRUCTIONS", () => {
       `title (${DISCOVERY_TITLE_MAX_LENGTH} 文字まで)`,
       `summary (${DISCOVERY_SUMMARY_MAX_LENGTH} 文字まで)`,
       `relevance (${RELEVANCE_MAX_LENGTH} 文字まで)`,
-      `${POLL_INTERVAL_SECONDS} 秒ほど`,
+      `最長 ${LONG_POLL_SECONDS} 秒待って`,
     ]) {
       expect(INSTRUCTIONS).toContain(expected);
     }

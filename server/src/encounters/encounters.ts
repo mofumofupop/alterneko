@@ -4,7 +4,7 @@ import {
   EncounterSummarySchema,
   EventIdSchema,
 } from "@alterneko/contracts";
-import { MESSAGE_LIMIT } from "../conversation/limits.ts";
+import { LONG_POLL_SECONDS, MESSAGE_LIMIT } from "../conversation/limits.ts";
 import {
   type ConversationEvent,
   moveForSequence,
@@ -263,6 +263,47 @@ export const getEncounter = (
   avatarId: AvatarId,
   encounterId: EncounterId,
 ) => readConversation(db, encounterId, avatarId, new Date());
+
+/** long-poll のあいだ、D1 を読み直す間隔 */
+const LONG_POLL_CHECK_MILLISECONDS = 2000;
+
+const realSleep = (milliseconds: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
+
+const isWaitingForOthers = ({ summary, viewerSeat, events }: Conversation) =>
+  summary.status === "waiting" ||
+  (summary.status === "active" &&
+    speakerSeat(events.length + 1) !== viewerSeat);
+
+/**
+ * 閲覧者が参加している出会いを、相手を探しているあいだと相手の番のあいだは、状態が変わるまで最長 LONG_POLL_SECONDS 秒待ってから返す (ADR-024)。
+ * ない出会いや、ほかの人の出会いなら、待たずに null を返す。sleep はテストで時間を進めるために差し替える。
+ *
+ * @example
+ * const conversation = await waitForEncounter(env.DB, avatar.avatarId, encounterId);
+ */
+export const waitForEncounter = async (
+  db: D1Database,
+  avatarId: AvatarId,
+  encounterId: EncounterId,
+  {
+    sleep = realSleep,
+  }: { sleep?: (milliseconds: number) => Promise<void> } = {},
+) => {
+  const deadline = Date.now() + LONG_POLL_SECONDS * 1000;
+  for (;;) {
+    const conversation = await getEncounter(db, avatarId, encounterId);
+    const remaining = deadline - Date.now();
+    if (
+      conversation === null ||
+      !isWaitingForOthers(conversation) ||
+      remaining <= 0
+    ) {
+      return conversation;
+    }
+    await sleep(Math.min(LONG_POLL_CHECK_MILLISECONDS, remaining));
+  }
+};
 
 /**
  * 閲覧者の番の発言を 1 通保存する。sequence と createdAt はサーバーが付け、操作は sequence から決める (ADR-009)。
