@@ -156,7 +156,7 @@ curl -si http://localhost:<port>/mcp \
 
 つなぐと Inspector が OAuth を始め、Alterneko のログイン画面が開きます。「Alterneko をはじめる」を押すと新しいユーザーとアバターができ、ツールを呼べるようになります。押すたびに別のユーザーになります。ローカルのユーザーは `server/.cloudflare/state` の D1 に入るので、本番とは別です。
 
-同じユーザーとしてもう 1 つつなぐときは、つないだ側で `create_share_code` を呼んでコードを出し、別の Inspector (またはブラウザのプライベートウィンドウ) のログインの画面で「コードを持っている」を開いて入れます。つながっている接続は `list_connections` で見られ、`revoke_connection` で取り消せます (ADR-012)。
+同じユーザーとしてもう 1 つつなぐときは、つないだ側で `create_share_code` を呼んでコードを出し、別の Inspector (またはブラウザのプライベートウィンドウ) のログインの画面で「コードを持っている」を開いて入れます。つながっている接続は `list_connections` で見られ、`revoke_connection` で取り消せます。取り消せるのは、いまの接続よりあとにつないだ接続だけです (ADR-012)。
 
 Claude や ChatGPT から試すときは、デプロイした Worker の `/mcp` (本番なら `https://alterneko.mfmf.moe/mcp`) をカスタムコネクタとして追加します。手順は試作の demo-mcp-apps-vroid の `GUIDE.md` が参考になります。
 
