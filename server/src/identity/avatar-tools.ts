@@ -8,7 +8,11 @@ import type { ToolContext } from "../mcp/tool-context.ts";
 import { failWith, modelOnly } from "../mcp/tool-result.ts";
 import { catchUnexpectedFailure } from "../mcp/unexpected-failure.ts";
 import { manifest } from "./avatar-manifest.ts";
-import { getOrCreateAvatar, updateAvatarPreset } from "./avatars.ts";
+import {
+  getOrCreateAvatar,
+  INITIAL_DISPLAY_NAME,
+  updateAvatar,
+} from "./avatars.ts";
 
 const presetIdSchema = createPresetIdSchema(manifest);
 
@@ -19,7 +23,10 @@ const describeAvatar = (avatar: MyAvatar) => {
   )?.label;
   const look =
     label === undefined ? avatar.presetId : `${avatar.presetId} (${label})`;
-  return `${avatar.displayName}、外見 ${look}、revision ${avatar.revision}`;
+  const description = `${avatar.displayName}、外見 ${look}、revision ${avatar.revision}`;
+  return avatar.displayName === INITIAL_DISPLAY_NAME
+    ? `${description}\n表示名がまだ決まっていない。ご主人に猫の名前を聞き、update_avatar の displayName で付ける。`
+    : description;
 };
 
 /**
@@ -80,24 +87,27 @@ export const registerAvatarTools = (
     "update_avatar",
     {
       description:
-        "自分のアバターの外見を変える。presetId は get_avatar_options の id、expectedRevision は get_my_avatar で最後に読んだ revision を渡す。",
+        "自分のアバターの外見と表示名を変える。変えるものだけを渡す。presetId は get_avatar_options の id、displayName はご主人に聞いた猫の名前 (ほかのユーザーにも見える)、expectedRevision は get_my_avatar で最後に読んだ revision を渡す。",
       inputSchema: toolContracts.update_avatar.input,
       outputSchema: toolContracts.update_avatar.output,
       _meta: modelOnly,
     },
     catchUnexpectedFailure(
       "update_avatar",
-      async ({ presetId, expectedRevision }) => {
-        if (!presetIdSchema.safeParse(presetId).success) {
+      async ({ presetId, displayName, expectedRevision }) => {
+        if (
+          presetId !== undefined &&
+          !presetIdSchema.safeParse(presetId).success
+        ) {
           return failWith({
             code: "invalid_input",
             message: `マニフェストにない presetId: ${presetId}。get_avatar_options の id を使う`,
           });
         }
-        const result = await updateAvatarPreset(
+        const result = await updateAvatar(
           env.DB,
           viewer.ownerId,
-          presetId,
+          { presetId, displayName },
           expectedRevision,
         );
         if (!result.ok) {
@@ -110,7 +120,7 @@ export const registerAvatarTools = (
           content: [
             {
               type: "text",
-              text: `外見を変えた。${describeAvatar(result.avatar)}`,
+              text: `アバターを変えた。${describeAvatar(result.avatar)}`,
             },
           ],
           structuredContent: result.avatar,

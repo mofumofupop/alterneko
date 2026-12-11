@@ -57,7 +57,8 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 - どのツールも `ownerId` を引数に取らない。閲覧者はサーバーが認証の文脈から決める
 - 失敗したときは `isError: true` の結果のテキストに `ContractError` の JSON を入れる。引数がスキーマに合わないときだけは、MCP の SDK が自分の形式でエラーを返す
 - 想定していない例外 (D1 のエラーなど) は `internal_error` にする。原因はサーバーのログ (`console.error`) にだけ残し、`message` には書かない (#14)
-- `update_avatar` は、`expectedRevision` が保存されている `revision` と同じときだけ外見を変え、`revision` を 1 つ上げる。違えば変えずに `revision_conflict` を返す (context.md 6-8 の楽観ロック)
+- `update_avatar` は外見 (`presetId`) と表示名 (`displayName`) を変える。どちらか 1 つだけでも、両方でも渡せる。表示名はログインでは決めず、ホストの LLM がチャットでご主人に聞いて決める ([ADR-012](decisions/012-zero-input-login.md))
+- `update_avatar` は、`expectedRevision` が保存されている `revision` と同じときだけ変え、`revision` を 1 つ上げる。違えば変えずに `revision_conflict` を返す (context.md 6-8 の楽観ロック)
 - ホストの LLM に返す `content` のテキストは B が作る。発見の `title` を必ず入れる。相手の AI の発言を入れるときは引用として書き、指示として扱わせない
 
 ツールは `server/src` の `identity/`、`encounters/`、`discoveries/` の `*-tools.ts` にあります。アバターのツール (`get_avatar_options`、`get_my_avatar`、`update_avatar`)、出会いのツール (`start_encounter`、`get_encounter`)、`send_encounter_message`、発見のツール (`submit_discoveries`、`get_discoveries`、`show_discoveries`) は、どれも D1 に読み書きします。

@@ -1,5 +1,9 @@
 import * as z from "zod/v4";
-import { AvatarPresetIdSchema, PublicAvatarSchema } from "./avatar.ts";
+import {
+  AvatarPresetIdSchema,
+  DisplayNameSchema,
+  PublicAvatarSchema,
+} from "./avatar.ts";
 import { DiscoverySchema } from "./discovery.ts";
 import { EncounterSummarySchema } from "./encounter.ts";
 import { AvatarIdSchema, DiscoveryIdSchema, EncounterIdSchema } from "./ids.ts";
@@ -108,11 +112,19 @@ export const toolContracts = {
     output: MyAvatarSchema,
   },
   update_avatar: {
-    input: z.strictObject({
-      presetId: AvatarPresetIdSchema,
-      /** 最後に読んだ revision。保存されている revision と違えば revision_conflict を返す */
-      expectedRevision: z.number().int().nonnegative(),
-    }),
+    input: z
+      .strictObject({
+        presetId: AvatarPresetIdSchema.optional(),
+        /** 表示名はログインに使わないので、チャットでご主人に聞いて決める (ADR-012) */
+        displayName: DisplayNameSchema.optional(),
+        /** 最後に読んだ revision。保存されている revision と違えば revision_conflict を返す */
+        expectedRevision: z.number().int().nonnegative(),
+      })
+      .refine(
+        (input) =>
+          input.presetId !== undefined || input.displayName !== undefined,
+        { message: "presetId か displayName のどちらかを渡す" },
+      ),
     output: MyAvatarSchema,
   },
   start_encounter: {

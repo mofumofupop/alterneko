@@ -32,12 +32,11 @@ const findAvatarRow = (db: D1Database, ownerId: OwnerId) =>
     .bind(ownerId)
     .first<AvatarRow>();
 
-// ログイン名は総当たりの標的になり、本人が公開を選んだ名前でもないので、表示名には使わない (#27 のレビュー)。
-const INITIAL_DISPLAY_NAME = "名無しの猫";
+/** ログインでは表示名を決めないので、この名前で作る。ホストの LLM がチャットでご主人に聞いて付け直す (ADR-012) */
+export const INITIAL_DISPLAY_NAME = "名無しの猫";
 
 /**
- * 閲覧者のアバターを返す。まだなければ、デフォルトのプリセットで作ってから返す (#6)。
- * 表示名は「名無しの猫」で作る。ログインを作り直すとき (#25) に、チャットで本人に聞いて決めるように変える。
+ * 閲覧者のアバターを返す。まだなければ、デフォルトのプリセットと「名無しの猫」の表示名で作ってから返す (#6)。
  *
  * @example
  * const avatar = await getOrCreateAvatar(env.DB, viewer.ownerId);
@@ -73,24 +72,27 @@ export const getOrCreateAvatar = async (
   return toMyAvatar(created);
 };
 
-export type UpdatePresetResult =
+/** update_avatar で変えるもの。渡さなかった項目は今の値のまま */
+export type AvatarChanges = { presetId?: string; displayName?: string };
+
+export type UpdateAvatarResult =
   | { ok: true; avatar: MyAvatar }
   | { ok: false; reason: "revision_conflict"; currentRevision: number };
 
 /**
- * 閲覧者のアバターの外見を変える。expectedRevision が保存されている revision と違えば変えない。
- * presetId はマニフェストにあるものを渡す (createPresetIdSchema で確かめる)。
+ * 閲覧者のアバターの外見と表示名を変える。expectedRevision が保存されている revision と違えば変えない。
+ * presetId はマニフェストにあるもの (createPresetIdSchema で確かめる)、displayName は DisplayNameSchema に通したものを渡す。
  *
  * @example
- * const result = await updateAvatarPreset(env.DB, viewer.ownerId, "pink-ribbon", 0);
+ * const result = await updateAvatar(env.DB, viewer.ownerId, { displayName: "みけ" }, 0);
  * if (!result.ok) result.currentRevision; // => 1
  */
-export const updateAvatarPreset = async (
+export const updateAvatar = async (
   db: D1Database,
   ownerId: OwnerId,
-  presetId: string,
+  changes: AvatarChanges,
   expectedRevision: number,
-): Promise<UpdatePresetResult> => {
+): Promise<UpdateAvatarResult> => {
   // 初めての呼び出しが update_avatar でも revision 0 のアバターに対して比べられるよう、先に作っておく。
   const current = await getOrCreateAvatar(db, ownerId);
   if (current.revision !== expectedRevision) {
@@ -102,9 +104,16 @@ export const updateAvatarPreset = async (
   }
   const updated = await db
     .prepare(
-      `UPDATE avatars SET preset_id = ?, revision = revision + 1, updated_at = ? WHERE owner_id = ? AND revision = ? RETURNING ${AVATAR_COLUMNS}`,
+      `UPDATE avatars SET preset_id = COALESCE(?, preset_id), display_name = COALESCE(?, display_name), revision = revision + 1, updated_at = ? WHERE owner_id = ? AND revision = ? RETURNING ${AVATAR_COLUMNS}`,
     )
-    .bind(presetId, new Date().toISOString(), ownerId, expectedRevision)
+    // D1 の bind は undefined を受け付けないので、渡さなかった項目は null にして COALESCE で今の値を残す。
+    .bind(
+      changes.presetId ?? null,
+      changes.displayName ?? null,
+      new Date().toISOString(),
+      ownerId,
+      expectedRevision,
+    )
     .first<AvatarRow>();
   if (updated === null) {
     // 読んだあとにほかの接続が先に変えた。
