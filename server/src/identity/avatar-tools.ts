@@ -81,7 +81,8 @@ export const registerAvatarTools = (
       description:
         "自分のアバターを返す。初めて呼んだときは、デフォルトの外見でアバターを作ってから返す。",
       inputSchema: toolContracts.get_my_avatar.input,
-      outputSchema: toolContracts.get_my_avatar.output,
+      // #9 の試し: ChatGPT と Claude Code は structuredContent があると content をモデルに渡さない。
+      // outputSchema を宣言せず content だけで返すと、content がモデルに届くかを確かめる。
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,
@@ -95,8 +96,12 @@ export const registerAvatarTools = (
     catchUnexpectedFailure("get_my_avatar", async () => {
       const avatar = await getOrCreateAvatar(env.DB, viewer.ownerId);
       return {
-        content: [{ type: "text", text: describeAvatar(avatar) }],
-        structuredContent: avatar,
+        content: [
+          {
+            type: "text",
+            text: `${describeAvatar(avatar)}\n${JSON.stringify(avatar)}`,
+          },
+        ],
       };
     }),
   );
