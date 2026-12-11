@@ -21,7 +21,8 @@ pnpm を使います。npm と yarn は使いません。Cloudflare の操作は
 ```sh
 pnpm install
 pnpm db:migrate:local  # ローカルの D1 にマイグレーションを流す。初めて pnpm dev を起動する前に実行する
-pnpm dev               # server をローカルで起動する。MCP のエンドポイントは /mcp
+pnpm dev               # apps/mcp-app をビルドしてから server をローカルで起動する。MCP のエンドポイントは /mcp
+pnpm build:app         # apps/mcp-app をビルドし直す。pnpm dev の server はビルドし直した App を返す
 pnpm typecheck         # すべてのパッケージの型チェック
 pnpm test              # テストを実行する (packages/contracts の契約テストと、server の会話の案内のテスト)
 pnpm lint              # oxlint で静的解析する

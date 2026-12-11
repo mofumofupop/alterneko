@@ -65,9 +65,10 @@ pnpm install
 
 | コマンド | 内容 |
 | --- | --- |
-| `pnpm dev` | `server` をローカルで起動する (`cf dev`) |
-| `pnpm build` | `server` をビルドする (`cf build`) |
-| `pnpm deploy` | `server` を手でデプロイする (`cf deploy`)。ふだんは Workers Builds がデプロイするので使わない。権限のある人だけ |
+| `pnpm dev` | `apps/mcp-app` をビルドしてから、`server` をローカルで起動する (`cf dev`)。App を変えたら `pnpm build:app` でビルドし直す |
+| `pnpm build` | `apps/mcp-app` をビルドしてから、`server` をビルドする (`cf build`) |
+| `pnpm build:app` | `apps/mcp-app` を 1 つの HTML にビルドする。`server` はこの HTML を App のリソースとして埋め込む (ADR-020) |
+| `pnpm deploy` | `apps/mcp-app` をビルドしてから、`server` を手でデプロイする (`cf deploy`)。ふだんは Workers Builds がデプロイするので使わない。権限のある人だけ |
 | `pnpm db:migrate:local` | ローカルの D1 にマイグレーションを流す |
 | `pnpm db:migrate:remote` | 本番の D1 にマイグレーションを流す。ふだんは Workers Builds が流す。権限のある人だけ |
 | `pnpm db:migrate:preview` | プレビュー用の D1 にマイグレーションを流す。ふだんは Workers Builds が流す。権限のある人だけ |
@@ -131,9 +132,9 @@ Workers Builds の設定は Cloudflare のダッシュボード (Worker の **Se
 | 設定 | 値 |
 | --- | --- |
 | ルートディレクトリ | `/` |
-| ビルドのコマンド | なし (`cf deploy` と `cf previews deploy` がビルドする) |
-| デプロイのコマンド | `pnpm db:migrate:remote && pnpm --filter @alterneko/server exec cf deploy --force` |
-| プレビューのコマンド | `pnpm db:migrate:preview && pnpm --filter @alterneko/server exec cf previews deploy` |
+| ビルドのコマンド | なし (`cf deploy` と `cf previews deploy` が server をビルドする。`apps/mcp-app` のビルドはデプロイとプレビューのコマンドの頭で流す) |
+| デプロイのコマンド | `pnpm --filter @alterneko/mcp-app build && pnpm db:migrate:remote && pnpm --filter @alterneko/server exec cf deploy --force` |
+| プレビューのコマンド | `pnpm --filter @alterneko/mcp-app build && pnpm db:migrate:preview && pnpm --filter @alterneko/server exec cf previews deploy` |
 
 `cf deploy` は、ダッシュボードで変えた Worker の設定が `cloudflare.config.ts` と食い違うと止まります。設定は `cloudflare.config.ts` を正とするので、`--force` を付けてダッシュボードの設定を上書きします。ダッシュボードで設定したシークレットは消えません。
 
