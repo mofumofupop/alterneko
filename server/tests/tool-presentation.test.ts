@@ -63,8 +63,7 @@ const listTools = async () => {
 const tools = await listTools();
 
 // ChatGPT は annotations を見て、ツールの呼び出しにご主人の承認や自動審査を挟むかを決める (#13)。
-// get_encounter は期限の切れた出会いを failed に書き換え、アバターを読むツールはアバターがなければ作る。
-// どちらも読んだ時刻から決まる状態を保存するだけで、ご主人に見える状態は変えないので、読むだけに数える。
+// get_encounter、アバターを読むツール、show_discoveries は D1 に書き込むが、読むだけに数える。理由は docs/contracts.md のツールの節にある。
 const READ_ONLY = [
   "get_avatar_options",
   "get_my_avatar",
