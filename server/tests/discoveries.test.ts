@@ -30,6 +30,7 @@ const setup = () => {
   };
 
   // second が先に待ち、あとから入った first から交互に texts を送る (#50)。最後の 1 通を end にして completed にする。
+  // 短い会話でも終えられるよう、通数の下限がない unsafe で終える (ADR-024)。
   const converse = async (
     first: AvatarId,
     second: AvatarId,
@@ -43,7 +44,11 @@ const setup = () => {
         db,
         index % 2 === 0 ? first : second,
         encounterId,
-        { text: messageText(text), end: index === texts.length - 1 },
+        {
+          text: messageText(text),
+          end: index === texts.length - 1,
+          endReason: "unsafe",
+        },
       );
       expect(result.ok).toBe(true);
     }

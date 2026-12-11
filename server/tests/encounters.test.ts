@@ -1,6 +1,9 @@
 import { type EncounterId, OwnerIdSchema } from "@alterneko/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MESSAGE_LIMIT } from "../src/conversation/limits.ts";
+import {
+  EARLY_END_FROM_SEQUENCE,
+  MESSAGE_LIMIT,
+} from "../src/conversation/limits.ts";
 import {
   CONVERSATION_IDLE_SECONDS,
   CONVERSATION_TIMEOUT_SECONDS,
@@ -9,6 +12,7 @@ import {
   startEncounter,
   WAITING_TIMEOUT_SECONDS,
 } from "../src/encounters/encounters.ts";
+import type { EndReason } from "../src/encounters/message-rules.ts";
 import { getOrCreateAvatar } from "../src/identity/avatars.ts";
 import { createInMemoryD1 } from "./support/in-memory-d1.ts";
 import { messageText } from "./support/messages.ts";
@@ -194,18 +198,30 @@ describe("sendEncounterMessage", () => {
     // bob が先に待ち、あとから入った alice が 1 通目を送る (#50)。
     const { encounterId } = await start(db, bob);
     await start(db, alice);
-    const send = (author: typeof alice, label: string, end = false) =>
+    const send = (
+      author: typeof alice,
+      label: string,
+      end = false,
+      endReason: EndReason = "exhausted",
+    ) =>
       sendEncounterMessage(db, author, encounterId, {
         text: messageText(label),
         end,
+        endReason,
       });
+    // 3 通交わして、次に alice が 4 通目を送る番にする。
+    const exchangeThree = async () => {
+      await send(alice, "1 通目");
+      await send(bob, "2 通目");
+      await send(alice, "3 通目");
+    };
     const moves = () =>
       sqlite
         .prepare(
           "SELECT sequence, move, ends_conversation FROM events ORDER BY sequence",
         )
         .all();
-    return { db, sqlite, alice, bob, encounterId, send, moves };
+    return { db, sqlite, alice, bob, encounterId, send, moves, exchangeThree };
   };
 
   it("あとから入った人が 1 通目を送ると保存され、会話は続く", async () => {
@@ -291,9 +307,9 @@ describe("sendEncounterMessage", () => {
     });
   });
 
-  it("end を true にして送ると、途中でも completed になる", async () => {
-    const { alice, bob, send } = await pair();
-    await send(alice, "1 通目");
+  it(`${EARLY_END_FROM_SEQUENCE} 通目で end を true にして送ると、途中でも completed になる`, async () => {
+    const { bob, send, exchangeThree } = await pair();
+    await exchangeThree();
 
     const result = await send(bob, "ここで終える", true);
 
@@ -302,15 +318,39 @@ describe("sendEncounterMessage", () => {
   });
 
   it("end で早く終えた発言には、操作ではなく last を記録する", async () => {
-    const { alice, bob, send, moves } = await pair();
-    await send(alice, "1 通目");
+    const { bob, send, moves, exchangeThree } = await pair();
+    await exchangeThree();
 
     await send(bob, "ここで終える", true);
 
-    expect(moves()).toEqual([
-      { sequence: 1, move: "first", ends_conversation: 0 },
-      { sequence: 2, move: "last", ends_conversation: 1 },
-    ]);
+    expect(moves().at(-1)).toEqual({
+      sequence: 4,
+      move: "last",
+      ends_conversation: 1,
+    });
+  });
+
+  it(`${EARLY_END_FROM_SEQUENCE} 通目より前の end は invalid_input にし、保存しない (ADR-024)`, async () => {
+    const { db, alice, bob, encounterId, send } = await pair();
+    await send(alice, "1 通目");
+    await send(bob, "2 通目");
+
+    const result = await send(alice, "ここで終える", true);
+
+    expect(result).toMatchObject({ ok: false, reason: "invalid_input" });
+    expect(await get(db, alice, encounterId)).toMatchObject({
+      status: "active",
+      turnCount: 2,
+    });
+  });
+
+  it(`endReason が unsafe なら、${EARLY_END_FROM_SEQUENCE} 通目より前でも終えられる`, async () => {
+    const { alice, bob, send } = await pair();
+    await send(alice, "1 通目");
+
+    const result = await send(bob, "秘密は話さない", true, "unsafe");
+
+    expect(result).toMatchObject({ ok: true, ended: true });
   });
 
   it("1 通目の end は無視し、会話を続ける", async () => {

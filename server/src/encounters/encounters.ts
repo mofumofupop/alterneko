@@ -10,7 +10,7 @@ import {
   moveForSequence,
   speakerSeat,
 } from "./turns.ts";
-import { findMessageViolation } from "./message-rules.ts";
+import { type EndReason, findMessageViolation } from "./message-rules.ts";
 
 /** 相手が見つからないまま waiting でいられる秒数。過ぎたら failed (no_partner) にする (ADR-016) */
 export const WAITING_TIMEOUT_SECONDS = 90;
@@ -259,17 +259,22 @@ export const getEncounter = (
 
 /**
  * 閲覧者の番の発言を 1 通保存する。sequence と createdAt はサーバーが付け、操作は sequence から決める (ADR-009)。
- * 最後の 1 通 (MESSAGE_LIMIT 通目) か、2 通目以降で end が true の発言で出会いを completed にする。1 通目の end は無視する。
+ * 最後の 1 通 (MESSAGE_LIMIT 通目) か、end が true の発言で出会いを completed にする。1 通目の end は無視する。
+ * EARLY_END_FROM_SEQUENCE 通目より前の end は、endReason が unsafe でなければ invalid_input にする (ADR-024)。
  *
  * @example
- * const result = await sendEncounterMessage(env.DB, avatarId, encounterId, { text: "…", end: false });
+ * const result = await sendEncounterMessage(env.DB, avatarId, encounterId, { text: "…", end: false, endReason: "exhausted" });
  * if (!result.ok) return failWith({ code: result.reason, message: "…" });
  */
 export const sendEncounterMessage = async (
   db: D1Database,
   avatarId: AvatarId,
   encounterId: EncounterId,
-  { text, end }: { text: string; end: boolean },
+  {
+    text,
+    end,
+    endReason = "exhausted",
+  }: { text: string; end: boolean; endReason?: EndReason },
 ) => {
   const now = new Date();
   const before = await readConversation(db, encounterId, avatarId, now);
@@ -283,7 +288,7 @@ export const sendEncounterMessage = async (
   if (speakerSeat(sequence) !== before.viewerSeat) {
     return { ok: false, reason: "not_your_turn" } as const;
   }
-  const violation = findMessageViolation({ text });
+  const violation = findMessageViolation({ text, sequence, end, endReason });
   if (violation !== undefined) {
     return { ok: false, reason: "invalid_input", message: violation } as const;
   }

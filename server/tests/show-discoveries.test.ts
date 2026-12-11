@@ -50,7 +50,9 @@ const setup = () => {
     });
     await sendEncounterMessage(db, second, summary.encounterId, {
       text: messageText("またね"),
+      // 2 通で終えられるよう、通数の下限がない unsafe で終える (ADR-024)。
       end: true,
+      endReason: "unsafe",
     });
     vi.setSystemTime(new Date(Date.now() + 60 * 1000));
     return summary.encounterId;
