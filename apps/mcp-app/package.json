@@ -8,9 +8,12 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@alterneko/contracts": "workspace:*"
+    "@alterneko/contracts": "workspace:*",
+    "three": "0.187.0"
   },
   "devDependencies": {
+    "@pixiv/three-vrm": "3.6.1",
+    "@types/three": "0.187.0",
     "vite": "8.4.2",
     "vite-plugin-singlefile": "2.3.4"
   }
