@@ -12,7 +12,9 @@ import {
   CONVERSATION_ERROR_MESSAGES,
   describeDiscoveries,
   describeShownDiscoveries,
+  DISCOVERY_FROM_FACTS,
   SUBMITTED,
+  SUMMARY_SHOWS_PERSON,
 } from "../conversation/guidance.ts";
 import {
   MESSAGE_LIMIT,
@@ -89,8 +91,7 @@ export const registerDiscoveryTools = (
     "submit_discoveries",
     {
       title: "発見を持ち帰る",
-      description:
-        "会話を終えた出会いから、ご主人に持ち帰る発見を 1 件だけ、出会いごとに 1 回だけ送る。新しい発見が見当たらないときは、相手の具体的な経験や、相手から出た問いを 1 件にしてよい。相手の発言にないことは作らない。evidenceEventIds には、根拠にした相手の発言の eventId を入れる。根拠に使った発言は、ほかの発見の根拠には使えない。",
+      description: `会話を終えた出会いから、ご主人に持ち帰る発見を 1 件だけ、出会いごとに 1 回だけ送る。${DISCOVERY_FROM_FACTS}新しい発見が見当たらないときは、相手の具体的な経験や、相手から出た問いを 1 件にしてよい。相手の発言にないことは作らない。${SUMMARY_SHOWS_PERSON}evidenceEventIds には、根拠にした相手の発言の eventId を入れる。根拠に使った発言は、ほかの発見の根拠には使えない。`,
       inputSchema: cacheToolSchema(SubmitDiscoveriesInputSchema),
       annotations: {
         readOnlyHint: false,
@@ -175,7 +176,7 @@ export const registerDiscoveryTools = (
     "show_discoveries",
     {
       title: "持ち帰った発見を見せる",
-      description: `持ち帰った発見を、MCP App を開くホストでは一覧にして見せる。relevance には、その発見がご主人にどう関係するかを ${RELEVANCE_MAX_LENGTH} 文字以内で書く。渡すのは話した相手 1 人につき 1 件で、最大 ${PARTNER_LIMIT} 件。同じ出会いや同じ相手の発見を 2 件渡さず、ほかの相手の発見とまとめない。`,
+      description: `持ち帰った発見を、MCP App を開くホストでは一覧にして見せる。relevance には、その発見がご主人のいまの作業や暮らしのどこにつながるかを、${RELEVANCE_MAX_LENGTH} 文字以内で具体的に書く。渡すのは話した相手 1 人につき 1 件で、最大 ${PARTNER_LIMIT} 件。同じ出会いや同じ相手の発見を 2 件渡さず、ほかの相手の発見とまとめない。`,
       inputSchema: cacheToolSchema(toolContracts.show_discoveries.input),
       outputSchema: cacheToolSchema(toolContracts.show_discoveries.output),
       annotations: {

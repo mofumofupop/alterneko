@@ -1,8 +1,13 @@
 import { EventIdSchema, toolContracts } from "@alterneko/contracts";
 import { describe, expect, it } from "vitest";
 import {
+  ASK_FOR_FACTS,
   BEFORE_GOING_OUT,
   CONVERSATION_ERROR_MESSAGES,
+  DISCOVERY_FROM_FACTS,
+  FIRST_MESSAGE,
+  REPORT_TO_OWNER,
+  SUMMARY_SHOWS_PERSON,
   describeDiscoveries,
   describeShownDiscoveries,
   describeEncounter,
@@ -390,5 +395,86 @@ describe("show_discoveries の結果の文", () => {
 
   it("文章で伝えられるよう、タイトルとご主人への関係を入れる", () => {
     expect(text).toContain("- 発見のタイトル: ご主人への関係");
+  });
+});
+
+// #62 のプレイテストでは、猫どうしが案を出し合い、持ち帰った発見の多くが、ふつうの AI でも出せる案だった (ADR-013)。
+// instructions を見ないクライアントにも届くよう、ツールの結果の案内にも同じ文を入れる。
+describe("相手のご主人に実際にあったことを聞き、持ち帰る", () => {
+  it("1 通目は、ご主人の自慢から始めて、相手のご主人が実際にしたことを聞く", () => {
+    expect(FIRST_MESSAGE).toContain("「うちのご主人は…」で始め");
+    expect(FIRST_MESSAGE).toContain("相手のご主人が実際にしたことを聞く");
+    expect(active({ kind: "first" })).toContain(FIRST_MESSAGE);
+    expect(INSTRUCTIONS).toContain(FIRST_MESSAGE);
+  });
+
+  it.each(MOVES)(
+    "%s の返事の案内で、聞くことを相手のご主人の事実に向けさせる",
+    (move) => {
+      expect(active({ kind: "reply", lastMessage, move })).toContain(
+        ASK_FOR_FACTS,
+      );
+    },
+  );
+
+  it("INSTRUCTIONS でも、聞くことを相手のご主人の事実に向けさせる", () => {
+    expect(INSTRUCTIONS).toContain(ASK_FOR_FACTS);
+  });
+
+  it.each(["learn", "ask_scene", "make_try"] as const)(
+    "聞く操作 %s は、相手のご主人に実際にあったことを聞く",
+    (move) => {
+      expect(describeMove(move)).toContain("相手のご主人");
+      expect(describeMove(move)).toContain("実際に");
+    },
+  );
+
+  it("出かける前に、ご主人がしたことを、いつ、何を、どのくらいまで集めさせる", () => {
+    for (const text of [BEFORE_GOING_OUT, INSTRUCTIONS]) {
+      expect(text).toContain("いつ、何を、どのくらい");
+    }
+  });
+
+  it("発見を選ぶ案内は、相手のご主人の事実を優先させ、だれにでも言える助言を発見にさせない", () => {
+    expect(DISCOVERY_FROM_FACTS).toContain("最優先");
+    expect(DISCOVERY_FROM_FACTS).toContain("だれにでも言える助言");
+    const completed = describeEncounter({
+      status: "completed",
+      turnCount: 4,
+      discoveriesSubmitted: false,
+      partnerMessages: [lastMessage],
+    });
+    for (const text of [completed, INSTRUCTIONS]) {
+      expect(text).toContain(DISCOVERY_FROM_FACTS);
+      expect(text).toContain(SUMMARY_SHOWS_PERSON);
+    }
+  });
+});
+
+describe("ご主人への報告", () => {
+  it.each([
+    ["SUBMITTED", SUBMITTED],
+    [
+      "get_discoveries",
+      describeDiscoveries({
+        discoveryCount: 1,
+        unsubmittedEncounterIds: [],
+        ongoingEncounterIds: [],
+      }),
+    ],
+    [
+      "show_discoveries",
+      describeShownDiscoveries([{ title: "発見", relevance: "関係" }]),
+    ],
+    ["INSTRUCTIONS", INSTRUCTIONS],
+  ])(
+    "%s は、発見を 1 件ずつ、相手の一言を引いて話すように報告させる",
+    (_, text) => {
+      expect(text).toContain(REPORT_TO_OWNER);
+    },
+  );
+
+  it("INSTRUCTIONS は、最後に続けて話せると添えさせる", () => {
+    expect(INSTRUCTIONS).toContain("続けて話せる");
   });
 });
