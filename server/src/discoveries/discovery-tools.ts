@@ -21,13 +21,13 @@ import {
 import { getOrCreateAvatar } from "../identity/avatars.ts";
 import type { ToolContext } from "../mcp/tool-context.ts";
 import { failWith, modelOnly } from "../mcp/tool-result.ts";
+import { catchUnexpectedFailure } from "../mcp/unexpected-failure.ts";
 import {
   type DiscoveryListing,
   listDiscoveries,
   submitDiscovery,
 } from "./discoveries.ts";
 import { showDiscoveries } from "./show-discoveries.ts";
-import { catchUnexpectedFailure } from "../mcp/unexpected-failure.ts";
 
 // 会話のツールの引数は contracts に入れず、server の中に置く (ADR-009)。
 // 1 回の出会いから送る発見は必ず 1 件 (ADR-014)。相手の発言は多くても MESSAGE_LIMIT 通より少ない。

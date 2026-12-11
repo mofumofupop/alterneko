@@ -20,6 +20,7 @@ import {
 import { getOrCreateAvatar } from "../identity/avatars.ts";
 import type { ToolContext } from "../mcp/tool-context.ts";
 import { failWith, modelOnly } from "../mcp/tool-result.ts";
+import { catchUnexpectedFailure } from "../mcp/unexpected-failure.ts";
 import {
   type Conversation,
   CONVERSATION_IDLE_SECONDS,
@@ -29,7 +30,6 @@ import {
   WAITING_TIMEOUT_SECONDS,
 } from "./encounters.ts";
 import { nextTurn, partnerMessages } from "./turns.ts";
-import { catchUnexpectedFailure } from "../mcp/unexpected-failure.ts";
 
 // 会話のツールの引数は contracts に入れず、server の中に置く (ADR-009)。
 const SendEncounterMessageInputSchema = z.strictObject({

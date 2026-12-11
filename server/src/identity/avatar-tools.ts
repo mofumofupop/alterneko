@@ -6,9 +6,9 @@ import {
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { ToolContext } from "../mcp/tool-context.ts";
 import { failWith, modelOnly } from "../mcp/tool-result.ts";
+import { catchUnexpectedFailure } from "../mcp/unexpected-failure.ts";
 import { manifest } from "./avatar-manifest.ts";
 import { getOrCreateAvatar, updateAvatarPreset } from "./avatars.ts";
-import { catchUnexpectedFailure } from "../mcp/unexpected-failure.ts";
 
 const presetIdSchema = createPresetIdSchema(manifest);
 
