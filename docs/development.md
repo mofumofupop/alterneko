@@ -72,6 +72,9 @@ pnpm install
 | `pnpm db:migrate:local` | ローカルの D1 にマイグレーションを流す |
 | `pnpm db:migrate:remote` | 本番の D1 にマイグレーションを流す。ふだんは Workers Builds が流す。権限のある人だけ |
 | `pnpm db:migrate:preview` | プレビュー用の D1 にマイグレーションを流す。ふだんは Workers Builds が流す。権限のある人だけ |
+| `pnpm avatars:upload:local` | `assets/avatars/` の `.vrm` と `.vrma` を、ローカルの R2 に入れる |
+| `pnpm avatars:upload:remote` | 同じファイルを本番の R2 に上げる。権限のある人だけ |
+| `pnpm avatars:upload:preview` | 同じファイルをプレビュー用の R2 に上げる。権限のある人だけ |
 | `pnpm typecheck` | すべてのパッケージの型チェック |
 | `pnpm test` | テストを実行する。`packages/contracts` の契約テスト、`server/tests` のテスト、`apps/mcp-app` のテスト (どれも Vitest) |
 | `pnpm lint` | oxlint で静的解析する |
@@ -136,16 +139,29 @@ pnpm exec cf d1 raw <データベースの id> --local --sql "SELECT * FROM avat
 
 本番とプレビュー用の D1 には、Workers Builds がデプロイの前にマイグレーションを流します (次の節)。
 
+## アバターの R2
+
+アバターの `.vrm` と `.vrma` は、リポジトリの `assets/avatars/` に置き、server が静的アセットとして `/avatars/` の下で配っています (ADR-025)。本番のモデルができたら R2 から配る予定で、その準備として R2 のバケットにも同じファイルを置いています (#68、ADR-029)。いまの server は R2 から配らないので、`pnpm dev` を動かすだけなら R2 にファイルを入れなくても困りません。
+
+R2 は server から `env.AVATARS` で使います。バケットの名前は `server/cloudflare-resources.ts` にあります。オブジェクトのキーは、server が配る URL のパスと同じです (例: `avatars/runtime/test-v1.vrm`)。
+
+ローカルの R2 に入れるときは、次のコマンドを使います。ローカルのデータは D1 と同じ `server/.cloudflare/state` に置かれます。
+
+```sh
+pnpm avatars:upload:local
+```
+
+`assets/avatars/` の `.vrm` と `.vrma` を足したり替えたりしたときは、権限のある人が `pnpm avatars:upload:remote` と `pnpm avatars:upload:preview` で本番とプレビュー用の R2 にも上げます。Workers Builds は R2 に上げません。上げるファイルは、静的アセットに写すファイルと同じく `server/scripts/served-avatars.ts` で決めています。
 ## デプロイ
 
 server は Cloudflare の Workers Builds が GitHub の push を受けてデプロイします。手でデプロイする必要はありません。
 
-| ブランチ | 行き先 | 使う D1 と KV |
+| ブランチ | 行き先 | 使う D1、KV、R2 |
 | --- | --- | --- |
-| `main` | 本番。`https://alterneko.mfmf.moe` | `alterneko`、`alterneko-oauth` |
-| それ以外 | ブランチごとのプレビュー。`<ブランチ名>-alterneko.<サブドメイン>.workers.dev` | `alterneko-preview`、`alterneko-oauth-preview` (プレビューすべてで共有する) |
+| `main` | 本番。`https://alterneko.mfmf.moe` | `alterneko`、`alterneko-oauth`、`alterneko-avatars` |
+| それ以外 | ブランチごとのプレビュー。`<ブランチ名>-alterneko.<サブドメイン>.workers.dev` | `alterneko-preview`、`alterneko-oauth-preview`、`alterneko-avatars-preview` (プレビューすべてで共有する) |
 
-プレビューは本番の D1 と KV を受け継がないので、本番のデータには触りません。プレビュー用の D1 と KV の id は、本番のものと一緒に `server/cloudflare-resources.ts` にあり、`cloudflare.config.ts` がプレビューのときにこちらを選びます。
+プレビューは本番の D1、KV、R2 を受け継がないので、本番のデータには触りません。プレビュー用の D1 と KV の id と R2 のバケットの名前は、本番のものと一緒に `server/cloudflare-resources.ts` にあり、`cloudflare.config.ts` がプレビューのときにこちらを選びます。
 
 Workers Builds の設定は Cloudflare のダッシュボード (Worker の **Settings** > **Build**) にあり、リポジトリには入っていません。
 
