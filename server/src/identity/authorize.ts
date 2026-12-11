@@ -8,6 +8,7 @@ import {
 } from "@cloudflare/workers-oauth-provider";
 import { Hono } from "hono";
 import * as z from "zod/v4";
+import { ICON_PATH } from "../mcp/server-info.ts";
 import { type GrantMetadata, grantUserId } from "./grants.ts";
 import { redeemShareCode, ShareCodeSchema } from "./share-codes.ts";
 import { createUser } from "./users.ts";
@@ -33,6 +34,7 @@ const page = (title: string, body: string) => `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escape(title)}</title>
+<link rel="icon" type="image/png" href="${ICON_PATH}">
 <style>
   body { font-family: system-ui, sans-serif; max-width: 28rem; margin: 3rem auto; padding: 0 1rem; line-height: 1.6; }
   label { display: block; margin-top: 1rem; }
