@@ -24,7 +24,7 @@ context.md の 3-3 の構成案に合わせて、リポジトリを Task Force A
 │   ├── fixtures/
 │   └── tests/
 ├── assets/
-│   ├── avatars/           # source/ (.vroid、コミットしない)、runtime/ (.vrm)
+│   ├── avatars/           # source/ (.vroid、コミットしない)、runtime/ (.vrm)、motions/ (.vrma)。server が /avatars/ で配る (ADR-025)
 │   └── brand/             # ロゴなど
 └── docs/
 ```

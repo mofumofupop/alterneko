@@ -10,7 +10,7 @@
 ├── server/                # B: MCP サーバー (Cloudflare Worker)。エンドポイントは /mcp
 ├── packages/contracts/    # C: A と B が共通で使う型、zod のスキーマ、fixture、契約テスト
 ├── assets/
-│   ├── avatars/           # アバターのアセット (.vrm)。.vroid はコミットしない
+│   ├── avatars/           # 自前のアバターの .vrm と .vrma。server が /avatars/ で配る。.vroid はコミットしない
 │   └── brand/             # ロゴなど
 ├── docs/                  # 共有コンテキスト、決定の記録
 ├── .github/               # CI、Issue と PR のテンプレート
