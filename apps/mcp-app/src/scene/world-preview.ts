@@ -1,10 +1,11 @@
 // ワールドを確かめるための開発用のページ (#51)。本番の App (main.ts) からは読まない。
-// クエリ: partners=0〜5、width=舞台の幅、
+// クエリ: partners=0〜5、width=舞台の幅、theme=light か dark、
 // vrm=VRM の URL (例: /.local/sample-vrm1.vrm。コミットしないローカルのサンプルを指す)
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils, type VRM } from "@pixiv/three-vrm";
 import { createWorld, type Spot } from "./world.ts";
+import type { WorldTheme } from "./world-look.ts";
 
 const params = new URLSearchParams(location.search);
 const partnerCount = Math.max(
@@ -13,6 +14,7 @@ const partnerCount = Math.max(
 );
 const stageWidth = Number(params.get("width") ?? 720);
 const vrmUrl = params.get("vrm");
+let theme: WorldTheme = params.get("theme") === "dark" ? "dark" : "light";
 
 function element<T extends HTMLElement>(id: string) {
   const found = document.getElementById(id);
@@ -23,6 +25,8 @@ function element<T extends HTMLElement>(id: string) {
 const stage = element<HTMLDivElement>("stage");
 const stats = element<HTMLDivElement>("stats");
 stage.style.width = `${stageWidth}px`;
+
+let onThemeChange: (next: WorldTheme) => void = () => {};
 
 function setupControls() {
   const partnersInput = element<HTMLInputElement>("partners");
@@ -39,6 +43,16 @@ function setupControls() {
     location.search = next.toString();
   };
   partnersInput.addEventListener("change", reload);
+  // テーマは作り直さずに切り替え、setTheme を確かめる
+  const themeInput = element<HTMLSelectElement>("theme");
+  themeInput.value = theme;
+  themeInput.addEventListener("change", () => {
+    theme = themeInput.value === "dark" ? "dark" : "light";
+    onThemeChange(theme);
+    const next = new URL(location.href);
+    next.searchParams.set("theme", theme);
+    history.replaceState(null, "", next);
+  });
   widthInput.addEventListener("change", reload);
 }
 
@@ -100,7 +114,8 @@ async function main() {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera();
-  const world = createWorld(scene);
+  const world = createWorld(scene, theme);
+  onThemeChange = (next) => world.setTheme(next);
   const spots: Spot[] = [world.viewerSpot, ...world.partnerSpots(partnerCount)];
 
   const actors: THREE.Object3D[] = [];

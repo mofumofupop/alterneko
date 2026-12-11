@@ -1,10 +1,11 @@
 import * as THREE from "three";
 import { createWorld, type World } from "./world.ts";
+import type { WorldTheme } from "./world-look.ts";
 
 export type Stage = {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
-  /** 地面と空、猫の立つ場所、カメラの決め方を持つワールド (#51、ADR-026) */
+  /** 舞台と背景、猫の立つ場所、カメラの決め方を持つワールド */
   world: World;
   /** 毎フレーム呼ぶ処理を足す */
   onFrame: (callback: (delta: number) => void) => void;
@@ -29,6 +30,7 @@ export const canUseWebGL = () => {
 export const createStage = (
   container: HTMLElement,
   partnerCount: number,
+  theme: WorldTheme,
 ): Stage => {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -40,7 +42,7 @@ export const createStage = (
   // 猫の視線の先。カメラ (ご主人) を見る
   scene.add(camera);
 
-  const world = createWorld(scene);
+  const world = createWorld(scene, theme);
 
   const resize = () => {
     const { clientWidth: width, clientHeight: height } = container;

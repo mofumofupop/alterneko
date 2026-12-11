@@ -98,7 +98,8 @@ const showStage = (collection: DiscoveryCollection) => {
   );
   // いまは最初の相手 1 体だけを描く (#46)。2 体目以降は一覧の場面で扱う
   const partners = collection.discoveries.slice(0, 1);
-  const currentStage = createStage(stageElement, partners.length);
+  // ライトとダークの切り替えは、App の画面のテーマと合わせて別の作業でする。いまはライトだけを出す
+  const currentStage = createStage(stageElement, partners.length, "light");
   stage = currentStage;
   const { world } = currentStage;
 
