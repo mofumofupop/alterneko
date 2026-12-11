@@ -300,27 +300,27 @@ const readProgress = (db: D1Database, encounterId: EncounterId) =>
     .first<{ status: string; event_count: number }>();
 
 /**
- * 閲覧者が参加している出会いを、相手を探しているあいだと相手の番のあいだは、状態が変わるまで最長 LONG_POLL_SECONDS 秒待ってから返す (ADR-027)。
- * ない出会いや、ほかの人の出会いなら、待たずに null を返す。sleep はテストで時間を進めるために差し替える。
- * Workers の無料プランの CPU の上限は呼び出し 1 回ごとにかかるので、会話全体を読むのは最初と最後だけにし、
+ * 読んだ会話が、相手を探しているところか相手の番なら、状態が変わるまで最長 LONG_POLL_SECONDS 秒待ってから読み直して返す (ADR-027)。
+ * 自分の番や終わった会話は、待たずにそのまま返す。sleep はテストで時間を進めるために差し替える。
+ * Workers の無料プランの CPU の上限は呼び出し 1 回ごとにかかるので、会話全体を読み直すのは最後の 1 回だけにし、
  * 待つあいだは状態と発言の数だけを確かめる。
  *
  * @example
- * const conversation = await waitForEncounter(env.DB, avatar.avatarId, encounterId);
+ * const conversation = await waitForProgress(env.DB, avatar.avatarId, await startEncounter(env.DB, avatar.avatarId));
  */
-export const waitForEncounter = async (
+export const waitForProgress = async (
   db: D1Database,
   avatarId: AvatarId,
-  encounterId: EncounterId,
+  conversation: Conversation,
   {
     sleep = realSleep,
   }: { sleep?: (milliseconds: number) => Promise<void> } = {},
 ) => {
-  const deadline = Date.now() + LONG_POLL_SECONDS * 1000;
-  const first = await getEncounter(db, avatarId, encounterId);
-  if (first === null || !isWaitingForOthers(first)) {
-    return first;
+  if (!isWaitingForOthers(conversation)) {
+    return conversation;
   }
+  const { encounterId } = conversation.summary;
+  const deadline = Date.now() + LONG_POLL_SECONDS * 1000;
   for (;;) {
     const remaining = deadline - Date.now();
     if (remaining <= 0) {
@@ -330,13 +330,18 @@ export const waitForEncounter = async (
     const progress = await readProgress(db, encounterId);
     if (
       progress === null ||
-      progress.status !== first.summary.status ||
-      progress.event_count !== first.events.length
+      progress.status !== conversation.summary.status ||
+      progress.event_count !== conversation.events.length
     ) {
       break;
     }
   }
-  return getEncounter(db, avatarId, encounterId);
+  const latest = await getEncounter(db, avatarId, encounterId);
+  // 参加している出会いの行は消さないので、読んだ会話が読み直せないなら DB が壊れている。
+  if (latest === null) {
+    throw new Error(`出会い ${encounterId} を読み直せない`);
+  }
+  return latest;
 };
 
 /**

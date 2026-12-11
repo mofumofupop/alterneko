@@ -26,10 +26,11 @@ import { catchUnexpectedFailure } from "../mcp/unexpected-failure.ts";
 import {
   type Conversation,
   CONVERSATION_IDLE_SECONDS,
+  getEncounter,
   sendEncounterMessage,
   startEncounter,
   WAITING_TIMEOUT_SECONDS,
-  waitForEncounter,
+  waitForProgress,
 } from "./encounters.ts";
 import { END_REASONS } from "./message-rules.ts";
 import { nextTurn, partnerMessages } from "./turns.ts";
@@ -182,14 +183,16 @@ export const registerEncounterTools = (
     },
     catchUnexpectedFailure("get_encounter", async ({ encounterId }) => {
       const avatar = await getOrCreateAvatar(env.DB, viewer.ownerId);
-      const conversation = await waitForEncounter(
+      const conversation = await getEncounter(
         env.DB,
         avatar.avatarId,
         encounterId,
       );
       return conversation === null
         ? notFound(encounterId)
-        : encounterResult(conversation);
+        : encounterResult(
+            await waitForProgress(env.DB, avatar.avatarId, conversation),
+          );
     }),
   );
 

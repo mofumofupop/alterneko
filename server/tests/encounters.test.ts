@@ -12,7 +12,7 @@ import {
   sendEncounterMessage,
   startEncounter,
   WAITING_TIMEOUT_SECONDS,
-  waitForEncounter,
+  waitForProgress,
 } from "../src/encounters/encounters.ts";
 import type { EndReason } from "../src/encounters/message-rules.ts";
 import { getOrCreateAvatar } from "../src/identity/avatars.ts";
@@ -485,7 +485,7 @@ describe("sendEncounterMessage", () => {
 });
 
 // ホストの LLM は自分で 10 秒待てず、呼び直しの途中で止まることもあるので、サーバーで待ってから返す (#50)。
-describe("waitForEncounter", () => {
+describe("waitForProgress", () => {
   const LONG_POLL_MS = LONG_POLL_SECONDS * 1000;
 
   const pairForWait = async () => {
@@ -498,6 +498,12 @@ describe("waitForEncounter", () => {
   };
 
   // 待つあいだに経った時間だけ時計を進める。onSleep で、待っているあいだに相手がしたことを再現する。
+  const read = async (
+    db: D1Database,
+    avatarId: Parameters<typeof getEncounter>[1],
+    encounterId: EncounterId,
+  ) => (await getEncounter(db, avatarId, encounterId))!;
+
   const fakeSleep = (onSleep?: (calls: number) => Promise<void>) => {
     const sleep = vi.fn(async (ms: number) => {
       advanceSeconds(ms / 1000);
@@ -510,9 +516,14 @@ describe("waitForEncounter", () => {
     const { db, alice, encounterId } = await pairForWait();
     const sleep = fakeSleep();
 
-    const conversation = await waitForEncounter(db, alice, encounterId, {
-      sleep,
-    });
+    const conversation = await waitForProgress(
+      db,
+      alice,
+      await read(db, alice, encounterId),
+      {
+        sleep,
+      },
+    );
 
     expect(conversation?.summary.status).toBe("active");
     expect(sleep).not.toHaveBeenCalled();
@@ -529,9 +540,14 @@ describe("waitForEncounter", () => {
       }
     });
 
-    const conversation = await waitForEncounter(db, bob, encounterId, {
-      sleep,
-    });
+    const conversation = await waitForProgress(
+      db,
+      bob,
+      await read(db, bob, encounterId),
+      {
+        sleep,
+      },
+    );
 
     expect(conversation?.summary.turnCount).toBe(1);
     expect(sleep).toHaveBeenCalledTimes(2);
@@ -542,9 +558,14 @@ describe("waitForEncounter", () => {
     const sleep = fakeSleep();
     const startedAt = Date.now();
 
-    const conversation = await waitForEncounter(db, bob, encounterId, {
-      sleep,
-    });
+    const conversation = await waitForProgress(
+      db,
+      bob,
+      await read(db, bob, encounterId),
+      {
+        sleep,
+      },
+    );
 
     expect(conversation?.summary).toMatchObject({
       status: "active",
@@ -559,7 +580,7 @@ describe("waitForEncounter", () => {
     const batch = vi.spyOn(db, "batch");
     const sleep = fakeSleep();
 
-    await waitForEncounter(db, bob, encounterId, { sleep });
+    await waitForProgress(db, bob, await read(db, bob, encounterId), { sleep });
 
     expect(sleep.mock.calls.length).toBeGreaterThan(2);
     expect(batch).toHaveBeenCalledTimes(2);
@@ -576,23 +597,15 @@ describe("waitForEncounter", () => {
       }
     });
 
-    const conversation = await waitForEncounter(db, bob, encounterId, {
-      sleep,
-    });
+    const conversation = await waitForProgress(
+      db,
+      bob,
+      await read(db, bob, encounterId),
+      {
+        sleep,
+      },
+    );
 
     expect(conversation?.summary.status).toBe("active");
-  });
-
-  it("ない出会いには、待たずに null を返す", async () => {
-    const { db, createAvatar } = setup();
-    const alice = await createAvatar("alice");
-    const sleep = fakeSleep();
-
-    expect(
-      await waitForEncounter(db, alice, "enc_missing" as EncounterId, {
-        sleep,
-      }),
-    ).toBeNull();
-    expect(sleep).not.toHaveBeenCalled();
   });
 });
