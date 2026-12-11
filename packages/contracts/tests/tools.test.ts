@@ -158,6 +158,46 @@ describe("ツールの引数", () => {
     expect(input.safeParse({ items: items.slice(0, 5) }).success).toBe(true);
     expect(input.safeParse({ items }).success).toBe(false);
   });
+
+  it.each([
+    { name: "外見だけ", args: { presetId: "pink-ribbon" }, success: true },
+    { name: "表示名だけ", args: { displayName: "みけ" }, success: true },
+    {
+      name: "外見と表示名",
+      args: { presetId: "pink-ribbon", displayName: "みけ" },
+      success: true,
+    },
+    { name: "どちらもない", args: {}, success: false },
+  ])("update_avatar で変えるものが $name の引数", ({ args, success }) => {
+    const result = toolContracts.update_avatar.input.safeParse({
+      ...args,
+      expectedRevision: 0,
+    });
+    expect(result.success).toBe(success);
+  });
+
+  // 表示名はほかのユーザーの EncounterSummary に出るので、見えない文字や改行を通さない (PR #40 のレビュー)。
+  it.each([
+    { name: "制御文字", displayName: "み\u0007け" },
+    { name: "改行", displayName: "みけ\n次の行" },
+    { name: "ゼロ幅スペース", displayName: "み​け" },
+    { name: "向きを変える文字", displayName: "‮けみ" },
+    { name: "空白だけ", displayName: "   " },
+  ])("update_avatar の表示名に $name を入れると拒否する", ({ displayName }) => {
+    const result = toolContracts.update_avatar.input.safeParse({
+      displayName,
+      expectedRevision: 0,
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("update_avatar の表示名の前後の空白は落とす", () => {
+    const result = toolContracts.update_avatar.input.parse({
+      displayName: " みけ ",
+      expectedRevision: 0,
+    });
+    expect(result.displayName).toBe("みけ");
+  });
 });
 
 describe("DiscoveryReport", () => {

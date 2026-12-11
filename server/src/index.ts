@@ -1,4 +1,5 @@
 import {
+  type OAuthHelpers,
   OAuthProvider,
   type OAuthResourceContext,
 } from "@cloudflare/workers-oauth-provider";
@@ -10,6 +11,7 @@ import {
   type AuthProps,
   authorizeApp,
 } from "./identity/authorize.ts";
+import { grantIdOfToken } from "./identity/grants.ts";
 import { resolveViewer } from "./identity/viewer.ts";
 import { createAlternekoMcpServer } from "./mcp/server.ts";
 
@@ -25,27 +27,54 @@ const MCP_PATH = "/mcp";
 // 既定の Host と Origin の検証は localhost しか許可しないので、workers.dev のホストが拒否される。
 const mcpApp = createMcpHonoApp({ host: "public" });
 
+/** toAuthInfo が authInfo.extra に入れた OAuthHelpers を取り出す */
+const oauthHelpersOf = (authInfo: AuthInfo | undefined) => {
+  const oauth = authInfo?.extra?.oauth;
+  if (oauth === undefined) {
+    throw new Error("authInfo に OAuthHelpers がない");
+  }
+  return oauth as OAuthHelpers;
+};
+
 const mcpHandler = createMcpHandler(
   (ctx) =>
-    createAlternekoMcpServer({ env, viewer: resolveViewer(ctx.authInfo) }),
+    createAlternekoMcpServer({
+      env,
+      viewer: resolveViewer(ctx.authInfo),
+      oauth: oauthHelpersOf(ctx.authInfo),
+    }),
   {
     responseMode: "json",
   },
 );
 
-/** OAuthProvider が検証したトークンから、MCP の SDK に渡す authInfo を作る */
-const toAuthInfo = (ctx: OAuthResourceContext<AuthProps>): AuthInfo => ({
+/**
+ * OAuthProvider が検証したトークンから、MCP の SDK に渡す authInfo を作る。
+ * createMcpHandler はサーバーを作る関数に authInfo しか渡さないので、接続のツールが使う OAuthHelpers も extra に入れる。
+ */
+const toAuthInfo = (
+  ctx: OAuthResourceContext<AuthProps>,
+  oauth: OAuthHelpers,
+): AuthInfo => ({
   token: ctx.auth.token,
   clientId: ctx.auth.clientId ?? "",
   scopes: ctx.auth.scope,
   expiresAt: ctx.auth.expiresAt,
-  extra: { ownerId: ctx.props.ownerId },
+  extra: {
+    ownerId: ctx.props.ownerId,
+    grantId: grantIdOfToken(ctx.auth.token),
+    oauth,
+  },
 });
 
 mcpApp.all(MCP_PATH, (c) =>
   mcpHandler.fetch(c.req.raw, {
     parsedBody: c.get("parsedBody"),
-    authInfo: toAuthInfo(c.executionCtx as OAuthResourceContext<AuthProps>),
+    // OAuthProvider は /mcp の env にも OAUTH_PROVIDER を足してから渡す。
+    authInfo: toAuthInfo(
+      c.executionCtx as OAuthResourceContext<AuthProps>,
+      (c.env as AuthorizeEnv).OAUTH_PROVIDER,
+    ),
   }),
 );
 

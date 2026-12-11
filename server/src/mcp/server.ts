@@ -4,6 +4,7 @@ import { registerDiscoveriesApp } from "../discoveries/discoveries-app.ts";
 import { registerDiscoveryTools } from "../discoveries/discovery-tools.ts";
 import { registerEncounterTools } from "../encounters/encounter-tools.ts";
 import { registerAvatarTools } from "../identity/avatar-tools.ts";
+import { registerConnectionTools } from "../identity/connection-tools.ts";
 import type { ToolContext } from "./tool-context.ts";
 
 /**
@@ -45,6 +46,7 @@ export const createAlternekoMcpServer = (context: ToolContext) => {
   registerAvatarTools(server, context);
   registerEncounterTools(server, context);
   registerDiscoveryTools(server, context);
+  registerConnectionTools(server, context);
   registerDiscoveriesApp(server);
   return server;
 };

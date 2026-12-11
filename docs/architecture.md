@@ -69,7 +69,7 @@ C は「DB 担当に任せる作業」ではなく、全員で最初に設計し
 - Vite と `vite-plugin-singlefile` (MCP App のビューを 1 つの HTML にする)
 - pnpm workspaces、TypeScript 7、oxlint、oxfmt
 - 保存先: D1 (ADR-010)。OAuth のトークンとグラントは KV
-- 認証: `@cloudflare/workers-oauth-provider` の OAuth。ログインはニックネームとパスワード (ADR-011)
+- 認証: `@cloudflare/workers-oauth-provider` の OAuth。ログインでは何も入力させず、ほかの端末との共有はチャットで出す使い捨てのコードで行う (ADR-011、ADR-012)
 
 候補 (未決):
 

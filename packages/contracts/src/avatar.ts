@@ -4,7 +4,15 @@ import { AvatarIdSchema, OwnerIdSchema } from "./ids.ts";
 /** 外見のプリセットの ID。使える値は AvatarManifest の presets で決める。 */
 export const AvatarPresetIdSchema = z.string().min(1).max(64);
 
-export const DisplayNameSchema = z.string().min(1).max(32);
+/** ほかのユーザーにも見えるので、前後の空白を落とし、制御文字と見えない書式の文字 (Unicode の Cc と Cf) を通さない */
+export const DisplayNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(32)
+  .refine((value) => !/[\p{Cc}\p{Cf}]/u.test(value), {
+    message: "制御文字や見えない文字は使えない",
+  });
 
 /** サーバーだけが持つ。`ownerId` は内部の認証 ID なので、ほかのユーザーや MCP App に渡してはいけない。 */
 export const InternalAvatarSchema = z.strictObject({
