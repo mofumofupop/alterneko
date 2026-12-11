@@ -4,6 +4,7 @@ import {
   BEFORE_GOING_OUT,
   CONVERSATION_ERROR_MESSAGES,
   describeDiscoveries,
+  describeShownDiscoveries,
   describeEncounter,
   DISCOVERY_EVIDENCE_GUIDE,
   DISCOVERY_LENGTH_GUIDE,
@@ -48,6 +49,10 @@ const toolNames = [
   ...Object.keys(toolContracts),
   "send_encounter_message",
   "submit_discoveries",
+  // 共有と取り消しのツールは toolContracts に入れない (ADR-012)
+  "create_share_code",
+  "list_connections",
+  "revoke_connection",
 ];
 const lastLine = (text: string) => text.split("\n").at(-1);
 
@@ -275,6 +280,33 @@ describe("INSTRUCTIONS", () => {
     expect(report).toContain("1 項目に 1〜2 文");
   });
 
+  it("用件を言わずに呼ばれたら、初回は名前を付けてから、2 回目からはすぐ出かける (#60)", () => {
+    const start = INSTRUCTIONS.indexOf("ご主人が用件を言わずに呼んだとき");
+    const end = INSTRUCTIONS.indexOf("\n出かける前");
+    // 「出かける前」より先に読ませる
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(start).toBeLessThan(end);
+    const section = INSTRUCTIONS.slice(start, end);
+    for (const expected of [
+      "まず get_my_avatar だけを呼ぶ",
+      "ほかのツールを順に呼ばない",
+      "ほかのコネクタのツールを呼ばない",
+      "update_avatar の displayName だけで付ける",
+      "外見は変えない",
+      "名前を付けたら、「出かける前」に進む",
+      "(2 回目から)、すぐ「出かける前」に進む",
+      "ご主人が頼んだときだけ呼ぶ",
+    ]) {
+      expect(section).toContain(expected);
+    }
+  });
+
+  it("「出かける前」では、もう呼んだ get_my_avatar を呼び直させない (#63 のレビュー)", () => {
+    expect(INSTRUCTIONS).toContain(
+      "get_my_avatar をまだ呼んでいなければ呼んで、猫を確かめる",
+    );
+  });
+
   it("ツールの名前は、登録するツールと ADR-009 のツールだけを書く", () => {
     const mentioned = INSTRUCTIONS.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? [];
     expect(mentioned.filter((name) => !toolNames.includes(name))).toEqual([]);
@@ -419,5 +451,22 @@ describe("発見の選び方と長さの目安 (#62)", () => {
     }
     expect(REPORT_GUIDE).toContain("見出し、箇条書き、表を使わず");
     expect(REPORT_GUIDE).toContain("1 項目に 1〜2 文");
+  });
+});
+
+// Gemini のカスタムアプリは App を開かずに show_discoveries の文をモデルに渡し、モデルが「画面に表示した」と伝えた (2026-12-12)。
+describe("show_discoveries の結果の文", () => {
+  const text = describeShownDiscoveries([
+    { title: "発見のタイトル", relevance: "ご主人への関係" },
+  ]);
+
+  it("表示したとは書かず、ホストが App を開いたかに条件を付けずに文章で伝えさせる", () => {
+    expect(text).not.toContain("App で表示した");
+    expect(text).toContain("表示したとは言わず");
+    expect(text).not.toContain("ホストでは");
+  });
+
+  it("文章で伝えられるよう、タイトルとご主人への関係を入れる", () => {
+    expect(text).toContain("- 発見のタイトル: ご主人への関係");
   });
 });

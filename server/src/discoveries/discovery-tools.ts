@@ -11,6 +11,7 @@ import * as z from "zod/v4";
 import {
   CONVERSATION_ERROR_MESSAGES,
   describeDiscoveries,
+  describeShownDiscoveries,
   DISCOVERY_EVIDENCE_GUIDE,
   DISCOVERY_LENGTH_GUIDE,
   RELEVANCE_LENGTH_GUIDE,
@@ -176,7 +177,7 @@ export const registerDiscoveryTools = (
     "show_discoveries",
     {
       title: "持ち帰った発見を見せる",
-      description: `持ち帰った発見を MCP App で一覧にして見せる。relevance には、その発見がご主人にどう関係するかを ${RELEVANCE_MAX_LENGTH} 文字以内で書く。${RELEVANCE_LENGTH_GUIDE}渡すのは話した相手 1 人につき 1 件で、最大 ${PARTNER_LIMIT} 件。同じ出会いや同じ相手の発見を 2 件渡さず、ほかの相手の発見とまとめない。`,
+      description: `持ち帰った発見を、MCP App を開くホストでは一覧にして見せる。relevance には、その発見がご主人にどう関係するかを ${RELEVANCE_MAX_LENGTH} 文字以内で書く。${RELEVANCE_LENGTH_GUIDE}渡すのは話した相手 1 人につき 1 件で、最大 ${PARTNER_LIMIT} 件。同じ出会いや同じ相手の発見を 2 件渡さず、ほかの相手の発見とまとめない。`,
       inputSchema: cacheToolSchema(toolContracts.show_discoveries.input),
       outputSchema: cacheToolSchema(toolContracts.show_discoveries.output),
       annotations: {
@@ -197,15 +198,17 @@ export const registerDiscoveryTools = (
         return failWith({ code: result.reason, message: result.message });
       }
       const { discoveries } = result.collection;
-      // App が読むので structuredContent を返す。そのため、この content は Claude Code と ChatGPT ではモデルに届かない (ADR-023)。
-      // モデルが従う必要のある案内はここに書かない。
+      // App が読むので structuredContent を返す。content は App を開かないホストのモデルに向けて書く (ADR-023)。
       return {
         content: [
           {
             type: "text",
-            text: `発見を ${discoveries.length} 件、App で表示した。\n${discoveries
-              .map((discovery) => `- ${discovery.content.title}`)
-              .join("\n")}`,
+            text: describeShownDiscoveries(
+              discoveries.map((discovery) => ({
+                title: discovery.content.title,
+                relevance: discovery.relevance.summary,
+              })),
+            ),
           },
         ],
         structuredContent: result.collection,
