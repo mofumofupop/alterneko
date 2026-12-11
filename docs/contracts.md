@@ -53,6 +53,8 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 ツールの一覧は [ADR-008](decisions/008-app-shows-discoveries.md)、[ADR-009](decisions/009-host-llm-runs-conversation.md)、[ADR-012](decisions/012-zero-input-login.md) にあります。サーバーは `toolContracts` のスキーマを `registerTool` の `inputSchema` と `outputSchema` に渡します。会話のツール (`send_encounter_message` と `submit_discoveries`) と、ほかの端末との接続のツール (`create_share_code`、`list_connections`、`revoke_connection`、[ADR-012](decisions/012-zero-input-login.md)) は例外で、`toolContracts` に入れず、引数のスキーマを server の中に置きます。App が使わないツールなので、B だけで変えられるようにするためです。会話のツールの結果には contracts の型 (`EncounterSummary` と `DiscoveryReport`) を使います。接続のツールは結果のスキーマも server の中に置きます。送れない状態のときに返す `code` は [ADR-009](decisions/009-host-llm-runs-conversation.md) にあります。
 
 - どのツールもホストの LLM だけが呼ぶ。`_meta.ui.visibility` は `["model"]` にする。App はツールを呼ばない
+- どのツールにも、ホストが表示に使う日本語の `title` と、ChatGPT がツールの実行中と実行後に出す `_meta["openai/toolInvocation/invoking"]` と `_meta["openai/toolInvocation/invoked"]` (64 文字まで) を付ける。付けていなかった #13 では、ChatGPT がツールと関係のない名前を出した
+- どのツールにも、annotations の `readOnlyHint`、`destructiveHint`、`openWorldHint` の 3 つを付ける。読むだけのツールは `readOnlyHint`、ほかのユーザーの猫やご主人に見えるものを作るツール (`update_avatar`、`start_encounter`、`send_encounter_message`) は `openWorldHint`、取り消せない操作 (`revoke_connection`) は `destructiveHint` を true にする。ChatGPT はこれを見て、呼び出しにご主人の承認や自動審査を挟むかを決める。`get_encounter` は期限の切れた出会いを failed に書き換え、アバターを読むツールはアバターがなければ作るが、どちらも読んだ時刻から決まる状態を保存するだけで、ご主人に見える状態は変えないので、読むだけのツールとして扱う
 - App を開くのは `show_discoveries` だけで、`_meta.ui.resourceUri` は `DISCOVERIES_APP_URI` (`ui://alterneko/discoveries`)。App は自分を開いたツールの結果だけを読み、ツールの引数は読まない
 - どのツールも `ownerId` を引数に取らない。閲覧者はサーバーが認証の文脈から決める
 - 失敗したときは `isError: true` の結果のテキストに `ContractError` の JSON を入れる。引数がスキーマに合わないときだけは、MCP の SDK が自分の形式でエラーを返す
