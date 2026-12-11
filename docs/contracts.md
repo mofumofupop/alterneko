@@ -55,7 +55,7 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 - どのツールもホストの LLM だけが呼ぶ。`_meta.ui.visibility` は `["model"]` にする。App はツールを呼ばない
 - どのツールにも、ホストが表示に使う日本語の `title` と、ChatGPT がツールの実行中と実行後に出す `_meta["openai/toolInvocation/invoking"]` と `_meta["openai/toolInvocation/invoked"]` (64 文字まで) を付ける。付けていなかった #13 では、ChatGPT がツールと関係のない名前を出した
 - どのツールにも、annotations の `readOnlyHint`、`destructiveHint`、`openWorldHint` の 3 つを付ける。読むだけのツールは `readOnlyHint`、ほかのユーザーの猫やご主人に見えるものを作るツール (`update_avatar`、`start_encounter`、`send_encounter_message`) は `openWorldHint`、取り消せない操作 (`revoke_connection`) は `destructiveHint` を true にする。`create_share_code` は前のコードを使えなくするが、コードは使い捨てで、新しいコードを出せばすむので `destructiveHint` は false にする。ChatGPT はこれを見て、呼び出しにご主人の承認や自動審査を挟むかを決める。次の 3 つは D1 に書き込むが、読むだけのツールとして扱う。ChatGPT の承認を増やさないため
-  - `get_encounter`: 期限の切れた出会いを failed に書き換える。期限の切れたほかの人の出会いも書き換えるが、どれも時刻から決まる状態を先に反映するだけ
+  - `get_encounter`: 読んだ出会いの期限が切れていれば failed に書き換える。時刻から決まる状態を先に反映するだけ
   - アバターを読むツール (`get_my_avatar` など): アバターがなければ作る。ログインのときに作るので、ふだんは書き込まない
   - `show_discoveries`: ホストが書いた `relevance` を発見の行に保存し、前の値を上書きする。保存した `relevance` を読むツールはなく、`show_discoveries` は渡された値で App を表示する。ご主人本人の表示のためだけの値で、ほかのユーザーには見えない
 - App を開くのは `show_discoveries` だけで、`_meta.ui.resourceUri` は `DISCOVERIES_APP_URI` (`ui://alterneko/discoveries`)。App は自分を開いたツールの結果だけを読み、ツールの引数は読まない
