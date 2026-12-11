@@ -1,0 +1,116 @@
+import {
+  ASSET_ORIGIN_META_NAME,
+  DISCOVERIES_APP_URI,
+} from "@alterneko/contracts";
+import { describe, expect, it } from "vitest";
+import {
+  isAvatarAssetPath,
+  serveAvatarAsset,
+} from "../src/assets/avatar-assets.ts";
+import {
+  discoveriesAppContents,
+  injectAssetOrigin,
+} from "../src/discoveries/discoveries-app-resource.ts";
+
+const ORIGIN = "https://alterneko.mfmf.moe";
+
+/** 静的アセットの代わりに、決めた応答を返す */
+const fakeAssets = (response: Response) => ({
+  fetch: async () => response,
+});
+
+const assetRequest = (method = "GET") =>
+  new Request(`${ORIGIN}/avatars/runtime/test-v1.vrm`, { method });
+
+describe("App のリソース", () => {
+  it("connectDomains に、リクエストを受けた server の origin を入れる", () => {
+    const [content] = discoveriesAppContents(
+      "<html><head></head></html>",
+      ORIGIN,
+    );
+    expect(content?.uri).toBe(DISCOVERIES_APP_URI);
+    expect(content?._meta.ui.csp.connectDomains).toEqual([ORIGIN]);
+  });
+
+  it("App の HTML に、同じ origin を contracts の名前の meta で書き込む", () => {
+    const [content] = discoveriesAppContents(
+      "<html><head></head></html>",
+      ORIGIN,
+    );
+    const meta = `<meta name="${ASSET_ORIGIN_META_NAME}" content="${ORIGIN}">`;
+    expect(content?.text).toBe(`<html><head>${meta}</head></html>`);
+  });
+
+  it("head に属性があっても、head の直後に書き込む", () => {
+    const html = injectAssetOrigin(
+      '<html><head lang="ja"><title>x</title></head></html>',
+      ORIGIN,
+    );
+    expect(html).toMatch(
+      /^<html><head lang="ja"><meta name="[^"]+" content="[^"]+"><title>/,
+    );
+  });
+
+  it("head がなければ先頭に書き込む", () => {
+    expect(injectAssetOrigin("<p>x</p>", ORIGIN)).toMatch(
+      /^<meta [^>]+><p>x<\/p>$/,
+    );
+  });
+
+  it("origin の中の引用符を属性の外に出さない", () => {
+    const html = injectAssetOrigin("<head></head>", 'http://x"><script>');
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("&quot;&gt;&lt;script&gt;");
+  });
+});
+
+describe("/avatars/ の配信", () => {
+  it("/avatars/ の下だけを配信の対象にする", () => {
+    expect(isAvatarAssetPath("/avatars/runtime/test-v1.vrm")).toBe(true);
+    expect(isAvatarAssetPath("/avatars/motions/idle.vrma")).toBe(true);
+    expect(isAvatarAssetPath("/mcp")).toBe(false);
+    expect(isAvatarAssetPath("/avatarsx/a.vrm")).toBe(false);
+  });
+
+  it("見つかったファイルに CORS と長いキャッシュを付ける", async () => {
+    const response = await serveAvatarAsset(
+      assetRequest(),
+      fakeAssets(new Response("glb", { status: 200 })),
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(response.headers.get("Cache-Control")).toContain("immutable");
+    expect(response.headers.get("Content-Type")).toBe("model/gltf-binary");
+    expect(await response.text()).toBe("glb");
+  });
+
+  it("見つからないファイルの 404 はキャッシュさせない", async () => {
+    const response = await serveAvatarAsset(
+      assetRequest(),
+      fakeAssets(new Response("not found", { status: 404 })),
+    );
+    expect(response.status).toBe(404);
+    expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+  });
+
+  it("OPTIONS には静的アセットを読まずに CORS のヘッダーで答える", async () => {
+    const response = await serveAvatarAsset(assetRequest("OPTIONS"), {
+      fetch: async () => {
+        throw new Error("読まない");
+      },
+    });
+    expect(response.status).toBe(204);
+    expect(response.headers.get("Access-Control-Allow-Methods")).toContain(
+      "GET",
+    );
+  });
+
+  it("GET と HEAD のほかは 405 で断る", async () => {
+    const response = await serveAvatarAsset(
+      assetRequest("POST"),
+      fakeAssets(new Response("glb")),
+    );
+    expect(response.status).toBe(405);
+  });
+});

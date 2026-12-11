@@ -90,6 +90,21 @@ export type DiscoveryCollection = z.infer<typeof DiscoveryCollectionSchema>;
 /** show_discoveries の `_meta.ui.resourceUri`。A が apps/mcp-app でビルドした HTML をこの URI で返す */
 export const DISCOVERIES_APP_URI = "ui://alterneko/discoveries";
 
+/**
+ * server が App の HTML を返すときに、アセットを配る自分の origin を書き込む `<meta>` の name (ADR-025)。
+ * App は `document.querySelector(`meta[name="${ASSET_ORIGIN_META_NAME}"]`)?.content` で origin を読む。
+ *
+ * @example
+ * <meta name="alterneko-asset-origin" content="https://alterneko.mfmf.moe">
+ */
+export const ASSET_ORIGIN_META_NAME = "alterneko-asset-origin";
+
+/**
+ * server が .vrm と .vrma を配るパスの接頭辞 (ADR-025)。
+ * `assets/avatars/runtime/test-v1.vrm` は `${origin}/avatars/runtime/test-v1.vrm` で取れる。
+ */
+export const AVATAR_ASSET_PATH_PREFIX = "/avatars/";
+
 // どの引数にも ownerId を入れない。閲覧者はサーバーが認証の文脈から決める。
 const NoArgumentsSchema = z.strictObject({});
 
