@@ -394,6 +394,11 @@ crashlytics-build.properties
 # VRoid source files are not for public distribution (docs/context.md)
 *.vroid
 
+# アセットの編集元はコミットしない。入れるのは実行用の .vrm と .vrma だけ (ADR-025)
+*.blend
+*.blend1
+*.fbx
+
 .private/
 CLAUDE.local.md
 AGENTS.local.md

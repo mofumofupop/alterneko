@@ -3,6 +3,7 @@ import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { describe, expect, it } from "vitest";
 import * as z from "zod/v4";
+import { BEFORE_GOING_OUT } from "../src/conversation/guidance.ts";
 import { registerDiscoveryTools } from "../src/discoveries/discovery-tools.ts";
 import { registerEncounterTools } from "../src/encounters/encounter-tools.ts";
 import { registerAvatarTools } from "../src/identity/avatar-tools.ts";
@@ -137,6 +138,27 @@ describe("ツールの結果の返し方", () => {
       revision: 0,
     });
     expect(result.guidance).toContain("表示名がまだ決まっていない");
+  });
+
+  // instructions をモデルに見せないクライアントでも、出かける前にご主人に話題を確かめさせる (#47)。
+  it("get_my_avatar の案内に、猫の名前を聞く案内のあとで、出かける前にご主人に確かめることを書く", async () => {
+    const { callTool } = setup();
+    const unnamed = await callTool("own_mike", "get_my_avatar");
+    expect(
+      unnamed.guidance.indexOf("表示名がまだ決まっていない"),
+    ).toBeGreaterThan(-1);
+    expect(unnamed.guidance.indexOf(BEFORE_GOING_OUT)).toBeGreaterThan(
+      unnamed.guidance.indexOf("表示名がまだ決まっていない"),
+    );
+
+    const updated = await callTool("own_mike", "update_avatar", {
+      displayName: "みけ",
+      expectedRevision: 0,
+    });
+    const named = await callTool("own_mike", "get_my_avatar");
+    expect(named.guidance).toContain(BEFORE_GOING_OUT);
+    // 外見や名前を変えただけのときに、話題の確認を始めさせない (PR #52 のレビュー)。
+    expect(updated.guidance).not.toContain(BEFORE_GOING_OUT);
   });
 
   it("出会いの結果の JSON には、引用の外に出さないよう相手の displayName を入れない", async () => {

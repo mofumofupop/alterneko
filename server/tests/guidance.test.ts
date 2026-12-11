@@ -1,6 +1,7 @@
 import { EventIdSchema, toolContracts } from "@alterneko/contracts";
 import { describe, expect, it } from "vitest";
 import {
+  BEFORE_GOING_OUT,
   CONVERSATION_ERROR_MESSAGES,
   describeDiscoveries,
   describeEncounter,
@@ -282,5 +283,39 @@ describe("相手の猫に話すことは、出かける前にご主人に確か�
 
   it("ESSENTIALS は、ご主人が話してよいと言った範囲に限る", () => {
     expect(ESSENTIALS).toContain("ご主人が話してよいと言った範囲で話す");
+  });
+});
+
+// #47 で、ご主人について話せることのない猫が、ご主人に聞かずに出かけ、「知らない」としか答えられなかった。
+describe("話せることがなければ、出かける前にご主人に聞く", () => {
+  it.each([
+    ["INSTRUCTIONS", INSTRUCTIONS],
+    ["BEFORE_GOING_OUT", BEFORE_GOING_OUT],
+  ])("%s は、出かけずにご主人に話してよいことを聞かせる", (_, text) => {
+    expect(text).toContain(
+      "話せることが見つからなければ、出かけずに、話してよいことを 1〜2 つご主人に聞く",
+    );
+  });
+});
+
+// instructions を見せないクライアントでは BEFORE_GOING_OUT だけを読むので、「任せる」の例外もここに書く (PR #52 のレビュー)。
+it("BEFORE_GOING_OUT にも、ご主人が先に任せると言っていれば話題を聞かずに出かけてよいと書く", () => {
+  expect(BEFORE_GOING_OUT).toContain(
+    "ご主人が先に「任せる」と言っていれば、話題を見せずに出かけてよい",
+  );
+});
+
+// #47 で、相手が「知らない」と答えた直後の ask_scene で、知らないことの場面を聞き直し、1 往復が無駄になった。
+describe("相手が知らないと答えたことは、操作で聞き直さない", () => {
+  it.each(MOVES)("%s の返事の案内に書く", (move) => {
+    expect(active({ kind: "reply", lastMessage, move })).toContain(
+      "相手が「知らない」と答えたことを指すときも、操作はやめずに、相手が話した具体的なことに向けて行う",
+    );
+  });
+
+  it("INSTRUCTIONS にも書く", () => {
+    expect(INSTRUCTIONS).toContain(
+      "相手が「知らない」と答えたことを指すときも、操作はやめずに、相手が話した具体的なことに向けて行う",
+    );
   });
 });

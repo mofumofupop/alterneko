@@ -10,7 +10,7 @@
 ├── server/                # B: MCP サーバー (Cloudflare Worker)。エンドポイントは /mcp
 ├── packages/contracts/    # C: A と B が共通で使う型、zod のスキーマ、fixture、契約テスト
 ├── assets/
-│   ├── avatars/           # アバターのアセット (.vrm)。.vroid はコミットしない
+│   ├── avatars/           # 自前のアバターの .vrm と .vrma。server が /avatars/ で配る。.vroid はコミットしない
 │   └── brand/             # ロゴなど
 ├── docs/                  # 共有コンテキスト、決定の記録
 ├── .github/               # CI、Issue と PR のテンプレート
@@ -96,6 +96,8 @@ pnpm --filter @alterneko/mcp-app build   # dist/index.html を作る
 | `motions=<URL>` / `motions=none` | VRMA (`idle.vrma`、`wave.vrma`、`bow.vrma`) を探すフォルダ / VRMA を読まない |
 
 ビルドした App は、ビルド時の環境変数 `VITE_AVATAR_URL` から VRM と VRMA を取得します。なければ取得せず、猫をシルエットで出します (ADR-024)。
+
+猫を立たせるワールド (`apps/mcp-app/src/scene/world.ts`、#51) は、`pnpm --filter @alterneko/mcp-app dev` で開いた Vite の `/world-preview.html` で確かめられます。このページは開発用で、`pnpm build:app` の HTML には入りません。クエリで相手の猫の数 (`partners=0〜5`) と舞台の幅 (`width`) を変えられます。`vrm=/.local/sample-vrm1.vrm` のように VRM の URL を渡すと、人形の代わりに VRM を立たせます。ローカルのサンプルの VRM は `apps/mcp-app/.local/` などに置き、コミットしません。
 
 設定は `.oxlintrc.json` と `.oxfmtrc.json` にあります。Markdown は oxfmt の対象から外しています。
 
