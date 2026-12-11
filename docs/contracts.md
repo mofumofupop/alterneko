@@ -138,7 +138,6 @@ pnpm test
 ## 決まっていないこと
 
 - `Verification` の `supported` を何をもって付けるか (context.md 6-6)
-- 会話ログの保存期間 (context.md 6-3)
 - `canceled` をどのツールで起こすか (`no_partner` の秒数は [ADR-016](decisions/016-encounter-matching.md)、`timeout` と `conversation_broken` の秒数は [ADR-017](decisions/017-message-turns-and-timeouts.md) で決めた)
 - 「1 回の交流」の区切り。何をもって 5 人を数えるか (ADR-014)
 - マニフェストの実際の中身
