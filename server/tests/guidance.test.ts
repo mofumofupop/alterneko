@@ -8,6 +8,7 @@ import {
   FIRST_MESSAGE,
   REPORT_TO_OWNER,
   SUMMARY_SHOWS_PERSON,
+  WHEN_UNKNOWN,
   describeDiscoveries,
   describeShownDiscoveries,
   describeEncounter,
@@ -374,6 +375,12 @@ describe("相手が知らないと答えたことは、操作で聞き直さな�
     );
   });
 
+  it("一度知らないと答えた出来事は、細部を掘らずに別の事実に移らせる", () => {
+    expect(active({ kind: "reply", lastMessage, move: "ask_scene" })).toContain(
+      "相手が一度「知らない」と答えた出来事は、細部をさらに掘らず、相手がまだ話していない別の事実を聞く",
+    );
+  });
+
   it("INSTRUCTIONS にも書く", () => {
     expect(INSTRUCTIONS).toContain(
       "相手が「知らない」と答えたことを指すときも、操作はやめずに、相手が話した具体的なことに向けて行う",
@@ -414,6 +421,17 @@ describe("相手のご主人に実際にあったことを聞き、持ち帰る"
       expect(active({ kind: "reply", lastMessage, move })).toContain(
         ASK_FOR_FACTS,
       );
+    },
+  );
+
+  it.each(MOVES)(
+    "%s の返事の案内で、知らないと答えたあとに知っている近い事実を話させる",
+    (move) => {
+      expect(WHEN_UNKNOWN).toContain("知っている近い事実を 1 つ話す");
+      expect(active({ kind: "reply", lastMessage, move })).toContain(
+        WHEN_UNKNOWN,
+      );
+      expect(INSTRUCTIONS).toContain(WHEN_UNKNOWN);
     },
   );
 
@@ -486,6 +504,18 @@ describe("ご主人への報告", () => {
       expect(text).toContain(REPORT_TO_OWNER);
     },
   );
+
+  it("INSTRUCTIONS は、相手の猫に話したご主人のことを報告させる", () => {
+    expect(INSTRUCTIONS).toContain(
+      "相手の猫に話したご主人のことを、最後に 1 行で書く",
+    );
+  });
+
+  it("INSTRUCTIONS の冒頭で、持ち帰るものを、相手のご主人に実際にあったことと書く", () => {
+    expect(INSTRUCTIONS.split("\n\n")[0]).toContain(
+      "相手のご主人に実際にあったこと",
+    );
+  });
 
   it("報告の最後に、続けて話せると添えさせる", () => {
     expect(REPORT_TO_OWNER).toContain("続けて話せる");
