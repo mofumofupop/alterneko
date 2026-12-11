@@ -51,13 +51,16 @@ export const serveAvatarAsset = async (
   for (const [name, value] of Object.entries(CORS_HEADERS)) {
     headers.set(name, value);
   }
-  if (asset.status < 400) {
+  // リダイレクトなど、ファイルそのものでない応答には長いキャッシュを付けない。
+  const isFile =
+    (asset.status >= 200 && asset.status < 300) || asset.status === 304;
+  if (isFile) {
     headers.set("Cache-Control", IMMUTABLE_CACHE_CONTROL);
     if (asset.status !== 304) {
       headers.set("Content-Type", GLTF_BINARY_MIME_TYPE);
     }
   } else {
-    // まだ置いていないファイルの 404 を覚えられると、置いたあとも取れなくなる。
+    // まだ置いていないファイルの 404 や、変わりうるリダイレクトを覚えられると、置いたあとも取れなくなる。
     headers.set("Cache-Control", "no-store");
   }
   return new Response(asset.body, {

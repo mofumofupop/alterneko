@@ -51,7 +51,13 @@ describe("App のリソース", () => {
     );
   });
 
-  it("head がなければ先頭に書き込む", () => {
+  it("head がなければ DOCTYPE の直後に書き込む", () => {
+    expect(injectAssetOrigin("<!DOCTYPE html><p>x</p>", ORIGIN)).toMatch(
+      /^<!DOCTYPE html><meta [^>]+><p>x<\/p>$/,
+    );
+  });
+
+  it("head も DOCTYPE もなければ先頭に書き込む", () => {
     expect(injectAssetOrigin("<p>x</p>", ORIGIN)).toMatch(
       /^<meta [^>]+><p>x<\/p>$/,
     );
@@ -92,6 +98,21 @@ describe("/avatars/ の配信", () => {
     expect(response.status).toBe(404);
     expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
     expect(response.headers.get("Cache-Control")).toBe("no-store");
+  });
+
+  it("リダイレクトには長いキャッシュを付けない", async () => {
+    const response = await serveAvatarAsset(
+      assetRequest(),
+      fakeAssets(
+        new Response(null, {
+          status: 307,
+          headers: { Location: "/avatars/runtime/" },
+        }),
+      ),
+    );
+    expect(response.status).toBe(307);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(response.headers.get("Content-Type")).not.toBe("model/gltf-binary");
   });
 
   it("OPTIONS には静的アセットを読まずに CORS のヘッダーで答える", async () => {

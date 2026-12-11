@@ -18,7 +18,8 @@ const escapeHtmlAttribute = (value: string) =>
 
 /**
  * App の HTML に、アセットを配る origin を `<meta>` で書き込む (ADR-025)。
- * `<head>` の直後に入れる。`<head>` がなければ先頭に入れる。
+ * `<head>` の直後に入れる。`<head>` がなければ `<!DOCTYPE>` の直後、それもなければ先頭に入れる。
+ * `<!DOCTYPE>` より前に入れると、ブラウザが quirks mode で描く。
  *
  * @example
  * injectAssetOrigin("<html><head></head></html>", "https://alterneko.mfmf.moe");
@@ -26,11 +27,12 @@ const escapeHtmlAttribute = (value: string) =>
  */
 export const injectAssetOrigin = (html: string, origin: string): string => {
   const meta = `<meta name="${ASSET_ORIGIN_META_NAME}" content="${escapeHtmlAttribute(origin)}">`;
-  const head = /<head(\s[^>]*)?>/i.exec(html);
-  if (head === null) {
+  const anchor =
+    /<head(\s[^>]*)?>/i.exec(html) ?? /^\s*<!doctype[^>]*>/i.exec(html);
+  if (anchor === null) {
     return `${meta}${html}`;
   }
-  const end = head.index + head[0].length;
+  const end = anchor.index + anchor[0].length;
   return `${html.slice(0, end)}${meta}${html.slice(end)}`;
 };
 

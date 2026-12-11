@@ -25,17 +25,21 @@ const SERVED_AVATAR_FILE = /\.(vrm|vrma)$/i;
 const avatarAssets = (): Plugin => ({
   name: "alterneko-avatar-assets",
   config: () => {
-    rmSync(STAGED_ASSETS_DIR, { recursive: true, force: true });
+    // フォルダごと消すと、pnpm dev の最中に別のターミナルで build したとき、dev の /avatars/ が一時的に取れなくなる。
+    // 写し先は消さずに上書きし、元にないファイルだけを消す。
     for (const dir of SERVED_AVATAR_DIRS) {
       const from = join(AVATARS_DIR, dir);
-      if (!existsSync(from)) {
-        continue;
-      }
       const to = join(STAGED_ASSETS_DIR, "avatars", dir);
       mkdirSync(to, { recursive: true });
-      for (const file of readdirSync(from)) {
-        if (SERVED_AVATAR_FILE.test(file)) {
-          cpSync(join(from, file), join(to, file));
+      const served = existsSync(from)
+        ? readdirSync(from).filter((file) => SERVED_AVATAR_FILE.test(file))
+        : [];
+      for (const file of served) {
+        cpSync(join(from, file), join(to, file));
+      }
+      for (const file of readdirSync(to)) {
+        if (!served.includes(file)) {
+          rmSync(join(to, file), { recursive: true, force: true });
         }
       }
     }
