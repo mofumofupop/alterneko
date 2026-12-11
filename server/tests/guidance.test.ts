@@ -9,6 +9,7 @@ import {
   DISCOVERY_EVIDENCE_GUIDE,
   DISCOVERY_LENGTH_GUIDE,
   ESSENTIALS,
+  MEMORY_CONTEXT_GUIDE,
   RELEVANCE_LENGTH_GUIDE,
   REPORT_GUIDE,
   SEND_REMINDER,
@@ -461,7 +462,7 @@ describe("発見の選び方と長さの目安 (#62)", () => {
     expect(INSTRUCTIONS).toContain(expected);
     for (const text of [REPORT_GUIDE, INSTRUCTIONS]) {
       expect(text).toContain(
-        "話した中身を並べ直さず、何の話をしたかを 1 文で書く",
+        "話した中身を並べ直さず、いつ頃のどんな出来事の話をしたかを添えて、1 文で書く",
       );
     }
   });
@@ -485,5 +486,29 @@ describe("show_discoveries の結果の文", () => {
 
   it("文章で伝えられるよう、タイトルとご主人への関係を入れる", () => {
     expect(text).toContain("- 発見のタイトル: ご主人への関係");
+  });
+});
+
+describe("ご主人のことを話すときに、いつ頃のどんな出来事かを添えさせる (#62)", () => {
+  it("初めて触れるときに粗い時期を添え、分からなければ作らない", () => {
+    for (const expected of [
+      "初めて触れるときに、いつ頃のどんな出来事かを先に添える",
+      "日付、場所、人の名前は書かない",
+      "「いつのことかは聞いていない」と言い、作らない",
+      "気持ちや動機の推測には添えない",
+    ]) {
+      expect(MEMORY_CONTEXT_GUIDE).toContain(expected);
+    }
+  });
+
+  it("INSTRUCTIONS を読まないクライアントにも、出かけるときに届く", () => {
+    expect(INSTRUCTIONS).toContain(MEMORY_CONTEXT_GUIDE);
+    expect(ESSENTIALS).toContain(MEMORY_CONTEXT_GUIDE);
+  });
+
+  it("ご主人への報告にも、いつ頃のどんな出来事の話をしたかを添えさせる", () => {
+    for (const text of [REPORT_GUIDE, INSTRUCTIONS]) {
+      expect(text).toContain("いつ頃のどんな出来事の話をしたかを添えて");
+    }
   });
 });
