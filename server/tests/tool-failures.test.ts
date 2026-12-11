@@ -1,0 +1,163 @@
+import { ContractErrorSchema, OwnerIdSchema } from "@alterneko/contracts";
+import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { MESSAGE_MAX_LENGTH } from "../src/conversation/limits.ts";
+import { registerDiscoveryTools } from "../src/discoveries/discovery-tools.ts";
+import { registerEncounterTools } from "../src/encounters/encounter-tools.ts";
+import { registerAvatarTools } from "../src/identity/avatar-tools.ts";
+import { createInMemoryD1 } from "./support/in-memory-d1.ts";
+
+// createAlternekoMcpServer は App の HTML (ビルドしたもの) も読み込むので、ツールだけを登録したサーバーで試す。
+const callTool = async (
+  db: D1Database,
+  name: string,
+  args: Record<string, unknown>,
+) => {
+  const handler = createMcpHandler(
+    () => {
+      const server = new McpServer({ name: "test", version: "0.0.0" });
+      const context = {
+        env: { DB: db } as Env,
+        viewer: { ownerId: OwnerIdSchema.parse("own_test") },
+      };
+      registerAvatarTools(server, context);
+      registerEncounterTools(server, context);
+      registerDiscoveryTools(server, context);
+      return server;
+    },
+    { responseMode: "json" },
+  );
+  const response = await handler.fetch(
+    new Request("http://localhost/mcp", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name, arguments: args },
+      }),
+    }),
+  );
+  // 返し方は SDK が決める (JSON か SSE)。SSE なら最後の data 行が結果。
+  const body = await response.text();
+  const json = body.startsWith("{")
+    ? body
+    : body
+        .split("\n")
+        .filter((line) => line.startsWith("data: "))
+        .at(-1)!
+        .slice("data: ".length);
+  const { result } = JSON.parse(json) as {
+    result: { isError?: boolean; content: { type: string; text: string }[] };
+  };
+  return { isError: result.isError ?? false, text: result.content[0]!.text };
+};
+
+const DB_ERROR = "D1_ERROR: no such table: secret_internal_table";
+
+// どの文を投げても D1 の呼び出しが失敗するデータベース。
+const brokenDb = {
+  prepare: () => {
+    throw new Error(DB_ERROR);
+  },
+  batch: () => Promise.reject(new Error(DB_ERROR)),
+} as unknown as D1Database;
+
+// avatars は users を参照するので、callTool の閲覧者 (own_test) のユーザーを先に作る。
+const createViewerDb = () => {
+  const { db, sqlite } = createInMemoryD1();
+  sqlite
+    .prepare(
+      "INSERT INTO users (owner_id, login_name, password_hash, created_at) VALUES ('own_test', 'test', 'pbkdf2$test', '2026-12-11T00:00:00.000Z')",
+    )
+    .run();
+  return { db, sqlite };
+};
+
+const ENCOUNTER_ID = "enc_00000000-0000-0000-0000-000000000000";
+const DISCOVERY_ID = "disc_00000000-0000-0000-0000-000000000000";
+const EVENT_ID = "evt_00000000-0000-0000-0000-000000000000";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("ツールで想定していない例外が出たとき", () => {
+  // D1 を使うツールすべて。get_avatar_options はマニフェストしか読まない。
+  it.each([
+    ["get_my_avatar", {}],
+    ["update_avatar", { presetId: "blue-glasses", expectedRevision: 0 }],
+    ["start_encounter", {}],
+    ["get_encounter", { encounterId: ENCOUNTER_ID }],
+    [
+      "send_encounter_message",
+      { encounterId: ENCOUNTER_ID, text: "こんにちは" },
+    ],
+    [
+      "submit_discoveries",
+      {
+        encounterId: ENCOUNTER_ID,
+        items: [{ title: "t", summary: "s", evidenceEventIds: [EVENT_ID] }],
+      },
+    ],
+    ["get_discoveries", {}],
+    [
+      "show_discoveries",
+      { items: [{ discoveryId: DISCOVERY_ID, relevance: "r" }] },
+    ],
+  ])(
+    "%s は internal_error を返し、原因はログにだけ残す",
+    async (name, args) => {
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      const { isError, text } = await callTool(brokenDb, name, args);
+
+      expect(isError).toBe(true);
+      expect(ContractErrorSchema.parse(JSON.parse(text)).code).toBe(
+        "internal_error",
+      );
+      expect(text).not.toContain("secret_internal_table");
+      expect(log).toHaveBeenCalledWith(
+        expect.stringContaining(name),
+        expect.objectContaining({ message: DB_ERROR }),
+      );
+    },
+  );
+});
+
+describe("想定した失敗と引数の検証は、internal_error にしない", () => {
+  it("ない出会いの get_encounter は not_found を返す", async () => {
+    const { db } = createViewerDb();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const { isError, text } = await callTool(db, "get_encounter", {
+      encounterId: ENCOUNTER_ID,
+    });
+
+    expect(isError).toBe(true);
+    expect(ContractErrorSchema.parse(JSON.parse(text)).code).toBe("not_found");
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it("上限より長い発言は、ハンドラーに届く前に拒否する (ADR-007)", async () => {
+    const { db, sqlite } = createViewerDb();
+
+    const { isError, text } = await callTool(db, "send_encounter_message", {
+      encounterId: ENCOUNTER_ID,
+      text: "あ".repeat(MESSAGE_MAX_LENGTH + 1),
+    });
+
+    expect(isError).toBe(true);
+    expect(text).toContain("text");
+    expect(text).not.toContain("internal_error");
+    // ハンドラーはアバターを作るので、行がなければハンドラーまで届いていない。
+    expect(sqlite.prepare("SELECT count(*) AS n FROM avatars").get()).toEqual({
+      n: 0,
+    });
+  });
+});
