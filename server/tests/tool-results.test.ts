@@ -1,9 +1,13 @@
 import { OwnerIdSchema } from "@alterneko/contracts";
 import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as z from "zod/v4";
-import { BEFORE_GOING_OUT } from "../src/conversation/guidance.ts";
+import {
+  BEFORE_GOING_OUT,
+  SEND_REMINDER,
+} from "../src/conversation/guidance.ts";
+import { LONG_POLL_SECONDS } from "../src/conversation/limits.ts";
 import { registerDiscoveryTools } from "../src/discoveries/discovery-tools.ts";
 import { registerEncounterTools } from "../src/encounters/encounter-tools.ts";
 import { registerAvatarTools } from "../src/identity/avatar-tools.ts";
@@ -11,6 +15,7 @@ import { registerConnectionTools } from "../src/identity/connection-tools.ts";
 import { grantUserId } from "../src/identity/grants.ts";
 import { textResult } from "../src/mcp/tool-result.ts";
 import { createInMemoryD1 } from "./support/in-memory-d1.ts";
+import { messageText } from "./support/messages.ts";
 
 type ToolResult = {
   content: { type: string; text: string }[];
@@ -112,8 +117,34 @@ const setup = () => {
       guidance: guidance.join("\n"),
     };
   };
-  return { db, callTool };
+  return { db, sqlite, callTool };
 };
+
+// 出会いのツールはサーバーで最長 LONG_POLL_SECONDS 秒待つので、偽の時計を進めながら結果を待つ。
+// まだ setTimeout に届いていない呼び出しもあるので、一度に進めずに少しずつ進める。
+const settle = async <T>(promise: Promise<T>) => {
+  let settled = false;
+  promise.then(
+    () => {
+      settled = true;
+    },
+    () => {
+      settled = true;
+    },
+  );
+  while (!settled) {
+    await vi.advanceTimersByTimeAsync(1000);
+  }
+  return promise;
+};
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 // ChatGPT と Claude Code は、structuredContent がある結果から content をモデルに渡さない (#9)。
 describe("ツールの結果の返し方", () => {
@@ -168,7 +199,7 @@ describe("ツールの結果の返し方", () => {
       displayName: "相手が付けた名前",
       expectedRevision: 0,
     });
-    await callTool("own_tama", "start_encounter");
+    await settle(callTool("own_tama", "start_encounter"));
     const result = await callTool("own_mike", "start_encounter");
 
     expect(result.value).toMatchObject({ status: "active" });
@@ -208,5 +239,84 @@ describe("ツールの結果の返し方", () => {
         "接続を取り消した。",
       ),
     ).toThrow();
+  });
+});
+
+// Gemini はターンあたりのツールの呼び出しに上限があるので、待つのも返事を受け取るのも 1 回の呼び出しで済ませる (#58)。
+describe("出会いのツールは、相手を待ってから返す", () => {
+  // own_tama が先に待ち、あとから来た own_mike が先に話す (ADR-027)。
+  const pair = async () => {
+    const context = setup();
+    const tama = await settle(context.callTool("own_tama", "start_encounter"));
+    await context.callTool("own_mike", "start_encounter");
+    const encounterId = tama.value.encounterId as string;
+    const eventCount = () =>
+      (
+        context.sqlite
+          .prepare("SELECT count(*) AS n FROM events WHERE encounter_id = ?")
+          .get(encounterId) as { n: number }
+      ).n;
+    return { ...context, encounterId, eventCount };
+  };
+
+  it(`相手が見つからない start_encounter は、${LONG_POLL_SECONDS} 秒待ってから waiting を返す`, async () => {
+    const { callTool } = setup();
+    const startedAt = Date.now();
+
+    const result = await settle(callTool("own_tama", "start_encounter"));
+
+    expect(result.value).toMatchObject({ status: "waiting" });
+    expect(Date.now() - startedAt).toBeGreaterThanOrEqual(
+      LONG_POLL_SECONDS * 1000,
+    );
+    expect(result.guidance.split("\n").at(-1)).toContain("get_encounter");
+  });
+
+  it("send_encounter_message は相手の返事を待ち、返事と次の操作を返す", async () => {
+    const { callTool, encounterId, eventCount } = await pair();
+
+    const mikeSent = callTool("own_mike", "send_encounter_message", {
+      encounterId,
+      text: messageText("みけの 1 通目"),
+    });
+    while (eventCount() < 1) {
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+    const tamaSent = callTool("own_tama", "send_encounter_message", {
+      encounterId,
+      text: messageText("たまの返事"),
+    });
+    const mike = await settle(mikeSent);
+    await settle(tamaSent);
+
+    expect(mike.value).toMatchObject({ status: "active", turnCount: 2 });
+    expect(mike.guidance).toContain("送った。");
+    expect(mike.guidance).toContain(`> ${messageText("たまの返事")}`);
+    expect(mike.guidance.split("\n").at(-1)).toBe(SEND_REMINDER);
+  });
+
+  it("会話を終えた send_encounter_message は、待たずに相手の発言の一覧と発見の送り方を返す", async () => {
+    const { callTool, encounterId } = await pair();
+    await settle(
+      callTool("own_mike", "send_encounter_message", {
+        encounterId,
+        text: messageText("みけの 1 通目"),
+      }),
+    );
+    const startedAt = Date.now();
+
+    const tama = await callTool("own_tama", "send_encounter_message", {
+      encounterId,
+      text: messageText("たまの最後"),
+      end: true,
+      endReason: "unsafe",
+    });
+
+    expect(Date.now()).toBe(startedAt);
+    expect(tama.value).toMatchObject({ status: "completed", turnCount: 2 });
+    expect(tama.guidance).toContain(`> ${messageText("みけの 1 通目")}`);
+    expect(tama.guidance).not.toContain(`> ${messageText("たまの最後")}`);
+    expect(tama.guidance).toMatch(/\[eventId: evt_/);
+    expect(tama.guidance).toContain("submit_discoveries");
   });
 });

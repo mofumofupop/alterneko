@@ -5,7 +5,6 @@ import {
   CONVERSATION_ERROR_MESSAGES,
   describeDiscoveries,
   describeEncounter,
-  describeSent,
   ESSENTIALS,
   SEND_REMINDER,
   SUBMITTED,
@@ -101,8 +100,6 @@ describe("続きがある案内には、次に呼ぶツールを書く", () => {
       turnCount: 4,
       discoveriesSubmitted: true,
     }),
-    sent: describeSent({ ended: false, turnCount: 3 }),
-    sentAndEnded: describeSent({ ended: true, turnCount: 4 }),
     submittedOne: SUBMITTED,
     unsubmittedWithDiscoveries: describeDiscoveries({
       discoveryCount: 1,
@@ -295,7 +292,6 @@ describe("会話が終わった案内には、両方の発言を合わせた通�
       turnCount: 4,
       discoveriesSubmitted: true,
     }),
-    describeSent({ ended: true, turnCount: 4 }),
   ])("%s", (text) => {
     expect(text).toContain("両方の発言を合わせて 4 通");
   });
