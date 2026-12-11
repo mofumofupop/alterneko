@@ -421,6 +421,14 @@ describe("相手のご主人に実際にあったことを聞き、持ち帰る"
     expect(INSTRUCTIONS).toContain(ASK_FOR_FACTS);
   });
 
+  it("ふだんのやり方でなく、実際にあった 1 回を聞かせる", () => {
+    expect(ASK_FOR_FACTS).toContain("実際にあった 1 回を聞く");
+  });
+
+  it("相手が深く話したら、話してよい範囲で同じくらいの深さで返させる", () => {
+    expect(INSTRUCTIONS).toContain("話してよい範囲で同じくらいの深さで返す");
+  });
+
   it.each(["learn", "ask_scene", "make_try"] as const)(
     "聞く操作 %s は、相手のご主人に実際にあったことを聞く",
     (move) => {
@@ -438,6 +446,7 @@ describe("相手のご主人に実際にあったことを聞き、持ち帰る"
   it("発見を選ぶ案内は、相手のご主人の事実を優先させ、だれにでも言える助言を発見にさせない", () => {
     expect(DISCOVERY_FROM_FACTS).toContain("最優先");
     expect(DISCOVERY_FROM_FACTS).toContain("だれにでも言える助言");
+    expect(DISCOVERY_FROM_FACTS).toContain("やり方や当たり前が違うところ");
     const completed = describeEncounter({
       status: "completed",
       turnCount: 4,
