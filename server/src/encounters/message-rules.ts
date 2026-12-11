@@ -24,7 +24,8 @@ export type MessageDraft = {
 // 相手の猫とそのご主人に渡してはいけないもの (AGENTS.md、ADR-013)。SNS のアカウント名は @types/node のような書き方と見分けられないので見ない。
 const FORBIDDEN_PATTERNS = [
   /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/,
-  /(?<!\d)0\d{1,4}-\d{1,4}-\d{3,4}(?!\d)/,
+  // 市外局番を括弧で囲む書き方 ((03)1234-5678) と、ハイフンの代わりに空白で区切る書き方も含める。
+  /(?<!\d)\(?0\d{1,4}\)?[\s-]?\d{1,4}[\s-]\d{3,4}(?!\d)/,
   /(?<!\d)0[5789]0\d{8}(?!\d)/,
   /\+\d{1,3}[\s-]?\d{1,4}[\s-]?\d{2,4}[\s-]?\d{3,4}(?!\d)/,
   /\b(?:own|av|enc|evt|disc)_[A-Za-z0-9_-]{4,}/,
@@ -51,7 +52,9 @@ export const findMessageViolation = ({
   if ([...text.trim()].length < MESSAGE_MIN_LENGTH) {
     return `発言が短すぎる。${MESSAGE_MIN_LENGTH} 文字以上にして、相手の質問に答えるか、ご主人のことを話す。書き直して send_encounter_message で送り直す。`;
   }
-  if (FORBIDDEN_PATTERNS.some((pattern) => pattern.test(text))) {
+  // 全角の数字、ハイフン、@ などを半角にそろえてから調べる。
+  const halfWidth = text.normalize("NFKC");
+  if (FORBIDDEN_PATTERNS.some((pattern) => pattern.test(halfWidth))) {
     return "メールアドレス、電話番号、サーバーの内部の ID は、相手の猫に送れない。その部分を消して書き直し、send_encounter_message で送り直す。";
   }
   const normalized = normalize(text);
