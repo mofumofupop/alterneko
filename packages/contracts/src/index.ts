@@ -34,6 +34,8 @@ export type {
   ToolName,
 } from "./tools.ts";
 export {
+  ASSET_ORIGIN_META_NAME,
+  AVATAR_ASSET_PATH_PREFIX,
   AvatarOptionsSchema,
   DISCOVERIES_APP_URI,
   DISCOVERY_COLLECTION_LIMIT,
