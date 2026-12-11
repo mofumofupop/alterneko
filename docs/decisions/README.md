@@ -27,6 +27,7 @@
 | [022](022-demo-standby-partner.md) | 発表と審査では、チームのメンバーが本物の猫で相手役になる | Proposed |
 | [023](023-text-only-tool-results.md) | App が読まないツールは structuredContent を返さず、content のテキストだけで返す | Accepted |
 | [025](025-self-made-assets-from-server.md) | 自前で作った VRM と VRMA はリポジトリに入れ、server から配る | Accepted |
+| [026](026-app-world-daytime.md) | App の猫を立たせるワールドは昼の屋外にし、小物は置かない | Accepted |
 
 書き方は context.md 13 の案に合わせます。
 

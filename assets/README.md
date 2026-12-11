@@ -6,6 +6,7 @@
 | --- | --- |
 | `avatars/runtime/` | 表示に使う `.vrm`。自前で作ったものだけを入れる |
 | `avatars/motions/` | 猫の動きの `.vrma` (VRM Animation)。自前で作ったものだけを入れる |
+| `avatars/scripts/` | 検証用の VRM と VRMA を作る Blender のスクリプト |
 | `avatars/source/` | 編集元の `.vroid`。コミットしない |
 | `brand/` | ロゴなど、作品の見た目に関わる素材 |
 
@@ -22,3 +23,9 @@
 - 入れないもの: `.vroid`、購入したモデルとそれを変換したもの (研究と検証のためにローカルの `apps/mcp-app/.local/` だけで扱う)、編集元の `.blend` と Tripo から書き出した `.fbx` (`.gitignore` で除外している。リポジトリに入れるのは実行用の `.vrm` と `.vrma` だけ)
 - 1 ファイルは数 MB を目安に軽くします。Cloudflare Workers の静的アセットは 1 ファイル 25 MiB まで、GitHub は 100 MB までです。試作で使った VRoid のサンプルは約 18.9 MB でした。Git LFS は使いません
 - ファイル名に版を付けます (例: `test-v1.vrm`)。中身を変えたら名前の版を上げます。server は長いキャッシュを付けて配るので、同じ名前のまま中身を変えると古いものが残ります
+
+## 検証用の VRM と VRMA
+
+`avatars/runtime/test-v1.vrm` は、#46 の App で猫を表示して動かすための検証用の VRM です。共通素体ではありません。Tripo で作ったモデルの FBX を Blender で VRM 1.0 に変換しました。`avatars/motions/` の `idle.vrma` (待機)、`wave.vrma` (手を振る)、`bow.vrma` (会釈) は、同じ作業で作った VRM Animation です。humanoid のボーンだけを動かすので、ほかの VRM 1.0 にも当てられます。
+
+作り方と確かめたことは [docs/task-force-A/test-vrm-conversion.md](../docs/task-force-A/test-vrm-conversion.md) にあります。元の FBX はリポジトリに入れていません。
