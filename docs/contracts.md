@@ -134,7 +134,7 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 
 `assets/avatars/manifest.json` に、名前の付いたプリセットを並べます。プリセットごとに `id`、ホストの LLM が読む `label`、表示に使う `.vrm` のパス、`colorId`、`accessoryIds` を書きます。`id` からアセットや色を引くのは A です。`createPresetIdSchema(manifest)` で、マニフェストにある `id` だけを通すスキーマを作れます。
 
-今の 3 つのプリセットは仮の値です。`default-v1.vrm` はまだありません。共通素体ができたら書き換えます。
+今の 3 つのプリセットは仮の値で、どれも検証用の `avatars/runtime/test-v1.vrm` を指しています (#55)。共通素体ができたら、その VRM に書き換えます。
 
 ## テスト
 

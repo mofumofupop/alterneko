@@ -1,1 +1,180 @@
-export {};
+import type { DiscoveryCollection } from "@alterneko/contracts";
+import { Actor } from "./avatar/actor.ts";
+import {
+  resolveAppearance,
+  type ResolvedAppearance,
+} from "./avatar/appearance.ts";
+import { loadVrm, loadVrmAnimation } from "./avatar/loader.ts";
+import {
+  MOTION_ROLES,
+  motionUrl,
+  readAssetOriginMeta,
+  resolveAssetConfig,
+  type MotionRole,
+} from "./config.ts";
+import {
+  renderDiscoveries,
+  renderError,
+  renderGreeting,
+} from "./discovery/view.ts";
+import { fixtureFor } from "./mocks/fixtures.ts";
+import { canUseWebGL, createStage, type Stage } from "./scene/stage.ts";
+import type { Spot } from "./scene/world.ts";
+import {
+  connectToHost,
+  parseCollection,
+  type CollectionResult,
+} from "./tools/host.ts";
+import "./style.css";
+
+const query = <T extends HTMLElement>(selector: string) => {
+  const node = document.querySelector<T>(selector);
+  if (!node) throw new Error(`${selector} がありません`);
+  return node;
+};
+const stageElement = query("#stage");
+const greetingElement = query("#greeting");
+const discoveriesElement = query("#discoveries");
+
+// iframe の外 (開発サーバーを直接開いたとき) だけ、fixture と URL パラメーターを使う
+const isStandalone = window.parent === window;
+const config = resolveAssetConfig({
+  metaOrigin: readAssetOriginMeta(document),
+  envBaseUrl: import.meta.env.VITE_AVATAR_URL,
+  isDev: import.meta.env.DEV,
+  isStandalone,
+  location: window.location,
+});
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+let stage: Stage | null = null;
+let actors: Actor[] = [];
+
+/** VRM と VRMA を読み、最初のモーションを始める。失敗してもシルエットか静止の姿勢で残す */
+const dress = async (
+  actor: Actor,
+  appearance: ResolvedAppearance,
+  firstRole: MotionRole,
+  currentStage: Stage,
+) => {
+  if (!appearance.vrmUrl) return;
+  try {
+    const vrm = await loadVrm(appearance.vrmUrl);
+    // 読み込みのあいだに別の結果が届いて舞台が作り直されていたら、何もしない
+    if (stage !== currentStage) return;
+    actor.setVrm(vrm, currentStage.camera);
+  } catch (error) {
+    console.warn("VRM を読めなかったので、シルエットで出します", error);
+    return;
+  }
+  await Promise.all(
+    MOTION_ROLES.map(async (role) => {
+      const url = motionUrl(config, role);
+      if (!url) return;
+      try {
+        actor.addMotion(role, await loadVrmAnimation(url));
+      } catch (error) {
+        console.warn(`VRMA (${role}) を読めませんでした`, error);
+      }
+    }),
+  );
+  if (stage !== currentStage || reducedMotion.matches) return;
+  if (!actor.play(firstRole)) actor.play("idle");
+};
+
+const showStage = (collection: DiscoveryCollection) => {
+  stage?.dispose();
+  stage = null;
+  actors = [];
+  if (!canUseWebGL()) {
+    stageElement.hidden = true;
+    return;
+  }
+  stageElement.hidden = false;
+
+  const viewerAppearance = resolveAppearance(
+    collection.viewerAvatar.appearancePresetId,
+    config,
+  );
+  // いまは最初の相手 1 体だけを描く (#46)。2 体目以降は一覧の場面で扱う
+  const partners = collection.discoveries.slice(0, 1);
+  const currentStage = createStage(stageElement, partners.length);
+  stage = currentStage;
+  const { world } = currentStage;
+
+  /** 猫をワールドの場所に立たせ、足元に影を付ける */
+  const place = (actor: Actor, spot: Spot) => {
+    actor.root.position.copy(spot.position);
+    actor.root.rotation.y = spot.yaw;
+    world.addBlobShadow(actor.root);
+    currentStage.scene.add(actor.root);
+    return actor;
+  };
+
+  const viewer = place(new Actor(viewerAppearance.label), world.viewerSpot);
+  const partnerSpots = world.partnerSpots(partners.length);
+  const partnerCasts = partners.map((discovery, index) => {
+    const appearance = resolveAppearance(
+      discovery.sourceAvatar.appearancePresetId,
+      config,
+    );
+    const spot = partnerSpots[index];
+    if (!spot) throw new Error("相手の猫の場所が足りません");
+    return { actor: place(new Actor(appearance.label), spot), appearance };
+  });
+  actors = [viewer, ...partnerCasts.map(({ actor }) => actor)];
+  currentStage.onFrame((delta) => {
+    for (const actor of actors) actor.update(delta);
+  });
+
+  // 本人の猫は帰ってきて手を振り、相手の猫は奥で待つ (ADR-015 の「ただいま」)
+  void dress(viewer, viewerAppearance, "wave", currentStage);
+  for (const { actor, appearance } of partnerCasts) {
+    void dress(actor, appearance, "idle", currentStage);
+  }
+};
+
+const show = (result: CollectionResult) => {
+  if (!result.ok) {
+    stage?.dispose();
+    stage = null;
+    stageElement.hidden = true;
+    greetingElement.replaceChildren();
+    renderError(discoveriesElement, result.reason);
+    return;
+  }
+  const { collection } = result;
+  renderGreeting(greetingElement, collection.discoveries.length);
+  renderDiscoveries(
+    discoveriesElement,
+    collection,
+    (presetId) => resolveAppearance(presetId, config).label,
+  );
+  showStage(collection);
+};
+
+reducedMotion.addEventListener("change", () => {
+  for (const actor of actors) {
+    if (reducedMotion.matches) actor.stopMotion();
+    else actor.play("idle");
+  }
+});
+
+if (isStandalone) {
+  // fixture は開発サーバーで開いたときだけ読む。本番のビルドで出すと、起きていない発見が本物に見える (AGENTS.md)
+  if (import.meta.env.DEV) {
+    show(
+      parseCollection(
+        fixtureFor(new URLSearchParams(window.location.search).get("fixture")),
+      ),
+    );
+  } else {
+    // 親のウィンドウがないので、ホストと初期化できない
+    renderError(discoveriesElement, "AI チャットの中で開いてください");
+  }
+} else {
+  connectToHost(show).catch((error: unknown) => {
+    console.error("ホストとの初期化に失敗しました", error);
+    renderError(discoveriesElement, "発見を表示できませんでした");
+  });
+}

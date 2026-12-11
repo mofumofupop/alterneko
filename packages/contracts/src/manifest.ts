@@ -5,7 +5,7 @@ const AvatarPresetSchema = z.strictObject({
   id: AvatarPresetIdSchema,
   /** ホストの LLM が自然言語で外見を選ぶときに読む名前 */
   label: z.string().min(1).max(60),
-  /** assets/ からの相対パス。例: avatars/runtime/default-v1.vrm */
+  /** assets/ からの相対パス。例: avatars/runtime/test-v1.vrm */
   asset: z.string().min(1),
   colorId: z.string().min(1),
   accessoryIds: z.array(z.string().min(1)),

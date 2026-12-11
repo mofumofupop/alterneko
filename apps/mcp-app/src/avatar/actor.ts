@@ -1,0 +1,127 @@
+import type { VRM } from "@pixiv/three-vrm";
+import {
+  VRMLookAtQuaternionProxy,
+  createVRMAnimationClip,
+  type VRMAnimation,
+} from "@pixiv/three-vrm-animation";
+import * as THREE from "three";
+import type { MotionRole } from "../config.ts";
+
+/** 繰り返す役割。ほかの役割は 1 回だけ再生して、終わったら idle に戻す */
+const LOOPING: ReadonlySet<MotionRole> = new Set(["idle"]);
+const FADE_SECONDS = 0.3;
+
+/** 腕を下ろした静止の姿勢。VRMA がないときに、T ポーズのまま立たせないため */
+const applyRestPose = (vrm: VRM) => {
+  // three-vrm は VRM 0.x も +Z 正面にそろえるが、正規化したボーンの軸は 0.x だけ左右が逆になる
+  const side = vrm.meta.metaVersion === "0" ? -1 : 1;
+  const set = (
+    bone: Parameters<typeof vrm.humanoid.getNormalizedBoneNode>[0],
+    z: number,
+  ) => {
+    const node = vrm.humanoid.getNormalizedBoneNode(bone);
+    if (node) node.rotation.z = z * side;
+  };
+  set("leftUpperArm", -1.2);
+  set("rightUpperArm", 1.2);
+  set("leftLowerArm", -0.1);
+  set("rightLowerArm", 0.1);
+};
+
+/** 舞台に立つ猫 1 体。VRM が読めないあいだと読めなかったときは、シルエットで立つ */
+export class Actor {
+  readonly root = new THREE.Group();
+  private vrm: VRM | null = null;
+  private mixer: THREE.AnimationMixer | null = null;
+  private readonly actions = new Map<MotionRole, THREE.AnimationAction>();
+  private current: THREE.AnimationAction | null = null;
+  private silhouette: THREE.Mesh | null = null;
+
+  constructor(readonly label: string) {
+    this.root.name = label;
+    this.showSilhouette();
+  }
+
+  get hasVrm() {
+    return this.vrm !== null;
+  }
+
+  /** 中身の分からない猫の形。プリセットの色は ADR-004 で未決なので、いまは灰色にする */
+  showSilhouette() {
+    if (this.silhouette) return;
+    const geometry = new THREE.CapsuleGeometry(0.22, 0.8, 4, 12);
+    const material = new THREE.MeshLambertMaterial({ color: 0xb8b4c8 });
+    this.silhouette = new THREE.Mesh(geometry, material);
+    this.silhouette.position.y = 0.62;
+    this.root.add(this.silhouette);
+  }
+
+  setVrm(vrm: VRM, lookAtTarget: THREE.Object3D) {
+    if (this.silhouette) {
+      this.root.remove(this.silhouette);
+      this.silhouette.geometry.dispose();
+      (this.silhouette.material as THREE.Material).dispose();
+      this.silhouette = null;
+    }
+    this.vrm = vrm;
+    // ミキサーが元に戻すときの姿勢になるよう、クリップを当てる前に静止の姿勢にする
+    applyRestPose(vrm);
+    if (vrm.lookAt) {
+      vrm.lookAt.target = lookAtTarget;
+      // VRMA の視線のトラックを受けるためのもの。ないと createVRMAnimationClip が警告を出す
+      const proxy = new VRMLookAtQuaternionProxy(vrm.lookAt);
+      proxy.name = "lookAtQuaternionProxy";
+      vrm.scene.add(proxy);
+    }
+    this.mixer = new THREE.AnimationMixer(vrm.scene);
+    this.mixer.addEventListener("finished", ({ action }) => {
+      if (action !== this.current) return;
+      if (!this.play("idle")) {
+        // idle がなければ、止めて静止の姿勢に戻す
+        action.fadeOut(FADE_SECONDS);
+        this.current = null;
+      }
+    });
+    this.root.add(vrm.scene);
+  }
+
+  addMotion(role: MotionRole, animation: VRMAnimation) {
+    if (!this.vrm || !this.mixer) return;
+    const clip = createVRMAnimationClip(animation, this.vrm);
+    clip.name = role;
+    const action = this.mixer.clipAction(clip);
+    if (LOOPING.has(role)) {
+      action.setLoop(THREE.LoopRepeat, Infinity);
+    } else {
+      action.setLoop(THREE.LoopOnce, 1);
+      action.clampWhenFinished = true;
+    }
+    this.actions.set(role, action);
+  }
+
+  hasMotion(role: MotionRole) {
+    return this.actions.has(role);
+  }
+
+  /** 役割のモーションに切り替える。そのモーションがなければ何もせず false を返す */
+  play(role: MotionRole): boolean {
+    const next = this.actions.get(role);
+    if (!next) return false;
+    if (next === this.current && next.isRunning()) return true;
+    next.reset().fadeIn(FADE_SECONDS).play();
+    this.current?.fadeOut(FADE_SECONDS);
+    this.current = next;
+    return true;
+  }
+
+  /** モーションを止めて静止の姿勢に戻す (prefers-reduced-motion のとき) */
+  stopMotion() {
+    this.mixer?.stopAllAction();
+    this.current = null;
+  }
+
+  update(delta: number) {
+    this.mixer?.update(delta);
+    this.vrm?.update(delta);
+  }
+}

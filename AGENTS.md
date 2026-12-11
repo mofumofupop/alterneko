@@ -24,7 +24,7 @@ pnpm db:migrate:local  # ローカルの D1 にマイグレーションを流す
 pnpm dev               # apps/mcp-app をビルドしてから server をローカルで起動する。MCP のエンドポイントは /mcp
 pnpm build:app         # apps/mcp-app をビルドし直す。pnpm dev の server はビルドし直した App を返す
 pnpm typecheck         # すべてのパッケージの型チェック
-pnpm test              # テストを実行する (packages/contracts の契約テストと、server の会話の案内のテスト)
+pnpm test              # テストを実行する (packages/contracts の契約テスト、server のテスト、apps/mcp-app のテスト)
 pnpm lint              # oxlint で静的解析する
 pnpm format            # oxfmt で整形する
 pnpm inspector         # MCP Inspector で pnpm dev の server につなぎ、ツールを試す

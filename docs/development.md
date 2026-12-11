@@ -73,7 +73,7 @@ pnpm install
 | `pnpm db:migrate:remote` | 本番の D1 にマイグレーションを流す。ふだんは Workers Builds が流す。権限のある人だけ |
 | `pnpm db:migrate:preview` | プレビュー用の D1 にマイグレーションを流す。ふだんは Workers Builds が流す。権限のある人だけ |
 | `pnpm typecheck` | すべてのパッケージの型チェック |
-| `pnpm test` | テストを実行する。`packages/contracts` の契約テストと、`server/tests` の会話の案内のテスト (どちらも Vitest) |
+| `pnpm test` | テストを実行する。`packages/contracts` の契約テスト、`server/tests` のテスト、`apps/mcp-app` のテスト (どれも Vitest) |
 | `pnpm lint` | oxlint で静的解析する |
 | `pnpm format` | oxfmt で整形する |
 | `pnpm format:check` | 整形されているかを確かめる |
@@ -85,6 +85,24 @@ pnpm install
 pnpm --filter @alterneko/mcp-app dev     # ビューだけを Vite で開く
 pnpm --filter @alterneko/mcp-app build   # dist/index.html を作る
 ```
+
+ビューの開発サーバーは 5174 で開きます (server の `cf dev` の 5173 とぶつからないようにするため)。開発サーバーは、リポジトリの `assets/avatars/` を `/avatars/` で配ります。ブラウザで直接開いたときだけ、contracts の fixture を読み、次の URL パラメーターで切り替えられます。ホストの中では使いません。
+
+| パラメーター | 内容 |
+| --- | --- |
+| `fixture=single` / `two` / `five` | contracts の fixture (1 件、2 件、5 件)。省くと `single` |
+| `fixture=invalid` / `unknown-preset` | スキーマに合わない入力 / マニフェストにないプリセット |
+| `vrm=<URL>` | すべての猫に使う VRM。gitignore した `apps/mcp-app/.local/` に置いたファイルは `/.local/...` で読める |
+| `motions=<URL>` / `motions=none` | VRMA (`idle.vrma`、`wave.vrma`、`bow.vrma`) を探すフォルダ / VRMA を読まない |
+
+App は VRM と VRMA を次の順で決めた取得元から読みます (ADR-024、ADR-025)。
+
+1. server が App の HTML に書き込んだ origin。`pnpm dev` の server (5173) から開いたときは `http://localhost:5173` で、server が `/avatars/` で配る
+2. ビルド時の環境変数 `VITE_AVATAR_URL`
+3. 開発サーバー (5174) で開いたときは、開発サーバー自身
+4. どれもなければ取得せず、猫をシルエットで出す
+
+VRM は `<取得元>/<manifest.json の asset>`、VRMA は `<取得元>/avatars/motions/<役割>.vrma` です。
 
 猫を立たせるワールド (`apps/mcp-app/src/scene/world.ts`、#51) は、`pnpm --filter @alterneko/mcp-app dev` で開いた Vite の `/world-preview.html` で確かめられます。このページは開発用で、`pnpm build:app` の HTML には入りません。クエリで相手の猫の数 (`partners=0〜5`) と舞台の幅 (`width`) を変えられます。`vrm=/.local/sample-vrm1.vrm` のように VRM の URL を渡すと、人形の代わりに VRM を立たせます。ローカルのサンプルの VRM は `apps/mcp-app/.local/` などに置き、コミットしません。
 

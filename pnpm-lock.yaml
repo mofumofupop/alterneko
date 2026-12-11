@@ -26,13 +26,22 @@ importers:
       '@alterneko/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      three:
-        specifier: 0.187.0
-        version: 0.187.0
-    devDependencies:
+      '@modelcontextprotocol/ext-apps':
+        specifier: 2.0.4
+        version: 2.0.4(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.5.0)(@modelcontextprotocol/server@2.5.0)(react@19.3.1)(zod@4.6.7)
       '@pixiv/three-vrm':
         specifier: 3.6.1
         version: 3.6.1(three@0.187.0)
+      '@pixiv/three-vrm-animation':
+        specifier: 3.6.1
+        version: 3.6.1(three@0.187.0)
+      three:
+        specifier: 0.187.0
+        version: 0.187.0
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
       '@types/three':
         specifier: 0.187.0
         version: 0.187.0
@@ -42,6 +51,9 @@ importers:
       vite-plugin-singlefile:
         specifier: 2.3.4
         version: 2.3.4(vite@8.4.2(@types/node@26.6.11)(yaml@2.9.1))
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(vite@8.4.2(@types/node@26.6.11)(yaml@2.9.1))
 
   packages/contracts:
     dependencies:
@@ -739,6 +751,11 @@ packages:
   '@pinojs/redact@0.4.0':
     resolution: {integrity: sha512-k2ENnmBugE/rzQfEcdWHcCY+/FM3VLzH9cYEsbdsoqrvzAKRhUZeRNhAZvB8OitQJ1TBed3yqWtdjzS6wJKBwg==}
 
+  '@pixiv/three-vrm-animation@3.6.1':
+    resolution: {integrity: sha512-mfWyksV3h6gXDjI1VYnrs6Z6U2eAG/H6W5n0Ax/Vx1BSxdumIggS+vfryV2FK2zyzp1YXDjgq1gslKurKOshmA==}
+    peerDependencies:
+      three: '>=0.137'
+
   '@pixiv/three-vrm-core@3.6.1':
     resolution: {integrity: sha512-Eo+bEpXDuon9yfTzqZ3gEIidrxmBOxPksvCT8zgZBDBamziOY91h9EGD+uziRCCRyr4TMzJSwkJnQnLRRIx1HA==}
     peerDependencies:
@@ -797,6 +814,9 @@ packages:
 
   '@pixiv/types-vrmc-vrm-1.0@3.6.1':
     resolution: {integrity: sha512-uV1gxRI0IzGdz0eHWjgVHFl6q+NoAHi6OU1nllaY7k7b4tbr7WQ7FVwRwFzqOfxwnJK0aC1V3NiMZ6Bd6USEQA==}
+
+  '@pixiv/types-vrmc-vrm-animation-1.0@3.6.1':
+    resolution: {integrity: sha512-YrayjTfrB85TzbTyr01DNBSl3/7WG3q5+Jm7XlgVjSrHMUAu7gm88DY53PHy7M6WTabj97ZR00I7pg8tFUf3Wg==}
 
   '@poppinss/colors@4.1.6':
     resolution: {integrity: sha512-H9xkIdFswbS8n1d6vmRd8+c10t2Qe+rZITbbDHHkQixH5+2x1FDGmi/0K+WgWiqQFKPSlIYB7jlH6Kpfn6Fleg==}
@@ -2079,6 +2099,16 @@ snapshots:
       '@modelcontextprotocol/server': 2.4.0
       react: 19.3.1
 
+  '@modelcontextprotocol/ext-apps@2.0.4(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.5.0)(@modelcontextprotocol/server@2.5.0)(react@19.3.1)(zod@4.6.7)':
+    dependencies:
+      '@modelcontextprotocol/client': 2.4.0
+      '@modelcontextprotocol/core': 2.5.0
+      '@standard-schema/spec': 1.1.0
+      zod: 4.6.7
+    optionalDependencies:
+      '@modelcontextprotocol/server': 2.5.0
+      react: 19.3.1
+
   '@modelcontextprotocol/ext-tasks@0.2.3(@modelcontextprotocol/client@2.4.0)':
     dependencies:
       zod: 4.6.7
@@ -2315,6 +2345,13 @@ snapshots:
 
   '@pinojs/redact@0.4.0': {}
 
+  '@pixiv/three-vrm-animation@3.6.1(three@0.187.0)':
+    dependencies:
+      '@pixiv/three-vrm-core': 3.6.1(three@0.187.0)
+      '@pixiv/types-vrmc-vrm-1.0': 3.6.1
+      '@pixiv/types-vrmc-vrm-animation-1.0': 3.6.1
+      three: 0.187.0
+
   '@pixiv/three-vrm-core@3.6.1(three@0.187.0)':
     dependencies:
       '@pixiv/types-vrm-0.0': 3.6.1
@@ -2376,6 +2413,10 @@ snapshots:
   '@pixiv/types-vrmc-springbone-limit-1.0@3.6.1': {}
 
   '@pixiv/types-vrmc-vrm-1.0@3.6.1': {}
+
+  '@pixiv/types-vrmc-vrm-animation-1.0@3.6.1':
+    dependencies:
+      '@pixiv/types-vrmc-vrm-1.0': 3.6.1
 
   '@poppinss/colors@4.1.6':
     dependencies:
