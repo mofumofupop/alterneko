@@ -182,13 +182,13 @@ Claude や ChatGPT から試すときは、デプロイした Worker の `/mcp` 
 
 ### Workers の CPU 時間
 
-Workers の無料プランでは、HTTP リクエスト 1 回あたりの CPU 時間の上限は 10 ms です。D1 や KV の応答を待つ時間は CPU 時間に含まれません。ローカルで計った応答時間は変更前後の比較に使い、無料プランでの余裕はデプロイ先の Observability の `$workers.cpuTimeMs` で確認します。[Cloudflare Workers の制限](https://developers.cloudflare.com/workers/platform/limits/#cpu-time)
+Workers の無料プランでは、HTTP リクエスト 1 回あたりの CPU 時間の上限は 10ms です。D1 や KV の応答を待つ時間は CPU 時間に含まれません。ローカルで計った応答時間は変更前後の比較に使い、無料プランでの余裕はデプロイ先の Observability の `$workers.cpuTimeMs` で確認します。[Cloudflare Workers の制限](https://developers.cloudflare.com/workers/platform/limits/#cpu-time)
 
-- 運用上の目安は CPU 時間の p95 が 8 ms 以下です。`tools/list` と、出会いの開始・発言・待機・完了を含む `tools/call` を確認し、サンプル数と CPU 上限に達した件数も見ます。
+- 運用上の目安は CPU 時間の p95 が 8ms 以下です。`tools/list` と、出会いの開始・発言・待機・完了を含む `tools/call` を確認し、サンプル数と CPU 上限に達した件数も見ます。
 - リクエスト内で繰り返す処理の回数と、D1 から Worker に返す行数を抑えます。待機中は進捗に必要な列だけを読みます。履歴を読む処理を変更するときは、データが増えたときの読み込みと応答サイズも確認します。
 - MCP のメソッドごとの CPU 時間は、Observability のクエリで `$workers.event.request.headers.mcp-method` ごとに分けて見られます。
 
-2026-12-11 までの 2 日間の本番では、`/mcp` の CPU 時間の平均は約 10 ms、p99 は約 42 ms で、目安を超えていました。上限を超えて止められた呼び出しはありませんでしたが、余裕はありません。メソッドごとの平均は、`prompts/list` が 10.3 ms、`tools/call` が 18.6 ms、`tools/list` が 20.7 ms でした。DB を読まない `prompts/list` でも約 10 ms かかるので、どのリクエストにも決まってかかる分 (OAuth のトークンの確認、MCP のサーバーとツールの登録など) が大きいと考えています。どこにかかっているかは、まだプロファイルで確かめていません。
+2026-12-11 までの 2 日間の本番では、`/mcp` の CPU 時間の平均は約 10ms、p99 は約 42ms で、目安を超えていました。上限を超えて止められた呼び出しはありませんでしたが、余裕はありません。メソッドごとの平均は、`prompts/list` が 10.3ms、`tools/call` が 18.6ms、`tools/list` が 20.7ms でした。DB を読まない `prompts/list` でも約 10ms かかるので、どのリクエストにも決まってかかる分 (OAuth のトークンの確認、MCP のサーバーとツールの登録など) が大きいと考えています。どこにかかっているかは、まだプロファイルで確かめていません。
 
 ## 作業の流れ
 
