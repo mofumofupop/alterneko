@@ -4,6 +4,7 @@ import {
   toolContracts,
 } from "@alterneko/contracts";
 import type { McpServer } from "@modelcontextprotocol/server";
+import { BEFORE_GOING_OUT } from "../conversation/guidance.ts";
 import type { ToolContext } from "../mcp/tool-context.ts";
 import { failWith, modelOnly, textResult } from "../mcp/tool-result.ts";
 import { catchUnexpectedFailure } from "../mcp/unexpected-failure.ts";
@@ -23,7 +24,7 @@ const describeAvatar = (avatar: MyAvatar) => {
   )?.label;
   const look =
     label === undefined ? avatar.presetId : `${avatar.presetId} (${label})`;
-  const description = `${avatar.displayName}、外見 ${look}、revision ${avatar.revision}`;
+  const description = `${avatar.displayName}、外見 ${look}、revision ${avatar.revision}\n${BEFORE_GOING_OUT}`;
   return avatar.displayName === INITIAL_DISPLAY_NAME
     ? `${description}\n表示名がまだ決まっていない。ご主人に猫の名前を聞き、update_avatar の displayName で付ける。`
     : description;
