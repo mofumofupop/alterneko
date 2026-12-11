@@ -8,6 +8,7 @@ import { LONG_POLL_SECONDS, MESSAGE_LIMIT } from "../conversation/limits.ts";
 import {
   type ConversationEvent,
   moveForSequence,
+  FIRST_SPEAKER_SEAT,
   speakerSeat,
 } from "./turns.ts";
 import { type EndReason, findMessageViolation } from "./message-rules.ts";
@@ -27,6 +28,7 @@ type EncounterRow = {
   failure_reason: string | null;
   started_at: string;
   ended_at: string | null;
+  first_speaker_seat: number;
 };
 
 type ParticipantRow = {
@@ -103,7 +105,7 @@ const readConversation = async (
     ...expireStale(db, now),
     db
       .prepare(
-        "SELECT encounter_id, status, failure_reason, started_at, ended_at FROM encounters WHERE encounter_id = ?",
+        "SELECT encounter_id, status, failure_reason, started_at, ended_at, first_speaker_seat FROM encounters WHERE encounter_id = ?",
       )
       .bind(encounterId),
     db
@@ -159,11 +161,18 @@ const readConversation = async (
   // conversation_broken は、番の人が送らないまま期限を過ぎたときにだけ起きるので、次の番の人が黙った側になる。
   const silent =
     summary.failureReason === "conversation_broken"
-      ? speakerSeat(events.length + 1) === viewer.seat
+      ? speakerSeat(events.length + 1, encounter.first_speaker_seat) ===
+        viewer.seat
         ? ("self" as const)
         : ("partner" as const)
       : undefined;
-  return { summary, viewerSeat: viewer.seat, events, silent };
+  return {
+    summary,
+    viewerSeat: viewer.seat,
+    firstSpeakerSeat: encounter.first_speaker_seat,
+    events,
+    silent,
+  };
 };
 
 /** 出会いの状態と、閲覧者の席、保存した発言、会話が切れたときに黙った側。案内を作るのに使う */
@@ -192,7 +201,7 @@ const readExisting = async (
 /**
  * 閲覧者の出会いを始める。待っている人がいれば組んで active にし、いなければ waiting で作る (ADR-009)。
  * 閲覧者に waiting か active の出会いがすでにあれば、新しく作らずにそれを返す (ADR-016)。
- * 先に待っていた側が seat 0、あとから入った側が seat 1 で、seat 1 が先に発言する (ADR-026)。
+ * 先に待っていた側が seat 0、あとから入った側が seat 1 で、新しい出会いでは seat 1 が先に発言する (ADR-026)。
  *
  * @example
  * const { summary } = await startEncounter(env.DB, avatar.avatarId);
@@ -225,10 +234,10 @@ export const startEncounter = async (db: D1Database, avatarId: AvatarId) => {
       .bind(),
     db
       .prepare(
-        `INSERT INTO encounters (encounter_id, status, started_at)
-        SELECT ?, 'waiting', ? WHERE NOT ${VIEWER_IS_ONGOING}`,
+        `INSERT INTO encounters (encounter_id, status, started_at, first_speaker_seat)
+        SELECT ?, 'waiting', ?, ? WHERE NOT ${VIEWER_IS_ONGOING}`,
       )
-      .bind(newEncounterId, nowIso, avatarId),
+      .bind(newEncounterId, nowIso, FIRST_SPEAKER_SEAT, avatarId),
     db
       .prepare(
         `INSERT INTO encounter_participants (encounter_id, avatar_id, seat, joined_at, appearance_preset_id)
@@ -270,10 +279,15 @@ const LONG_POLL_CHECK_MILLISECONDS = 2000;
 const realSleep = (milliseconds: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
 
-const isWaitingForOthers = ({ summary, viewerSeat, events }: Conversation) =>
+const isWaitingForOthers = ({
+  summary,
+  viewerSeat,
+  firstSpeakerSeat,
+  events,
+}: Conversation) =>
   summary.status === "waiting" ||
   (summary.status === "active" &&
-    speakerSeat(events.length + 1) !== viewerSeat);
+    speakerSeat(events.length + 1, firstSpeakerSeat) !== viewerSeat);
 
 // 状態と発言の数だけを読む。期限切れの判定 (expireStale) はしないので、最後に readConversation で読み直す。
 const readProgress = (db: D1Database, encounterId: EncounterId) =>
@@ -353,7 +367,7 @@ export const sendEncounterMessage = async (
     return { ok: false, reason: "encounter_not_active" } as const;
   }
   const sequence = before.events.length + 1;
-  if (speakerSeat(sequence) !== before.viewerSeat) {
+  if (speakerSeat(sequence, before.firstSpeakerSeat) !== before.viewerSeat) {
     return { ok: false, reason: "not_your_turn" } as const;
   }
   const violation = findMessageViolation({

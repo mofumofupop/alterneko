@@ -241,6 +241,28 @@ describe("sendEncounterMessage", () => {
     });
   });
 
+  // デプロイのときに進んでいる会話の手番が途中で入れ替わらないようにする (PR #53 のレビュー)。
+  it("0008 より前に作った出会い (first_speaker_seat が 0) は、先に待っていた人から話す", async () => {
+    const { db, sqlite, alice, bob, encounterId, send } = await pair();
+    sqlite.prepare("UPDATE encounters SET first_speaker_seat = 0").run();
+
+    expect(await send(alice, "1 通目")).toEqual({
+      ok: false,
+      reason: "not_your_turn",
+    });
+    expect(await send(bob, "1 通目")).toMatchObject({ ok: true });
+    expect((await getEncounter(db, alice, encounterId))?.firstSpeakerSeat).toBe(
+      0,
+    );
+  });
+
+  it("新しく作った出会いは、先に話す席を 1 で保存する", async () => {
+    const { sqlite } = await pair();
+    expect(
+      sqlite.prepare("SELECT first_speaker_seat FROM encounters").all(),
+    ).toEqual([{ first_speaker_seat: 1 }]);
+  });
+
   it("下限より短い発言は invalid_input にし、保存しない (ADR-026)", async () => {
     const { db, alice, encounterId } = await pair();
 

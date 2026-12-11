@@ -45,6 +45,7 @@ const SendEncounterMessageInputSchema = z.strictObject({
 const toGuidance = ({
   summary,
   viewerSeat,
+  firstSpeakerSeat,
   events,
   silent,
 }: Conversation): EncounterGuidanceInput => {
@@ -56,7 +57,12 @@ const toGuidance = ({
       return {
         status: "active",
         turnCount: events.length,
-        turn: nextTurn(summary.encounterId, viewerSeat, events),
+        turn: nextTurn(
+          summary.encounterId,
+          viewerSeat,
+          events,
+          firstSpeakerSeat,
+        ),
       };
     case "completed":
       return summary.discoveriesSubmitted === true
