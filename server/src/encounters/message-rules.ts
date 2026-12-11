@@ -17,14 +17,19 @@ export type MessageDraft = {
   sequence: number;
   end: boolean;
   endReason: EndReason;
+  /** この出会いでそれまでに送られた、両方の発言 */
+  previousTexts: string[];
 };
+
+// 空白の入れ方だけを変えた同じ文も、同じ発言として扱う。日本語の文では空白で意味が変わることはほとんどない。
+const normalize = (text: string) => text.replace(/\s+/g, "");
 
 /**
  * 指示の文だけでは守らせられない発言のルールを、保存する前にサーバーで確かめる (ADR-024)。
  * 破っていれば、書き直し方を書いた invalid_input の message を返す。守っていれば undefined を返す。
  *
  * @example
- * const violation = findMessageViolation({ text, sequence, end, endReason });
+ * const violation = findMessageViolation({ text, sequence, end, endReason, previousTexts });
  * if (violation !== undefined) return failWith({ code: "invalid_input", message: violation });
  */
 export const findMessageViolation = ({
@@ -32,9 +37,14 @@ export const findMessageViolation = ({
   sequence,
   end,
   endReason,
+  previousTexts,
 }: MessageDraft): string | undefined => {
   if ([...text.trim()].length < MESSAGE_MIN_LENGTH) {
     return `発言が短すぎる。${MESSAGE_MIN_LENGTH} 文字以上にして、相手の質問に答えるか、ご主人のことを話す。書き直して send_encounter_message で送り直す。`;
+  }
+  const normalized = normalize(text);
+  if (previousTexts.some((previous) => normalize(previous) === normalized)) {
+    return "この出会いで送られた発言と同じ文は送れない。相手の最後の発言に答えて、新しい文で書き直し、send_encounter_message で送り直す。";
   }
   // 1 通目の end は無視して会話を続けるので、ここでは止めない (ADR-017)。
   if (

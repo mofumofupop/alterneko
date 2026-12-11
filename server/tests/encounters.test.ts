@@ -251,6 +251,17 @@ describe("sendEncounterMessage", () => {
     expect((await get(db, alice, encounterId))?.turnCount).toBe(0);
   });
 
+  it("相手の最後の発言と同じ文は invalid_input にし、保存しない (ADR-024)", async () => {
+    const { db, alice, bob, encounterId, send } = await pair();
+    await send(alice, "1 通目");
+
+    expect(await send(bob, "1 通目")).toMatchObject({
+      ok: false,
+      reason: "invalid_input",
+    });
+    expect((await get(db, alice, encounterId))?.turnCount).toBe(1);
+  });
+
   it("相手の番に送ると not_your_turn になり、保存しない", async () => {
     const { db, alice, bob, encounterId, send } = await pair();
 

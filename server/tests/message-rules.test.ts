@@ -3,11 +3,19 @@ import {
   EARLY_END_FROM_SEQUENCE,
   MESSAGE_MIN_LENGTH,
 } from "../src/conversation/limits.ts";
-import { findMessageViolation } from "../src/encounters/message-rules.ts";
+import {
+  findMessageViolation,
+  type MessageDraft,
+} from "../src/encounters/message-rules.ts";
 
 const textOfLength = (length: number) => "に".repeat(length);
-const draft = (text: string) =>
-  ({ text, sequence: 2, end: false, endReason: "exhausted" }) as const;
+const draft = (text: string): MessageDraft => ({
+  text,
+  sequence: 2,
+  end: false,
+  endReason: "exhausted",
+  previousTexts: [],
+});
 
 describe("発言の文字数の下限", () => {
   it(`${MESSAGE_MIN_LENGTH} 文字ちょうどなら通す`, () => {
@@ -38,7 +46,7 @@ describe("発言の文字数の下限", () => {
 });
 
 describe("早い end の下限", () => {
-  const text = "に".repeat(MESSAGE_MIN_LENGTH);
+  const text = textOfLength(MESSAGE_MIN_LENGTH);
 
   it.each([
     [2, "exhausted", false],
@@ -51,7 +59,7 @@ describe("早い end の下限", () => {
     "%i 通目、理由 %s の end を通すか: %s",
     (sequence, endReason, allowed) => {
       const violation = findMessageViolation({
-        text,
+        ...draft(text),
         sequence,
         end: true,
         endReason,
@@ -61,12 +69,28 @@ describe("早い end の下限", () => {
   );
 
   it("end でなければ、何通目でも止めない", () => {
+    expect(findMessageViolation(draft(text))).toBeUndefined();
+  });
+});
+
+describe("同じ発言の繰り返し", () => {
+  const said =
+    "うちのご主人は、毎朝コーヒーを淹れてからコードを書き始めるのが習慣にゃ。";
+
+  it.each([
+    ["同じ文", said],
+    ["前後と途中の空白だけを変えた文", `  ${said.replace("、", "、 \n")}  `],
+  ])("%s は送らせない", (_, text) => {
+    expect(
+      findMessageViolation({ ...draft(text), previousTexts: [said] }),
+    ).toContain("同じ文は送れない");
+  });
+
+  it("1 文字でも違えば通す", () => {
     expect(
       findMessageViolation({
-        text,
-        sequence: 2,
-        end: false,
-        endReason: "exhausted",
+        ...draft(said.replace("毎朝", "毎晩")),
+        previousTexts: [said],
       }),
     ).toBeUndefined();
   });

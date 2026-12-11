@@ -288,7 +288,13 @@ export const sendEncounterMessage = async (
   if (speakerSeat(sequence) !== before.viewerSeat) {
     return { ok: false, reason: "not_your_turn" } as const;
   }
-  const violation = findMessageViolation({ text, sequence, end, endReason });
+  const violation = findMessageViolation({
+    text,
+    sequence,
+    end,
+    endReason,
+    previousTexts: before.events.map((event) => event.text),
+  });
   if (violation !== undefined) {
     return { ok: false, reason: "invalid_input", message: violation } as const;
   }
