@@ -24,7 +24,7 @@ const describeAvatar = (avatar: MyAvatar) => {
   )?.label;
   const look =
     label === undefined ? avatar.presetId : `${avatar.presetId} (${label})`;
-  const description = `${avatar.displayName}、外見 ${look}、revision ${avatar.revision}\n${BEFORE_GOING_OUT}`;
+  const description = `${avatar.displayName}、外見 ${look}、revision ${avatar.revision}`;
   return avatar.displayName === INITIAL_DISPLAY_NAME
     ? `${description}\n表示名がまだ決まっていない。ご主人に猫の名前を聞き、update_avatar の displayName で付ける。`
     : description;
@@ -90,7 +90,9 @@ export const registerAvatarTools = (
       return textResult(
         toolContracts.get_my_avatar.output,
         avatar,
-        describeAvatar(avatar),
+        // 出かける前に読む get_my_avatar にだけ付ける。update_avatar で外見だけを変えたときに、話題の確認を始めさせない (PR #52 のレビュー)。
+        // 名前を先に決める INSTRUCTIONS の順に合わせ、表示名の案内より後に置く。
+        `${describeAvatar(avatar)}\n${BEFORE_GOING_OUT}`,
       );
     }),
   );
