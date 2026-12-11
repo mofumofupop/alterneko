@@ -161,11 +161,17 @@ reducedMotion.addEventListener("change", () => {
 });
 
 if (isStandalone) {
-  show(
-    parseCollection(
-      fixtureFor(new URLSearchParams(window.location.search).get("fixture")),
-    ),
-  );
+  // fixture は開発サーバーで開いたときだけ読む。本番のビルドで出すと、起きていない発見が本物に見える (AGENTS.md)
+  if (import.meta.env.DEV) {
+    show(
+      parseCollection(
+        fixtureFor(new URLSearchParams(window.location.search).get("fixture")),
+      ),
+    );
+  } else {
+    // 親のウィンドウがないので、ホストと初期化できない
+    renderError(discoveriesElement, "AI チャットの中で開いてください");
+  }
 } else {
   connectToHost(show).catch((error: unknown) => {
     console.error("ホストとの初期化に失敗しました", error);
