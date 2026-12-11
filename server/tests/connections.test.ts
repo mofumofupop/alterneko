@@ -174,3 +174,27 @@ describe("listConnections の名前の長さ", () => {
     ]);
   });
 });
+
+// KV の list は結果がそろうまで遅れるので、つないだ直後はいまの接続が一覧に出ないことがある (PR #40 のレビュー)。
+describe("いまの接続がまだ一覧に出ていないとき", () => {
+  const justConnected = { ...viewer, grantId: "grant-not-listed-yet" };
+
+  it("listConnections は失敗せず、どの接続も取り消せないものとして返す", async () => {
+    const { oauth } = await createGrantStore();
+    const connections = await listConnections(oauth, justConnected);
+    expect(connections).toHaveLength(3);
+    expect(
+      connections.every(
+        (connection) => !connection.revocable && !connection.current,
+      ),
+    ).toBe(true);
+  });
+
+  it("revokeConnection は取り消さず、older を返す", async () => {
+    const { oauth, grantIds } = await createGrantStore();
+    expect(
+      await revokeConnection(oauth, justConnected, "grant-inspector"),
+    ).toEqual({ ok: false, reason: "older" });
+    expect(grantIds()).toContain("grant-inspector");
+  });
+});

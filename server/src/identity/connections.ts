@@ -10,13 +10,11 @@ const CLIENT_NAME_MAX_LENGTH = 64;
 const truncateClientName = (name: string) =>
   [...name].slice(0, CLIENT_NAME_MAX_LENGTH).join("");
 
-const currentGrantOf = (grants: GrantSummary[], viewer: Viewer) => {
-  const current = grants.find((grant) => grant.id === viewer.grantId);
-  if (current === undefined) {
-    throw new Error("いまの接続のグラントが一覧にない");
-  }
-  return current;
-};
+// KV の list は結果がそろうまで遅れるので、つないだ直後はいまの接続が一覧に出ないことがある。
+// そのときは、いまの接続をいちばんあとにつないだものとみなし、どの接続も取り消せないようにする。
+const currentCreatedAtOf = (grants: GrantSummary[], viewer: Viewer) =>
+  grants.find((grant) => grant.id === viewer.grantId)?.createdAt ??
+  Number.POSITIVE_INFINITY;
 
 const listAllGrants = async (
   oauth: OAuthHelpers,
@@ -39,7 +37,7 @@ const listAllGrants = async (
  */
 export const listConnections = async (oauth: OAuthHelpers, viewer: Viewer) => {
   const grants = await listAllGrants(oauth, await grantUserId(viewer.ownerId));
-  const currentCreatedAt = currentGrantOf(grants, viewer).createdAt;
+  const currentCreatedAt = currentCreatedAtOf(grants, viewer);
   return grants
     .toSorted((a, b) => a.createdAt - b.createdAt)
     .map((grant) => ({
@@ -81,7 +79,7 @@ export const revokeConnection = async (
   if (target === undefined) {
     return { ok: false, reason: "not_found" };
   }
-  if (target.createdAt <= currentGrantOf(grants, viewer).createdAt) {
+  if (target.createdAt <= currentCreatedAtOf(grants, viewer)) {
     return { ok: false, reason: "older" };
   }
   await oauth.revokeGrant(connectionId, userId);
