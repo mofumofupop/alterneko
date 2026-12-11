@@ -17,6 +17,7 @@ import {
   DISCOVERY_TITLE_MAX_LENGTH,
   MESSAGE_LIMIT,
   MESSAGE_MAX_LENGTH,
+  MESSAGE_MIN_LENGTH,
   PARTNER_LIMIT,
   POLL_INTERVAL_SECONDS,
   RELEVANCE_MAX_LENGTH,
@@ -208,7 +209,7 @@ describe("INSTRUCTIONS", () => {
   it("上限の数を、limits.ts の値のまま書く", () => {
     for (const expected of [
       `${MESSAGE_LIMIT} 通で終わる`,
-      `${MESSAGE_MAX_LENGTH} 文字まで`,
+      `${MESSAGE_MIN_LENGTH} 文字以上、${MESSAGE_MAX_LENGTH} 文字まで`,
       `最大 ${PARTNER_LIMIT} 件`,
       `title (${DISCOVERY_TITLE_MAX_LENGTH} 文字まで)`,
       `summary (${DISCOVERY_SUMMARY_MAX_LENGTH} 文字まで)`,

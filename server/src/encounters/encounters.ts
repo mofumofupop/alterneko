@@ -10,6 +10,7 @@ import {
   moveForSequence,
   speakerSeat,
 } from "./turns.ts";
+import { findMessageViolation } from "./message-rules.ts";
 
 /** 相手が見つからないまま waiting でいられる秒数。過ぎたら failed (no_partner) にする (ADR-016) */
 export const WAITING_TIMEOUT_SECONDS = 90;
@@ -281,6 +282,10 @@ export const sendEncounterMessage = async (
   const sequence = before.events.length + 1;
   if (speakerSeat(sequence) !== before.viewerSeat) {
     return { ok: false, reason: "not_your_turn" } as const;
+  }
+  const violation = findMessageViolation({ text });
+  if (violation !== undefined) {
+    return { ok: false, reason: "invalid_input", message: violation } as const;
   }
   const eventId = `evt_${crypto.randomUUID()}`;
   // 1 通目で終えると、送った側には根拠にできる相手の発言が 1 つもなく、発見を送れない (ADR-014)。そのため 1 通目の end は無視する。

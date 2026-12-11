@@ -15,6 +15,7 @@ import {
 } from "../src/encounters/encounters.ts";
 import { getOrCreateAvatar } from "../src/identity/avatars.ts";
 import { createInMemoryD1 } from "./support/in-memory-d1.ts";
+import { messageText } from "./support/messages.ts";
 
 const START = new Date("2026-12-11T00:00:00.000Z");
 
@@ -42,7 +43,7 @@ const setup = () => {
         db,
         index % 2 === 0 ? first : second,
         encounterId,
-        { text, end: index === texts.length - 1 },
+        { text: messageText(text), end: index === texts.length - 1 },
       );
       expect(result.ok).toBe(true);
     }

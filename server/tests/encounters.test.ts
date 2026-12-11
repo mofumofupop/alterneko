@@ -11,6 +11,7 @@ import {
 } from "../src/encounters/encounters.ts";
 import { getOrCreateAvatar } from "../src/identity/avatars.ts";
 import { createInMemoryD1 } from "./support/in-memory-d1.ts";
+import { messageText } from "./support/messages.ts";
 
 const start = async (...args: Parameters<typeof startEncounter>) =>
   (await startEncounter(...args)).summary;
@@ -193,8 +194,11 @@ describe("sendEncounterMessage", () => {
     // bob が先に待ち、あとから入った alice が 1 通目を送る (#50)。
     const { encounterId } = await start(db, bob);
     await start(db, alice);
-    const send = (author: typeof alice, text: string, end = false) =>
-      sendEncounterMessage(db, author, encounterId, { text, end });
+    const send = (author: typeof alice, label: string, end = false) =>
+      sendEncounterMessage(db, author, encounterId, {
+        text: messageText(label),
+        end,
+      });
     const moves = () =>
       sqlite
         .prepare(
@@ -211,12 +215,24 @@ describe("sendEncounterMessage", () => {
 
     expect(result).toMatchObject({ ok: true, ended: false });
     expect(result.ok && result.conversation.events).toMatchObject([
-      { sequence: 1, seat: 1, text: "こんにちは" },
+      { sequence: 1, seat: 1, text: messageText("こんにちは") },
     ]);
     expect(result.ok && result.conversation.summary).toMatchObject({
       status: "active",
       turnCount: 1,
     });
+  });
+
+  it("下限より短い発言は invalid_input にし、保存しない (ADR-024)", async () => {
+    const { db, alice, encounterId } = await pair();
+
+    const result = await sendEncounterMessage(db, alice, encounterId, {
+      text: "はい",
+      end: false,
+    });
+
+    expect(result).toMatchObject({ ok: false, reason: "invalid_input" });
+    expect((await get(db, alice, encounterId))?.turnCount).toBe(0);
   });
 
   it("相手の番に送ると not_your_turn になり、保存しない", async () => {

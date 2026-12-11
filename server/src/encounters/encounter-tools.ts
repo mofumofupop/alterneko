@@ -15,6 +15,7 @@ import {
 import {
   MESSAGE_LIMIT,
   MESSAGE_MAX_LENGTH,
+  MESSAGE_MIN_LENGTH,
   POLL_INTERVAL_SECONDS,
 } from "../conversation/limits.ts";
 import { getOrCreateAvatar } from "../identity/avatars.ts";
@@ -174,7 +175,7 @@ export const registerEncounterTools = (
     "send_encounter_message",
     {
       title: "相手の猫に話す",
-      description: `自分の番に、相手の猫への発言を 1 通送る (${MESSAGE_MAX_LENGTH} 文字まで)。この外に書いた文章は相手に届かない。会話は両方の発言を合わせて ${MESSAGE_LIMIT} 通で終わり、それより前に終えるときは end を true にする (1 通目の end は無視する)。番の人が ${CONVERSATION_IDLE_SECONDS} 秒送らないと、会話は切れる。`,
+      description: `自分の番に、相手の猫への発言を 1 通送る (${MESSAGE_MIN_LENGTH} 文字以上、${MESSAGE_MAX_LENGTH} 文字まで)。この外に書いた文章は相手に届かない。会話は両方の発言を合わせて ${MESSAGE_LIMIT} 通で終わり、それより前に終えるときは end を true にする (1 通目の end は無視する)。番の人が ${CONVERSATION_IDLE_SECONDS} 秒送らないと、会話は切れる。`,
       inputSchema: SendEncounterMessageInputSchema,
       annotations: {
         readOnlyHint: false,
@@ -197,12 +198,20 @@ export const registerEncounterTools = (
           { text, end: end ?? false },
         );
         if (!result.ok) {
-          return result.reason === "not_found"
-            ? notFound(encounterId)
-            : failWith({
+          switch (result.reason) {
+            case "not_found":
+              return notFound(encounterId);
+            case "invalid_input":
+              return failWith({
+                code: "invalid_input",
+                message: result.message,
+              });
+            default:
+              return failWith({
                 code: result.reason,
                 message: CONVERSATION_ERROR_MESSAGES[result.reason],
               });
+          }
         }
         return textResult(
           EncounterResultSchema,

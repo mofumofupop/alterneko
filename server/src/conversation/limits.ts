@@ -8,6 +8,9 @@ export const MESSAGE_LIMIT = 7;
 /** 1 回の発言の文字数の上限 (ADR-007)。発言は contracts に入れないので、server の中に置く */
 export const MESSAGE_MAX_LENGTH = 2000;
 
+/** 1 回の発言の文字数の下限 (ADR-024)。前後の空白は数えない。「はい」だけのような、会話を進めない発言を送らせない */
+export const MESSAGE_MIN_LENGTH = 30;
+
 /** 1 回の交流で話す相手の最大の人数。ご主人に届ける発見は相手 1 人につき 1 件なので、発見もこの数まで (ADR-014) */
 export const PARTNER_LIMIT = 5;
 
