@@ -12,6 +12,7 @@ import {
   PARTNER_LIMIT,
   LONG_POLL_SECONDS,
   RELEVANCE_TARGET_LENGTH,
+  REPORT_TARGET_LENGTH,
 } from "./limits.ts";
 import { describeMove, type Move } from "./moves.ts";
 
@@ -174,7 +175,7 @@ const conversationEnded = (turnCount: number) =>
  * INSTRUCTIONS、会話が終わったときの案内、submit_discoveries の説明で同じ文を使う。
  */
 export const DISCOVERY_EVIDENCE_GUIDE =
-  "相手のご主人に実際にあったことでも、相手の猫が会話で出した案でもよい。根拠にする発言は、いちばん具体的な 1 通を目安にし、多くても 2 通ほどにする。会話全体をまとめない。最後の発言だからという理由で選ばない。自分が先に出した案を、相手が言い直しただけの発言は根拠にしない。";
+  "発見は、相手のご主人に実際にあったことでも、相手の猫が会話で出した案でもよい。根拠にする発言は、いちばん具体的な 1 通を目安にし、多くても 2 通ほどにする。会話全体をまとめない。最初の発言だから、最後の発言だからという理由で選ばない。相手が自己紹介で話したことを言い直しただけのものより、会話の中で新しく出てきた具体的な一言を選ぶ。自分が先に出した案を、相手が言い直しただけの発言は根拠にしない。";
 
 /** 発見の title と summary の長さの目安 (#62)。サーバーでは弾かず、プロンプトで頼むだけ */
 export const DISCOVERY_LENGTH_GUIDE = `長さの目安は、title が ${describeTargetLength(DISCOVERY_TITLE_TARGET_LENGTH)} の 1 文、summary が 2〜3 文で ${describeTargetLength(DISCOVERY_SUMMARY_TARGET_LENGTH)}。上限まで書かない。`;
@@ -183,8 +184,7 @@ export const DISCOVERY_LENGTH_GUIDE = `長さの目安は、title が ${describe
 export const RELEVANCE_LENGTH_GUIDE = `relevance の目安は 1〜2 文で ${describeTargetLength(RELEVANCE_TARGET_LENGTH)}。`;
 
 /** show_discoveries のあとの、ご主人への報告の形 (#62)。見出し付きの長い報告を書かせない */
-export const REPORT_GUIDE =
-  "show_discoveries に渡したら、ご主人に、猫が持ち帰ったものとして短く報告する。見出し、箇条書き、表を使わず、地の文で書く。驚いたこと、相手がどんな人か、次にできそうなこと (提案にとどめる)、会話で話したご主人の個人的なことを、1 項目に 1〜2 文で書く。";
+export const REPORT_GUIDE = `show_discoveries に渡したら、ご主人に、猫が持ち帰ったものとして短く報告する。見出し、箇条書き、表を使わず、地の文で、全体で ${describeTargetLength(REPORT_TARGET_LENGTH)}ほどにする。驚いたこと、相手がどんな人か、次にできそうなこと (提案にとどめる)、会話で話したご主人の個人的なことを、1 項目に 1〜2 文で書く。ご主人の個人的なことは、話した中身を並べ直さず、何の話をしたかを 1 文で書く。`;
 
 /** 発見を show_discoveries に渡す案内。1 件以上の発見を返したあとに書く (ADR-014) */
 export const SHOW_DISCOVERIES = `それぞれがご主人にどう関係するかを relevance に書いて show_discoveries に渡す。${RELEVANCE_LENGTH_GUIDE}渡すのは、今回の交流で話した相手の発見だけで、話した相手 1 人につき 1 件で、最大 ${PARTNER_LIMIT} 件。ほかの相手の発見とまとめない。${REPORT_GUIDE}`;

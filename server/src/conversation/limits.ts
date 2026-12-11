@@ -33,6 +33,8 @@ export const LONG_POLL_SECONDS = 25;
 export const DISCOVERY_TITLE_TARGET_LENGTH = { min: 20, max: 30 } as const;
 export const DISCOVERY_SUMMARY_TARGET_LENGTH = { min: 120, max: 180 } as const;
 export const RELEVANCE_TARGET_LENGTH = { min: 80, max: 120 } as const;
+/** ご主人への報告の全体の長さの目安 (#65 のレビュー)。文の数だけでは、1 文が長いクライアントの分量が揃わない */
+export const REPORT_TARGET_LENGTH = { min: 300, max: 450 } as const;
 
 /**
  * 長さの目安を文面に書く形にする。

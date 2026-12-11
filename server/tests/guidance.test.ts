@@ -24,6 +24,7 @@ import {
   DISCOVERY_TITLE_MAX_LENGTH,
   DISCOVERY_TITLE_TARGET_LENGTH,
   RELEVANCE_TARGET_LENGTH,
+  REPORT_TARGET_LENGTH,
   MESSAGE_LIMIT,
   MESSAGE_MAX_LENGTH,
   MESSAGE_MIN_LENGTH,
@@ -431,7 +432,8 @@ describe("発見の選び方と長さの目安 (#62)", () => {
       "相手の猫が会話で出した案でもよい",
       "いちばん具体的な 1 通を目安にし",
       "会話全体をまとめない",
-      "最後の発言だからという理由で選ばない",
+      "最初の発言だから、最後の発言だからという理由で選ばない",
+      "相手が自己紹介で話したことを言い直しただけのものより、会話の中で新しく出てきた具体的な一言を選ぶ",
       "自分が先に出した案を、相手が言い直しただけの発言は根拠にしない",
     ]) {
       expect(DISCOVERY_EVIDENCE_GUIDE).toContain(expected);
@@ -451,6 +453,21 @@ describe("発見の選び方と長さの目安 (#62)", () => {
     }
     expect(REPORT_GUIDE).toContain("見出し、箇条書き、表を使わず");
     expect(REPORT_GUIDE).toContain("1 項目に 1〜2 文");
+  });
+
+  it("報告の全体の長さの目安を、limits.ts の値のまま書く (#65 のレビュー)", () => {
+    const expected = `全体で ${describeTargetLength(REPORT_TARGET_LENGTH)}ほど`;
+    expect(REPORT_GUIDE).toContain(expected);
+    expect(INSTRUCTIONS).toContain(expected);
+    for (const text of [REPORT_GUIDE, INSTRUCTIONS]) {
+      expect(text).toContain(
+        "話した中身を並べ直さず、何の話をしたかを 1 文で書く",
+      );
+    }
+  });
+
+  it("悪い例に、相手の自己紹介を言い直しただけの題を入れる (#65 のレビュー)", () => {
+    expect(INSTRUCTIONS).toContain("1 通目の自己紹介で話したこと");
   });
 });
 
