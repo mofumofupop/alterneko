@@ -1,7 +1,7 @@
 # ADR-011: ログインはニックネームとパスワードで行い、OwnerId はサーバーが own_ と UUID で発行する
 
 - 日付: 2026-12-10
-- ステータス: Accepted (B 担当の wheatBread1306 が決めた)
+- ステータス: Superseded (B 担当の wheatBread1306 が決めた。ニックネームとパスワードでのログインとペッパーは [ADR-012](012-zero-input-login.md) で置き換えた。`OwnerId` の形とトークンの扱いはこのまま)
 - 背景: アバター、出会い、発見を「だれのものか」で分けるには、MCP のクライアントごとにユーザーを区別する必要がある (#4)。ADR-001 と docs/contracts.md では `OwnerId` の形が未決だった。ユーザーを置く `users` のテーブルは ADR-010 で D1 に作った
 - 選択肢:
   - ログイン: ニックネームとパスワード / ニックネームだけ / GitHub OAuth / Google OAuth

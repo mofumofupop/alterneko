@@ -14,7 +14,8 @@
 | [008](008-app-shows-discoveries.md) | App は出会いが終わってから発見の一覧だけを見せる | Accepted |
 | [009](009-host-llm-runs-conversation.md) | 会話と発見はホストの LLM が進め、サーバーは会話用の LLM を動かさない | Accepted |
 | [010](010-d1-and-one-avatar.md) | データは D1 に置き、1 人のユーザーにアバターは 1 体にする | Accepted |
-| [011](011-owner-login.md) | ログインはニックネームとパスワードで行い、OwnerId はサーバーが own_ と UUID で発行する | Accepted |
+| [011](011-owner-login.md) | ログインはニックネームとパスワードで行い、OwnerId はサーバーが own_ と UUID で発行する | Superseded |
+| [012](012-zero-input-login.md) | ログインでは何も入力させず、ほかの端末との共有と取り消しはチャットから行う | Accepted |
 | [013](013-conversation-instructions.md) | 会話の指示は猫がご主人のことを話す形で日本語で書き、自分の番の案内の最後に送り方を書く | Proposed |
 | [014](014-one-discovery-per-partner.md) | 発見は話した相手 1 人につき 1 件にし (最大 5 人)、引用した発言は 1 回だけ使う | Accepted |
 | [015](015-app-welcome-home.md) | App は本人の猫が帰ってくる「ただいま」の場面から始め、猫 1 体を発見 1 件として描く | Accepted |

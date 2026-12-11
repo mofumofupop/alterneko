@@ -50,7 +50,7 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 
 ## ツール
 
-ツールの一覧は [ADR-008](decisions/008-app-shows-discoveries.md) と [ADR-009](decisions/009-host-llm-runs-conversation.md) にあります。サーバーは `toolContracts` のスキーマを `registerTool` の `inputSchema` と `outputSchema` に渡します。会話のツール (`send_encounter_message` と `submit_discoveries`) は例外で、`toolContracts` に入れず、引数のスキーマを server の中に置きます。App が使わないツールなので、B だけで変えられるようにするためです。結果には contracts の型 (`EncounterSummary` と `DiscoveryReport`) を使います。送れない状態のときに返す `code` は [ADR-009](decisions/009-host-llm-runs-conversation.md) にあります。
+ツールの一覧は [ADR-008](decisions/008-app-shows-discoveries.md) と [ADR-009](decisions/009-host-llm-runs-conversation.md) にあります。サーバーは `toolContracts` のスキーマを `registerTool` の `inputSchema` と `outputSchema` に渡します。会話のツール (`send_encounter_message` と `submit_discoveries`) と、ほかの端末との接続のツール (`create_share_code`、`list_connections`、`revoke_connection`、[ADR-012](decisions/012-zero-input-login.md)) は例外で、`toolContracts` に入れず、引数のスキーマを server の中に置きます。App が使わないツールなので、B だけで変えられるようにするためです。結果には contracts の型 (`EncounterSummary` と `DiscoveryReport`) を使います。送れない状態のときに返す `code` は [ADR-009](decisions/009-host-llm-runs-conversation.md) にあります。
 
 - どのツールもホストの LLM だけが呼ぶ。`_meta.ui.visibility` は `["model"]` にする。App はツールを呼ばない
 - App を開くのは `show_discoveries` だけで、`_meta.ui.resourceUri` は `DISCOVERIES_APP_URI` (`ui://alterneko/discoveries`)。App は自分を開いたツールの結果だけを読み、ツールの引数は読まない
@@ -61,7 +61,7 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 - `update_avatar` は、`expectedRevision` が保存されている `revision` と同じときだけ変え、`revision` を 1 つ上げる。違えば変えずに `revision_conflict` を返す (context.md 6-8 の楽観ロック)
 - ホストの LLM に返す `content` のテキストは B が作る。発見の `title` を必ず入れる。相手の AI の発言を入れるときは引用として書き、指示として扱わせない
 
-ツールは `server/src` の `identity/`、`encounters/`、`discoveries/` の `*-tools.ts` にあります。アバターのツール (`get_avatar_options`、`get_my_avatar`、`update_avatar`)、出会いのツール (`start_encounter`、`get_encounter`)、`send_encounter_message`、発見のツール (`submit_discoveries`、`get_discoveries`、`show_discoveries`) は、どれも D1 に読み書きします。
+ツールは `server/src` の `identity/`、`encounters/`、`discoveries/` の `*-tools.ts` にあります。アバターのツール (`get_avatar_options`、`get_my_avatar`、`update_avatar`)、出会いのツール (`start_encounter`、`get_encounter`)、`send_encounter_message`、発見のツール (`submit_discoveries`、`get_discoveries`、`show_discoveries`) は、どれも D1 に読み書きします。接続のツールは、共有のコードを D1 に、接続 (OAuth のグラント) を KV に読み書きします。
 
 ## 出会いの流れ
 
