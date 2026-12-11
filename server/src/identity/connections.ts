@@ -5,6 +5,11 @@ import type {
 import { GrantMetadataSchema, grantUserId } from "./grants.ts";
 import type { Viewer } from "./viewer.ts";
 
+// クライアントの名前と ID はクライアントが自分で決める値なので、長いまま一覧に入れない。
+const CLIENT_NAME_MAX_LENGTH = 64;
+const truncateClientName = (name: string) =>
+  [...name].slice(0, CLIENT_NAME_MAX_LENGTH).join("");
+
 const listAllGrants = async (
   oauth: OAuthHelpers,
   userId: string,
@@ -31,8 +36,9 @@ export const listConnections = async (oauth: OAuthHelpers, viewer: Viewer) => {
     .map((grant) => ({
       connectionId: grant.id,
       // 名前を登録していないクライアントは、クライアントの ID (CIMD なら URL) で見分ける。
-      clientName:
+      clientName: truncateClientName(
         GrantMetadataSchema.parse(grant.metadata).clientName ?? grant.clientId,
+      ),
       connectedAt: new Date(grant.createdAt * 1000).toISOString(),
       current: grant.id === viewer.grantId,
     }));

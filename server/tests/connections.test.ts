@@ -112,3 +112,40 @@ describe("revokeConnection", () => {
     expect(grantIds()).toContain("grant-other-user");
   });
 });
+
+// クライアントの名前と ID はクライアントが自分で決める値なので、list_connections の結果に長いまま入れない (PR #40 のレビュー)。
+describe("listConnections の名前の長さ", () => {
+  it("クライアントの名前も、名前の代わりに出す ID も 64 文字で切る", async () => {
+    const userId = await grantUserId(viewer.ownerId);
+    const grants: GrantSummary[] = [
+      {
+        id: "grant-claude",
+        clientId: "https://claude.example/client.json",
+        userId,
+        scope: [],
+        metadata: { clientName: "長".repeat(100) },
+        createdAt: 1_765_400_100,
+      },
+      {
+        id: "grant-long-id",
+        clientId: `https://example.com/${"a".repeat(100)}`,
+        userId,
+        scope: [],
+        metadata: {},
+        createdAt: 1_765_400_200,
+      },
+    ];
+    const oauth = {
+      listUserGrants: async () => ({ items: grants, cursor: undefined }),
+    } as unknown as OAuthHelpers;
+
+    const names = (await listConnections(oauth, viewer)).map(
+      (connection) => connection.clientName,
+    );
+
+    expect(names).toEqual([
+      "長".repeat(64),
+      `https://example.com/${"a".repeat(100)}`.slice(0, 64),
+    ]);
+  });
+});
