@@ -1,13 +1,11 @@
 import * as THREE from "three";
-import {
-  createPlaceholderWorld,
-  type StageWorld,
-} from "./placeholder-world.ts";
+import { createWorld, type World } from "./world.ts";
 
 export type Stage = {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
-  world: StageWorld;
+  /** 地面と空、猫の立つ場所、カメラの決め方を持つワールド (#51、ADR-026) */
+  world: World;
   /** 毎フレーム呼ぶ処理を足す */
   onFrame: (callback: (delta: number) => void) => void;
   dispose: () => void;
@@ -25,31 +23,32 @@ export const canUseWebGL = () => {
 
 /**
  * 3D の舞台を container に作る。カメラは固定し、自由には回せない (handoff の案)。
+ * カメラの位置と画角はワールドが、本人の猫と相手の猫 partnerCount 体が収まるように決める。
  * 舞台が画面の外にあるか、タブが隠れているあいだは描画を止める。
  */
-export const createStage = (container: HTMLElement): Stage => {
+export const createStage = (
+  container: HTMLElement,
+  partnerCount: number,
+): Stage => {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   container.append(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
-  camera.position.set(0, 1.2, 5.4);
-  camera.lookAt(0, 0.8, 0);
+  const camera = new THREE.PerspectiveCamera();
   // 猫の視線の先。カメラ (ご主人) を見る
   scene.add(camera);
 
-  const world = createPlaceholderWorld(scene);
+  const world = createWorld(scene);
 
   const resize = () => {
     const { clientWidth: width, clientHeight: height } = container;
     if (width === 0 || height === 0) return;
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
-    // 幅が狭いときは引いて、2 体が切れずに収まるようにする
-    camera.fov = camera.aspect < 1.2 ? 40 : 30;
-    camera.updateProjectionMatrix();
+    // 幅が狭いときは、ワールドがカメラを下げて猫が切れないようにする
+    world.frame(camera, partnerCount);
   };
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(container);
@@ -65,6 +64,7 @@ export const createStage = (container: HTMLElement): Stage => {
     timer.update(time);
     // 止まっていたあいだの時間を一度に進めない
     const delta = Math.min(timer.getDelta(), 0.1);
+    world.update(delta);
     for (const callback of callbacks) callback(delta);
     renderer.render(scene, camera);
   };
@@ -97,6 +97,7 @@ export const createStage = (container: HTMLElement): Stage => {
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
       document.removeEventListener("visibilitychange", updateRunning);
+      world.dispose();
       renderer.dispose();
       renderer.domElement.remove();
     },

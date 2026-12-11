@@ -14,7 +14,7 @@
 
 `.vroid` (VRoid Studio の編集元) と `.vrm` (表示用) は別のファイルです。共通素体の `.vroid` はチーム内で保全しますが、公開や配布ができるかとライセンスが決まっていないので、このリポジトリには入れません (`.gitignore` で `*.vroid` を除外しています)。共有の場所はチームで決めます。
 
-どのプリセットがどのアセットに対応するかは `avatars/manifest.json` に書きます。形は `packages/contracts` の `AvatarManifestSchema` で決めています。今の値は仮のもので、`default-v1.vrm` はまだありません (docs/decisions/004-avatar-manifest.md)。
+どのプリセットがどのアセットに対応するかは `avatars/manifest.json` に書きます。形は `packages/contracts` の `AvatarManifestSchema` で決めています。今の 3 つのプリセットは仮の値で、どれも検証用の `avatars/runtime/test-v1.vrm` を指しています (#55)。共通素体ができたら、その VRM に替えます (docs/decisions/004-avatar-manifest.md)。
 
 ## リポジトリに入れるもの
 

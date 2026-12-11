@@ -1,3 +1,8 @@
+import {
+  ASSET_ORIGIN_META_NAME,
+  AVATAR_ASSET_PATH_PREFIX,
+} from "@alterneko/contracts";
+
 /** 再生するモーションの役割。ファイルは `avatars/motions/<役割>.vrma` (#49) */
 export const MOTION_ROLES = ["idle", "wave", "bow"] as const;
 export type MotionRole = (typeof MOTION_ROLES)[number];
@@ -29,21 +34,48 @@ const asFolder = (url: URL | null) => {
 };
 
 /**
- * アセットの取得元を決める。
+ * server が App の HTML に書き込んだ、アセットを配る origin を読む (ADR-025)。
+ * ホストを通さずに開いたときは書き込まれていないので undefined を返す。
  *
- * - ビルドした App は、ビルド時の `VITE_AVATAR_URL` だけを見る。ホストの CSP の `connectDomains` に同じ origin が要る (#39)
- * - 開発サーバーでは、`VITE_AVATAR_URL` がなければ開発サーバー自身 (assets/avatars/ を /avatars/ で配る) を使う
- * - 開発サーバーを直接開いたときだけ、URL パラメーターの `vrm`、`motions` で上書きできる
+ * @example
+ * readAssetOriginMeta(document); // => "https://alterneko.mfmf.moe"
+ */
+export const readAssetOriginMeta = (
+  root: Pick<ParentNode, "querySelector">,
+): string | undefined =>
+  root.querySelector<HTMLMetaElement>(`meta[name="${ASSET_ORIGIN_META_NAME}"]`)
+    ?.content;
+
+/** http と https の URL だけを取得元として受け付ける */
+const toHttpUrl = (value: string | null | undefined) => {
+  const url = toUrl(value);
+  return url && (url.protocol === "https:" || url.protocol === "http:")
+    ? url
+    : null;
+};
+
+/**
+ * アセットの取得元を決める (ADR-025)。上から順に、最初に決まったものを使う。
+ *
+ * 1. server が App の HTML に書き込んだ origin (`metaOrigin`)。ホストの CSP の `connectDomains` にも同じ origin が入る
+ * 2. ビルド時の `VITE_AVATAR_URL`。ブラウザで直接開く開発のため
+ * 3. 開発サーバーなら、開発サーバー自身 (assets/avatars/ を /avatars/ で配る)
+ * 4. どれもなければ取得せず、シルエットで出す
+ *
+ * 開発サーバーを直接開いたときだけ、URL パラメーターの `vrm`、`motions` で上書きできる。
  */
 export const resolveAssetConfig = (options: {
+  metaOrigin: string | undefined;
   envBaseUrl: string | undefined;
   isDev: boolean;
   isStandalone: boolean;
   location: Pick<Location, "href" | "origin" | "search">;
 }): AssetConfig => {
-  const { envBaseUrl, isDev, isStandalone, location } = options;
+  const { metaOrigin, envBaseUrl, isDev, isStandalone, location } = options;
   const baseUrl = asFolder(
-    toUrl(envBaseUrl) ?? (isDev ? toUrl(location.origin) : null),
+    toHttpUrl(metaOrigin) ??
+      toHttpUrl(envBaseUrl) ??
+      (isDev ? toHttpUrl(location.origin) : null),
   );
   const params =
     isDev && isStandalone ? new URLSearchParams(location.search) : null;
@@ -57,6 +89,7 @@ export const resolveAssetConfig = (options: {
   };
 };
 
+/** VRMA の URL。`<取得元>/avatars/motions/<役割>.vrma` */
 export const motionUrl = (
   config: AssetConfig,
   role: MotionRole,
@@ -64,6 +97,7 @@ export const motionUrl = (
   if (config.motionsDisabled) return null;
   const folder =
     config.motionsOverride ??
-    (config.baseUrl && new URL("avatars/motions/", config.baseUrl));
+    (config.baseUrl &&
+      new URL(`${AVATAR_ASSET_PATH_PREFIX.slice(1)}motions/`, config.baseUrl));
   return folder ? new URL(`${role}.vrma`, folder) : null;
 };

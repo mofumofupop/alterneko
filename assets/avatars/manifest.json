@@ -4,21 +4,21 @@
     {
       "id": "blue-glasses",
       "label": "青い毛並みとメガネ",
-      "asset": "avatars/runtime/default-v1.vrm",
+      "asset": "avatars/runtime/test-v1.vrm",
       "colorId": "blue",
       "accessoryIds": ["glasses"]
     },
     {
       "id": "pink-ribbon",
       "label": "ピンクの毛並みとリボン",
-      "asset": "avatars/runtime/default-v1.vrm",
+      "asset": "avatars/runtime/test-v1.vrm",
       "colorId": "pink",
       "accessoryIds": ["ribbon"]
     },
     {
       "id": "white-plain",
       "label": "白い毛並み",
-      "asset": "avatars/runtime/default-v1.vrm",
+      "asset": "avatars/runtime/test-v1.vrm",
       "colorId": "white",
       "accessoryIds": []
     }

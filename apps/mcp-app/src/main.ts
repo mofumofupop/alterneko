@@ -8,6 +8,7 @@ import { loadVrm, loadVrmAnimation } from "./avatar/loader.ts";
 import {
   MOTION_ROLES,
   motionUrl,
+  readAssetOriginMeta,
   resolveAssetConfig,
   type MotionRole,
 } from "./config.ts";
@@ -18,6 +19,7 @@ import {
 } from "./discovery/view.ts";
 import { fixtureFor } from "./mocks/fixtures.ts";
 import { canUseWebGL, createStage, type Stage } from "./scene/stage.ts";
+import type { Spot } from "./scene/world.ts";
 import {
   connectToHost,
   parseCollection,
@@ -37,6 +39,7 @@ const discoveriesElement = query("#discoveries");
 // iframe の外 (開発サーバーを直接開いたとき) だけ、fixture と URL パラメーターを使う
 const isStandalone = window.parent === window;
 const config = resolveAssetConfig({
+  metaOrigin: readAssetOriginMeta(document),
   envBaseUrl: import.meta.env.VITE_AVATAR_URL,
   isDev: import.meta.env.DEV,
   isStandalone,
@@ -88,33 +91,47 @@ const showStage = (collection: DiscoveryCollection) => {
     return;
   }
   stageElement.hidden = false;
-  const currentStage = createStage(stageElement);
-  stage = currentStage;
 
   const viewerAppearance = resolveAppearance(
     collection.viewerAvatar.appearancePresetId,
     config,
   );
   // いまは最初の相手 1 体だけを描く (#46)。2 体目以降は一覧の場面で扱う
-  const [first] = collection.discoveries;
-  const partnerAppearance = resolveAppearance(
-    first?.sourceAvatar.appearancePresetId ?? "",
-    config,
-  );
+  const partners = collection.discoveries.slice(0, 1);
+  const currentStage = createStage(stageElement, partners.length);
+  stage = currentStage;
+  const { world } = currentStage;
 
-  const viewer = new Actor(viewerAppearance.label);
-  viewer.root.position.copy(currentStage.world.viewerSpot);
-  const partner = new Actor(partnerAppearance.label);
-  partner.root.position.copy(currentStage.world.partnerSpot);
-  actors = [viewer, partner];
-  for (const actor of actors) currentStage.scene.add(actor.root);
+  /** 猫をワールドの場所に立たせ、足元に影を付ける */
+  const place = (actor: Actor, spot: Spot) => {
+    actor.root.position.copy(spot.position);
+    actor.root.rotation.y = spot.yaw;
+    world.addBlobShadow(actor.root);
+    currentStage.scene.add(actor.root);
+    return actor;
+  };
+
+  const viewer = place(new Actor(viewerAppearance.label), world.viewerSpot);
+  const partnerSpots = world.partnerSpots(partners.length);
+  const partnerCasts = partners.map((discovery, index) => {
+    const appearance = resolveAppearance(
+      discovery.sourceAvatar.appearancePresetId,
+      config,
+    );
+    const spot = partnerSpots[index];
+    if (!spot) throw new Error("相手の猫の場所が足りません");
+    return { actor: place(new Actor(appearance.label), spot), appearance };
+  });
+  actors = [viewer, ...partnerCasts.map(({ actor }) => actor)];
   currentStage.onFrame((delta) => {
     for (const actor of actors) actor.update(delta);
   });
 
   // 本人の猫は帰ってきて手を振り、相手の猫は奥で待つ (ADR-015 の「ただいま」)
   void dress(viewer, viewerAppearance, "wave", currentStage);
-  void dress(partner, partnerAppearance, "idle", currentStage);
+  for (const { actor, appearance } of partnerCasts) {
+    void dress(actor, appearance, "idle", currentStage);
+  }
 };
 
 const show = (result: CollectionResult) => {

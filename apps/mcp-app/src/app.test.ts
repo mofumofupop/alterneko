@@ -1,6 +1,11 @@
+import { ASSET_ORIGIN_META_NAME } from "@alterneko/contracts";
 import { describe, expect, it } from "vitest";
 import { resolveAppearance, UNKNOWN_LABEL } from "./avatar/appearance.ts";
-import { motionUrl, resolveAssetConfig } from "./config.ts";
+import {
+  motionUrl,
+  readAssetOriginMeta,
+  resolveAssetConfig,
+} from "./config.ts";
 import { fixtureFor } from "./mocks/fixtures.ts";
 import { parseCollection } from "./tools/host.ts";
 
@@ -10,9 +15,43 @@ const location = (search = "") => ({
   search,
 });
 
+describe("readAssetOriginMeta", () => {
+  it("contracts の name の <meta> から origin を読む", () => {
+    const selectors: string[] = [];
+    const root = {
+      querySelector: (selector: string) => {
+        selectors.push(selector);
+        return { content: "https://alterneko.example.com" };
+      },
+    } as unknown as ParentNode;
+    expect(readAssetOriginMeta(root)).toBe("https://alterneko.example.com");
+    expect(selectors).toEqual([`meta[name="${ASSET_ORIGIN_META_NAME}"]`]);
+  });
+
+  it("<meta> がなければ undefined を返す", () => {
+    const root = { querySelector: () => null } as unknown as ParentNode;
+    expect(readAssetOriginMeta(root)).toBeUndefined();
+  });
+});
+
 describe("resolveAssetConfig", () => {
-  it("ビルドした App は VITE_AVATAR_URL だけを見る", () => {
+  it("server が書き込んだ origin を、VITE_AVATAR_URL と開発サーバーより先に使う", () => {
     const config = resolveAssetConfig({
+      metaOrigin: "https://alterneko.example.com",
+      envBaseUrl: "https://assets.example.com/base",
+      isDev: true,
+      isStandalone: false,
+      location: location(),
+    });
+    expect(config.baseUrl?.href).toBe("https://alterneko.example.com/");
+    expect(motionUrl(config, "wave")?.href).toBe(
+      "https://alterneko.example.com/avatars/motions/wave.vrma",
+    );
+  });
+
+  it("server の origin がなければ VITE_AVATAR_URL を使い、ビルドした App は URL パラメーターを見ない", () => {
+    const config = resolveAssetConfig({
+      metaOrigin: undefined,
       envBaseUrl: "https://assets.example.com/base",
       isDev: false,
       isStandalone: true,
@@ -25,8 +64,20 @@ describe("resolveAssetConfig", () => {
     );
   });
 
-  it("ビルドした App で VITE_AVATAR_URL がなければ、何も取得しない", () => {
+  it("http と https でない origin は使わず、次の候補に進む", () => {
     const config = resolveAssetConfig({
+      metaOrigin: "javascript:alert(1)",
+      envBaseUrl: "https://assets.example.com/",
+      isDev: false,
+      isStandalone: false,
+      location: location(),
+    });
+    expect(config.baseUrl?.href).toBe("https://assets.example.com/");
+  });
+
+  it("ビルドした App でどちらもなければ、何も取得しない", () => {
+    const config = resolveAssetConfig({
+      metaOrigin: undefined,
       envBaseUrl: undefined,
       isDev: false,
       isStandalone: false,
@@ -34,10 +85,12 @@ describe("resolveAssetConfig", () => {
     });
     expect(config.baseUrl).toBeNull();
     expect(motionUrl(config, "idle")).toBeNull();
+    expect(resolveAppearance("pink-ribbon", config).vrmUrl).toBeNull();
   });
 
   it("開発サーバーでは自分の origin から取り、直接開いたときだけ URL パラメーターで上書きできる", () => {
     const standalone = resolveAssetConfig({
+      metaOrigin: undefined,
       envBaseUrl: undefined,
       isDev: true,
       isStandalone: true,
@@ -52,6 +105,7 @@ describe("resolveAssetConfig", () => {
     );
 
     const inHost = resolveAssetConfig({
+      metaOrigin: undefined,
       envBaseUrl: undefined,
       isDev: true,
       isStandalone: false,
@@ -62,6 +116,7 @@ describe("resolveAssetConfig", () => {
 
   it("motions=none で VRMA を読まない", () => {
     const config = resolveAssetConfig({
+      metaOrigin: undefined,
       envBaseUrl: undefined,
       isDev: true,
       isStandalone: true,
@@ -73,7 +128,8 @@ describe("resolveAssetConfig", () => {
 
 describe("resolveAppearance", () => {
   const config = resolveAssetConfig({
-    envBaseUrl: "https://assets.example.com/",
+    metaOrigin: "https://alterneko.example.com",
+    envBaseUrl: undefined,
     isDev: false,
     isStandalone: false,
     location: location(),
@@ -84,7 +140,7 @@ describe("resolveAppearance", () => {
     expect(appearance.known).toBe(true);
     expect(appearance.label).toBe("ピンクの毛並みとリボン");
     expect(appearance.vrmUrl?.href).toBe(
-      "https://assets.example.com/avatars/runtime/default-v1.vrm",
+      "https://alterneko.example.com/avatars/runtime/test-v1.vrm",
     );
   });
 
