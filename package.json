@@ -7,9 +7,10 @@
     "node": ">=24.22.0"
   },
   "scripts": {
-    "dev": "pnpm --filter @alterneko/server dev",
-    "build": "pnpm --filter @alterneko/server build",
-    "deploy": "pnpm --filter @alterneko/server deploy",
+    "dev": "pnpm build:app && pnpm --filter @alterneko/server dev",
+    "build": "pnpm build:app && pnpm --filter @alterneko/server build",
+    "build:app": "pnpm --filter @alterneko/mcp-app build",
+    "deploy": "pnpm build:app && pnpm --filter @alterneko/server deploy",
     "db:migrate:local": "pnpm --filter @alterneko/server db:migrate:local",
     "db:migrate:remote": "pnpm --filter @alterneko/server db:migrate:remote",
     "db:migrate:preview": "pnpm --filter @alterneko/server db:migrate:preview",
