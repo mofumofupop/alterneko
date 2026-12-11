@@ -304,10 +304,11 @@ const readProgress = (db: D1Database, encounterId: EncounterId) =>
     .first<{ status: string; event_count: number }>();
 
 /**
- * 読んだ会話が、相手を探しているところか相手の番なら、状態が変わるまで最長 LONG_POLL_SECONDS 秒待ってから読み直して返す (ADR-027)。
- * 自分の番や終わった会話は、待たずにそのまま返す。sleep はテストで時間を進めるために差し替える。
- * Workers の無料プランの CPU の上限は呼び出し 1 回ごとにかかるので、会話全体を読み直すのは最後の 1 回だけにし、
- * 待つあいだは状態と発言の数だけを確かめる。
+ * 読んだ会話が、相手を探しているところか相手の番なら、自分の番になるか会話が終わるまで最長 LONG_POLL_SECONDS 秒待って返す (ADR-027)。
+ * 相手と組めてもまだ相手の番なら、待ち続ける。自分の番や終わった会話は、待たずにそのまま返す。
+ * sleep はテストで時間を進めるために差し替える。
+ * Workers の無料プランの CPU の上限は呼び出し 1 回ごとにかかるので、待つあいだは状態と発言の数だけを確かめ、
+ * 会話全体を読み直すのは、それが変わったときと待ち終えたときだけにする。
  *
  * @example
  * const conversation = await waitForProgress(env.DB, avatar.avatarId, await startEncounter(env.DB, avatar.avatarId));
@@ -320,37 +321,39 @@ export const waitForProgress = async (
     sleep = realSleep,
   }: { sleep?: (milliseconds: number) => Promise<void> } = {},
 ) => {
-  if (!isWaitingForOthers(conversation)) {
-    return conversation;
-  }
   const { encounterId } = conversation.summary;
+  // 期限切れの判定 (expireStale) は会話全体を読むときにだけするので、待ち終えたら必ず読み直す。
+  const readAgain = async () => {
+    const latest = await getEncounter(db, avatarId, encounterId);
+    // 参加している出会いの行は消さないので、読んだ会話が読み直せないなら DB が壊れている。
+    if (latest === null) {
+      throw new Error(`出会い ${encounterId} を読み直せない`);
+    }
+    return latest;
+  };
   const deadline = Date.now() + LONG_POLL_SECONDS * 1000;
+  let current = conversation;
   let interval = FIRST_PROGRESS_CHECK_MILLISECONDS;
-  for (;;) {
+  while (isWaitingForOthers(current)) {
     const remaining = deadline - Date.now();
     if (remaining <= 0) {
-      break;
+      return readAgain();
     }
     await sleep(Math.min(interval, remaining));
     if (Date.now() >= deadline) {
-      break;
+      return readAgain();
     }
     const progress = await readProgress(db, encounterId);
+    interval = PROGRESS_CHECK_INTERVAL_MILLISECONDS;
     if (
       progress === null ||
-      progress.status !== conversation.summary.status ||
-      progress.event_count !== conversation.events.length
+      progress.status !== current.summary.status ||
+      progress.event_count !== current.events.length
     ) {
-      break;
+      current = await readAgain();
     }
-    interval = PROGRESS_CHECK_INTERVAL_MILLISECONDS;
   }
-  const latest = await getEncounter(db, avatarId, encounterId);
-  // 参加している出会いの行は消さないので、読んだ会話が読み直せないなら DB が壊れている。
-  if (latest === null) {
-    throw new Error(`出会い ${encounterId} を読み直せない`);
-  }
-  return latest;
+  return current;
 };
 
 /**

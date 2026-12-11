@@ -497,13 +497,13 @@ describe("waitForProgress", () => {
     return { db, alice, bob, encounterId };
   };
 
-  // 待つあいだに経った時間だけ時計を進める。onSleep で、待っているあいだに相手がしたことを再現する。
   const read = async (
     db: D1Database,
     avatarId: Parameters<typeof getEncounter>[1],
     encounterId: EncounterId,
   ) => (await getEncounter(db, avatarId, encounterId))!;
 
+  // 待つあいだに経った時間だけ時計を進める。onSleep で、待っているあいだに相手がしたことを再現する。
   const fakeSleep = (onSleep?: (calls: number) => Promise<void>) => {
     const sleep = vi.fn(async (ms: number) => {
       advanceSeconds(ms / 1000);
@@ -610,7 +610,8 @@ describe("waitForProgress", () => {
     });
   });
 
-  it("相手を探しているあいだも待ち、組まれたら返す", async () => {
+  // 1 通目を送るのはあとから入った側なので、組めた時点で返すと、待っていた側はもう一度呼ぶことになる (#61 のレビュー)。
+  it("相手を探しているあいだも待ち、組めてもまだ相手の番なら、相手の 1 通目が来るまで待つ", async () => {
     const { db, createAvatar } = setup();
     const alice = await createAvatar("alice");
     const bob = await createAvatar("bob");
@@ -619,17 +620,25 @@ describe("waitForProgress", () => {
       if (calls === 1) {
         await start(db, alice);
       }
+      if (calls === 2) {
+        await sendEncounterMessage(db, alice, encounterId, {
+          text: messageText("1 通目"),
+          end: false,
+        });
+      }
     });
 
     const conversation = await waitForProgress(
       db,
       bob,
       await read(db, bob, encounterId),
-      {
-        sleep,
-      },
+      { sleep },
     );
 
-    expect(conversation?.summary.status).toBe("active");
+    expect(conversation.summary).toMatchObject({
+      status: "active",
+      turnCount: 1,
+    });
+    expect(sleep).toHaveBeenCalledTimes(2);
   });
 });
