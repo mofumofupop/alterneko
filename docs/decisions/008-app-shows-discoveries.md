@@ -17,7 +17,7 @@
   - `EncounterScene` と `WorldEvent` は A と B が共通で使うデータではなくなったので、contracts から消す。会話のイベントの形は B がサーバーの中で決める
   - `whyRelevant` はやめる。関連性を書くのはホストの LLM だけにする
   - ホストの LLM が書いた関連性は、閲覧者本人だけが読めるデータとして保存する。出所の相手には渡さない
-  - `get_encounter` の説明と結果のテキストに、10 秒ほど待ってから呼び直すよう書く
+  - `get_encounter` の説明と結果のテキストに、10 秒ほど待ってから呼び直すよう書く。[ADR-024](024-server-side-conversation-guards.md) で、サーバーが最長 25 秒待ってから返し、ホストはすぐ呼び直す形に置き換えた
 
 | ツール | 引数 | 結果 ([ADR-023](023-text-only-tool-results.md) からは、`show_discoveries` 以外は `content` の 1 行目の JSON) |
 | --- | --- | --- |
