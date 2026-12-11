@@ -8,7 +8,7 @@ import {
 } from "@cloudflare/workers-oauth-provider";
 import { Hono } from "hono";
 import * as z from "zod/v4";
-import { LoginNameSchema, loginOrRegister, PasswordSchema } from "./users.ts";
+import { createUser } from "./users.ts";
 
 /**
  * /authorize が使うバインディング。OAUTH_PROVIDER は OAuthProvider が defaultHandler の env に足す。
@@ -17,8 +17,6 @@ import { LoginNameSchema, loginOrRegister, PasswordSchema } from "./users.ts";
 export type AuthorizeEnv = {
   DB: D1Database;
   OAUTH_PROVIDER: OAuthHelpers;
-  /** パスワードのハッシュにかけるペッパー。Worker のシークレット (ローカルは server/.dev.vars) に置く */
-  PASSWORD_PEPPER?: string;
 };
 
 /** ログインしたユーザーのトークンに付ける props。ツールのハンドラーに ctx.props として届く */
@@ -36,7 +34,7 @@ const page = (title: string, body: string) => `<!doctype html>
 <style>
   body { font-family: system-ui, sans-serif; max-width: 28rem; margin: 3rem auto; padding: 0 1rem; line-height: 1.6; }
   label { display: block; margin-top: 1rem; }
-  input[type=text], input[type=password] { width: 100%; padding: .5rem; box-sizing: border-box; }
+  input[type=text] { width: 100%; padding: .5rem; box-sizing: border-box; }
   .error { color: #b00020; }
   .warning { background: #fff4e5; padding: .5rem; }
   .actions { margin-top: 1.5rem; display: flex; gap: .5rem; }
@@ -47,7 +45,7 @@ ${body}
 const consentPage = (
   details: ConsentDescription,
   handle: string,
-  options: { error?: string; loginName?: string } = {},
+  options: { error?: string } = {},
 ) => {
   const name = escape(details.clientName);
   const origin = details.clientDomain
@@ -60,22 +58,18 @@ const consentPage = (
     ? `<p class="error">${escape(options.error)}</p>`
     : "";
   return page(
-    `${details.clientName} に Alterneko の利用を許可する`,
-    `<h1>${name} に Alterneko の利用を許可しますか？</h1>
+    `${details.clientName} で Alterneko をはじめる`,
+    `<h1>${name} で Alterneko をはじめますか？</h1>
+<p>Alterneko は、あなたの分身の猫をほかのユーザーの猫と話させて、あなたが一人では出会わなかった発見を持ち帰らせます。</p>
+<p>はじめると、${name} が Alterneko のツールを使えるようになります。猫の外見と名前を決める、猫を出かけさせる、持ち帰った発見を見る、といったことをチャットから頼めます。</p>
 <p>${origin} 許可は <strong>${escape(details.redirectHost)}</strong> に送られます。</p>
 ${loopback}
-<p>ニックネームとパスワードを入れてください。初めて使うニックネームなら、そのパスワードで新しく登録します。</p>
 ${error}
 <form method="post">
   <input type="hidden" name="handle" value="${escape(handle)}">
-  <label>ニックネーム (32 文字まで)
-    <input type="text" name="loginName" maxlength="64" autocomplete="username" value="${escape(options.loginName ?? "")}">
-  </label>
-  <label>パスワード (8 文字以上)
-    <input type="password" name="password" maxlength="128" autocomplete="current-password">
-  </label>
+  <p>新しい猫を作ってはじめます。猫の名前は、このあとチャットで決めます。</p>
   <div class="actions">
-    <button name="decision" value="approve">ログインして許可する</button>
+    <button name="decision" value="approve">Alterneko をはじめる</button>
     <button name="decision" value="deny">許可しない</button>
   </div>
 </form>`,
@@ -154,7 +148,7 @@ const handleAuthorizationError = (error: unknown, setCookies?: Headers) => {
 const showConsent = async (
   oauth: OAuthHelpers,
   request: AuthRequest,
-  options: { error?: string; loginName?: string; headers?: Headers } = {},
+  options: { error?: string; headers?: Headers } = {},
 ) => {
   // describeConsent を先に呼ぶ。失敗したときに KV に何も残さないため。
   const details = await oauth.describeConsent(request);
@@ -188,9 +182,6 @@ const grantUserId = async (ownerId: string) => {
 const AuthorizeFormSchema = z.object({
   handle: z.string().min(1).max(512),
   decision: z.enum(["approve", "deny"]),
-  // 長さの上限は LoginNameSchema と PasswordSchema で見て、画面を出し直す。ここでは大きすぎる入力だけを弾く。
-  loginName: z.string().max(4096).optional(),
-  password: z.string().max(4096).optional(),
 });
 
 const readForm = async (request: Request) => {
@@ -207,7 +198,7 @@ const readForm = async (request: Request) => {
 };
 
 /**
- * OAuth の /authorize。ログインと同意を 1 枚の画面で行う (ADR-011)。
+ * OAuth の /authorize。ログインと同意を 1 枚の画面で行い、何も入力させない (ADR-012)。
  * OAuthProvider の defaultHandler に渡す。
  */
 export const authorizeApp = new Hono<{ Bindings: AuthorizeEnv }>();
@@ -236,49 +227,16 @@ authorizeApp.post("/authorize", async (c) => {
       return new Response(null, { status: 302, headers: denied.headers });
     }
 
-    // ログインより先に handle を確かめて消費する。この画面を開いたブラウザからの POST でなければ、ここで弾く。
+    // ユーザーを作るより先に handle を確かめて消費する。この画面を開いたブラウザからの POST でなければ、ここで弾く。
     // Alterneko はスコープで権限を分けないので、クライアントが求めたスコープをそのまま認める。
     const approved = await oauth.approveConsent(c.req.raw, handle);
     consumedCookies = approved.headers;
-    // 入力をやり直すときは、KV に置いた要求から新しい handle で画面を出し直す。
-    const retry = (error: string, loginName?: string) =>
-      showConsent(oauth, approved.request, {
-        error,
-        loginName,
-        headers: approved.headers,
-      });
 
-    const loginName = LoginNameSchema.safeParse(form.data.loginName);
-    if (!loginName.success) {
-      return await retry(
-        "ニックネームは 1〜32 文字で、見えない文字を入れずに入れてください。",
-        form.data.loginName,
-      );
-    }
-    const password = PasswordSchema.safeParse(form.data.password);
-    if (!password.success) {
-      return await retry(
-        "パスワードは 8〜128 文字で入れてください。",
-        loginName.data,
-      );
-    }
-    const login = await loginOrRegister(
-      c.env.DB,
-      loginName.data,
-      password.data,
-      c.env.PASSWORD_PEPPER ?? "",
-    );
-    if (!login.ok) {
-      return await retry(
-        "パスワードが違います。初めて使うなら、別のニックネームにしてください。",
-        loginName.data,
-      );
-    }
-
-    const props: AuthProps = { ownerId: login.ownerId };
+    const ownerId = await createUser(c.env.DB);
+    const props: AuthProps = { ownerId };
     const { redirectTo } = await oauth.completeAuthorization({
       request: approved.request, // フォームではなく KV に置いた要求を使う
-      userId: await grantUserId(login.ownerId),
+      userId: await grantUserId(ownerId),
       metadata: {},
       scope: approved.request.scope,
       props,

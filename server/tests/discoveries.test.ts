@@ -23,10 +23,8 @@ const setup = () => {
   const createAvatar = async (name: string) => {
     const ownerId = OwnerIdSchema.parse(`own_${name}`);
     sqlite
-      .prepare(
-        "INSERT INTO users (owner_id, login_name, password_hash, created_at) VALUES (?, ?, 'pbkdf2$test', ?)",
-      )
-      .run(ownerId, name, START.toISOString());
+      .prepare("INSERT INTO users (owner_id, created_at) VALUES (?, ?)")
+      .run(ownerId, START.toISOString());
     return (await getOrCreateAvatar(db, ownerId)).avatarId;
   };
 

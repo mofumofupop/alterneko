@@ -13,7 +13,7 @@ const setup = async () => {
   const { db, sqlite } = createInMemoryD1();
   sqlite
     .prepare(
-      "INSERT INTO users (owner_id, login_name, password_hash, created_at) VALUES (?, 'mike', 'pbkdf2$test', '2026-12-11T00:00:00.000Z')",
+      "INSERT INTO users (owner_id, created_at) VALUES (?, '2026-12-11T00:00:00.000Z')",
     )
     .run(ownerId);
   const created = await getOrCreateAvatar(db, ownerId);

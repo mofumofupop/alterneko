@@ -55,7 +55,7 @@ npm と yarn は使いません。Cloudflare の操作には `cf` CLI を使い�
 pnpm install
 ```
 
-秘密の値は `server/.dev.vars` に置きます。いまはパスワードのハッシュにかけるペッパー (`PASSWORD_PEPPER`、ADR-011) が要ります。`server/.dev.vars.example` を `server/.dev.vars` に写し、値を入れます。値は手元用の適当な文字列で構いません (例: `openssl rand -base64 32` の出力)。本番とプレビューのペッパーは Cloudflare のダッシュボードで Worker のシークレットとして設定します。ペッパーを変えると、それまでに登録したユーザーはログインできなくなります。
+秘密の値は `server/.dev.vars` に置きます。いまは秘密の値が要りません (ADR-012 でパスワードのペッパーを使わなくなりました)。
 
 `.dev.vars` は `.gitignore` に入っています。値の例を共有するときは、値を空にした `.dev.vars.example` をコミットします。
 
@@ -140,11 +140,10 @@ Workers Builds の設定は Cloudflare のダッシュボード (Worker の **Se
 
 Node.js のバージョンは `.node-version`、pnpm のバージョンは `package.json` の `packageManager` で決まります。マイグレーションを流すので、Workers Builds の API トークンには D1 の編集の権限が要ります。
 
-シークレットの `PASSWORD_PEPPER` は、Worker の **Settings** > **Variables and Secrets** で設定します。プレビューは本番のシークレットを受け継がないので、**Preview Base** の側にも別に設定します。
 
 ## 動作確認
 
-`/mcp` は OAuth のトークンがないと 401 を返します (ADR-011)。`pnpm dev` で起動したら、401 と `WWW-Authenticate` が返ることを確かめられます。ポートは `cf dev` の出力に表示されます。
+`/mcp` は OAuth のトークンがないと 401 を返します (ADR-011、ADR-012)。`pnpm dev` で起動したら、401 と `WWW-Authenticate` が返ることを確かめられます。ポートは `cf dev` の出力に表示されます。
 
 ```sh
 curl -si http://localhost:<port>/mcp \
@@ -155,7 +154,7 @@ curl -si http://localhost:<port>/mcp \
 
 ツールを呼んで結果を目で確かめるときは MCP Inspector を使います。先に `pnpm db:migrate:local` でローカルの D1 にテーブルを作っておきます。`pnpm dev` を起動したまま、別のターミナルで `pnpm inspector` を実行するとブラウザで開きます。つなぐ先は `http://localhost:5173/mcp` にしてあります。`cf dev` が別のポートで起動したときは、Inspector の画面で URL を書き換えます。
 
-つなぐと Inspector が OAuth を始め、Alterneko のログイン画面が開きます。ニックネームとパスワードを入れて許可すると、ツールを呼べるようになります。初めて使うニックネームなら、そのパスワードで登録されます。ローカルのユーザーは `server/.cloudflare/state` の D1 に入るので、本番とは別です。
+つなぐと Inspector が OAuth を始め、Alterneko のログイン画面が開きます。「Alterneko をはじめる」を押すと新しいユーザーとアバターができ、ツールを呼べるようになります。押すたびに別のユーザーになります。ローカルのユーザーは `server/.cloudflare/state` の D1 に入るので、本番とは別です。
 
 Claude や ChatGPT から試すときは、デプロイした Worker の `/mcp` (本番なら `https://alterneko.mfmf.moe/mcp`) をカスタムコネクタとして追加します。手順は試作の demo-mcp-apps-vroid の `GUIDE.md` が参考になります。
 

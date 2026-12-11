@@ -22,8 +22,6 @@ export default defineConfig(({ isPreview }) => {
         DB: bindings.d1({ id: resources.d1DatabaseId }),
         // KV のバインディングには名前を書けない。deploy のたびに新しく作られないよう、作っておいた KV の id を書く。
         OAUTH_KV: bindings.kv({ id: resources.oauthKvId }),
-        // パスワードのハッシュにかけるペッパー (ADR-011)。本番とプレビューはダッシュボードで、ローカルは server/.dev.vars で設定する。
-        PASSWORD_PEPPER: bindings.secret(),
       },
     },
   };
