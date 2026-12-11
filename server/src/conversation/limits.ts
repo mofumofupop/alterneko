@@ -26,6 +26,30 @@ export const PARTNER_LIMIT = 5;
  */
 export const LONG_POLL_SECONDS = 25;
 
+/**
+ * 発見の長さの目安 (#62)。上限とは別に、クライアントのあいだで分量を揃えるためにプロンプトで頼む。
+ * サーバーでは弾かない。数は A の UI の枠に合わせて見直す。
+ */
+export const DISCOVERY_TITLE_TARGET_LENGTH = { min: 20, max: 30 } as const;
+export const DISCOVERY_SUMMARY_TARGET_LENGTH = { min: 120, max: 180 } as const;
+export const RELEVANCE_TARGET_LENGTH = { min: 80, max: 120 } as const;
+/** ご主人への報告の全体の長さの目安 (#65 のレビュー)。文の数だけでは、1 文が長いクライアントの分量が揃わない */
+export const REPORT_TARGET_LENGTH = { min: 300, max: 450 } as const;
+
+/**
+ * 長さの目安を文面に書く形にする。
+ *
+ * @example
+ * describeTargetLength(DISCOVERY_TITLE_TARGET_LENGTH); // "20〜30 文字"
+ */
+export const describeTargetLength = ({
+  min,
+  max,
+}: {
+  min: number;
+  max: number;
+}) => `${min}〜${max} 文字`;
+
 export const DISCOVERY_TITLE_MAX_LENGTH = DiscoverySchema.shape.title.maxLength;
 export const DISCOVERY_SUMMARY_MAX_LENGTH =
   DiscoverySchema.shape.summary.maxLength;

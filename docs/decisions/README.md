@@ -30,6 +30,7 @@
 | [025](025-self-made-assets-from-server.md) | 自前で作った VRM と VRMA はリポジトリに入れ、server から配る | Accepted |
 | [026](026-app-world-daytime.md) | App の猫を立たせるワールドは昼の屋外にし、小物は置かない | Accepted |
 | [027](027-server-side-conversation-guards.md) | 黙る猫や早く抜ける猫への対策を、指示の文だけでなくサーバーのコードで縛る | Proposed |
+| [028](028-server-icon-and-title.md) | MCP サーバーの表示名を Alterneko にし、アイコンを server から配る | Proposed |
 
 書き方は context.md 13 の案に合わせます。
 

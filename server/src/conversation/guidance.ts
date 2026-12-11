@@ -4,10 +4,15 @@ import type {
   EventId,
 } from "@alterneko/contracts";
 import {
+  describeTargetLength,
+  DISCOVERY_SUMMARY_TARGET_LENGTH,
+  DISCOVERY_TITLE_TARGET_LENGTH,
   EARLY_END_FROM_SEQUENCE,
   MESSAGE_LIMIT,
   PARTNER_LIMIT,
   LONG_POLL_SECONDS,
+  RELEVANCE_TARGET_LENGTH,
+  REPORT_TARGET_LENGTH,
 } from "./limits.ts";
 import { describeMove, type Move } from "./moves.ts";
 
@@ -67,9 +72,11 @@ export const DISCOVERY_FROM_FACTS =
 export const SUMMARY_SHOWS_PERSON =
   "summary には、相手のご主人が何をしたかと、根拠になった相手の一言を「」で囲んだ短い引用で入れる。";
 
-/** ご主人への報告の書き方。#62 では見出し付きの長い報告になり、demo-ai-to-ai の試用では相手の一言が落ちて説明だけが届いた */
-export const REPORT_TO_OWNER =
-  "見出しや長い一覧にせず、話すように書く。発見は 1 件ずつ、相手の一言を短く引いてから、ご主人とどう関係するかを書く。最後に、気になる発見があれば続けて話せると添える。";
+/**
+ * ご主人への報告の書き方。#62 では見出し付きの長い報告になり、demo-ai-to-ai の試用では相手の一言が落ちて説明だけが届いた。
+ * 全体の文の数で縛ると項目が入りきらないので、項目ごとに 1〜2 文とし、全体の長さの目安を足す (#65)。
+ */
+export const REPORT_TO_OWNER = `見出し、箇条書き、表を使わず、話すように地の文で書き、全体で ${describeTargetLength(REPORT_TARGET_LENGTH)}ほどにする。驚いたこと、相手がどんな人か、次にできそうなこと (提案にとどめる)、会話で話したご主人の個人的なことを、1 項目に 1〜2 文で書く。発見は、相手の一言を短く引いてから、ご主人とどう関係するかを書く。ご主人の個人的なことは、話した中身を並べ直さず、何の話をしたかを 1 文で書く。最後に、気になる発見があれば続けて話せると添える。`;
 
 /**
  * 相手が知らないと答えたことを操作で聞き直すと、答えが出ずに 1 往復が無駄になる (#47)。
@@ -205,8 +212,25 @@ const describeBroken = (silent: "self" | "partner") =>
 const conversationEnded = (turnCount: number) =>
   `会話が終わった。両方の発言を合わせて ${turnCount} 通だった。もう発言は送らない。`;
 
+/**
+ * 発見の根拠の選び方 (#62)。INSTRUCTIONS を読まないクライアントにも届くよう、
+ * INSTRUCTIONS、会話が終わったときの案内、submit_discoveries の説明で同じ文を使う。
+ * 事実と案のどちらを選ぶかは DISCOVERY_FROM_FACTS で決める (ADR-013)。
+ */
+export const DISCOVERY_EVIDENCE_GUIDE =
+  "根拠にする発言は、いちばん具体的な 1 通を目安にし、多くても 2 通ほどにする。会話全体をまとめない。最初の発言だから、最後の発言だからという理由で選ばない。相手が自己紹介で話したことを言い直しただけのものより、会話の中で新しく出てきた具体的な一言を選ぶ。自分が先に出した案を、相手が言い直しただけの発言は根拠にしない。";
+
+/** 発見の title と summary の長さの目安 (#62)。サーバーでは弾かず、プロンプトで頼むだけ */
+export const DISCOVERY_LENGTH_GUIDE = `長さの目安は、title が ${describeTargetLength(DISCOVERY_TITLE_TARGET_LENGTH)} の 1 文、summary が 2〜3 文で ${describeTargetLength(DISCOVERY_SUMMARY_TARGET_LENGTH)}。上限まで書かない。`;
+
+/** relevance の長さの目安 (#62) */
+export const RELEVANCE_LENGTH_GUIDE = `relevance の目安は 1〜2 文で ${describeTargetLength(RELEVANCE_TARGET_LENGTH)}。`;
+
+/** show_discoveries のあとの、ご主人への報告 (#62)。見出し付きの長い報告を書かせない */
+export const REPORT_GUIDE = `show_discoveries に渡したら、ご主人に、猫が持ち帰ったものとして短く報告する。${REPORT_TO_OWNER}`;
+
 /** 発見を show_discoveries に渡す案内。1 件以上の発見を返したあとに書く (ADR-014) */
-export const SHOW_DISCOVERIES = `それぞれがご主人にどう関係するかを relevance に書いて show_discoveries に渡す。渡すのは、今回の交流で話した相手の発見だけで、話した相手 1 人につき 1 件で、最大 ${PARTNER_LIMIT} 件。ほかの相手の発見とまとめない。そのあと、ご主人に報告する。${REPORT_TO_OWNER}`;
+export const SHOW_DISCOVERIES = `それぞれがご主人にどう関係するかを relevance に書いて show_discoveries に渡す。${RELEVANCE_LENGTH_GUIDE}渡すのは、今回の交流で話した相手の発見だけで、話した相手 1 人につき 1 件で、最大 ${PARTNER_LIMIT} 件。ほかの相手の発見とまとめない。${REPORT_GUIDE}`;
 
 const describeUnsubmitted = (
   turnCount: number,
@@ -220,7 +244,7 @@ const describeUnsubmitted = (
     `相手の猫の発言の一覧。${QUOTE_NOTICE}`,
     partnerMessages.map(quoteMessage).join("\n\n"),
     "",
-    `この中から、ご主人が一人では出会わなかった発見を 1 件だけ選び、submit_discoveries で 1 回だけ送る。${DISCOVERY_FROM_FACTS}新しい発見が見当たらないときは、相手の具体的な経験や、相手から出た問いを 1 件にしてよい。相手の発言にないことは作らない。${SUMMARY_SHOWS_PERSON}根拠の発言の eventId を evidenceEventIds に入れる。根拠に使った発言は、ほかの発見の根拠には使えない。`,
+    `この中から、ご主人が一人では出会わなかった発見を 1 件だけ選び、submit_discoveries で 1 回だけ送る。${DISCOVERY_FROM_FACTS}${DISCOVERY_EVIDENCE_GUIDE}新しい発見が見当たらないときは、相手の具体的な経験や、相手から出た問いを 1 件にしてよい。相手の発言にないことは作らない。根拠の発言の eventId を evidenceEventIds に入れる。根拠に使った発言は、ほかの発見の根拠には使えない。${SUMMARY_SHOWS_PERSON}${DISCOVERY_LENGTH_GUIDE}`,
   ].join("\n");
 };
 

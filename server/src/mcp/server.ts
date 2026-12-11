@@ -5,11 +5,12 @@ import { registerDiscoveryTools } from "../discoveries/discovery-tools.ts";
 import { registerEncounterTools } from "../encounters/encounter-tools.ts";
 import { registerAvatarTools } from "../identity/avatar-tools.ts";
 import { registerConnectionTools } from "../identity/connection-tools.ts";
+import { alternekoServerInfo } from "./server-info.ts";
 import type { ToolContext } from "./tool-context.ts";
 
 /**
  * リクエストを受けた本人のための MCP サーバーを作る。createMcpHandler がリクエストごとに呼ぶ。
- * origin はリクエストを受けた server の origin。App のリソースの CSP と、App に渡すアセットの配信元に使う (ADR-025)。
+ * origin はリクエストを受けた server の origin。App のリソースの CSP と、App に渡すアセットとサーバーのアイコンの配信元に使う (ADR-025)。
  *
  * @example
  * createMcpHandler((ctx) =>
@@ -23,10 +24,9 @@ export const createAlternekoMcpServer = (
   context: ToolContext,
   origin: string,
 ) => {
-  const server = new McpServer(
-    { name: "alterneko", version: "0.0.0" },
-    { instructions: INSTRUCTIONS },
-  );
+  const server = new McpServer(alternekoServerInfo(origin), {
+    instructions: INSTRUCTIONS,
+  });
 
   // instructions をモデルに見せないクライアントもあるので、同じ指示を prompt でも渡す (demo-ai-to-ai の start と同じ)。
   // /mcp__alterneko__send_out のように 1 回で猫を送り出せる。
