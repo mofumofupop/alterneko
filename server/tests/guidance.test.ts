@@ -38,6 +38,10 @@ const toolNames = [
   ...Object.keys(toolContracts),
   "send_encounter_message",
   "submit_discoveries",
+  // 共有と取り消しのツールは toolContracts に入れない (ADR-012)
+  "create_share_code",
+  "list_connections",
+  "revoke_connection",
 ];
 const lastLine = (text: string) => text.split("\n").at(-1);
 
@@ -217,6 +221,26 @@ describe("INSTRUCTIONS", () => {
       expect(INSTRUCTIONS).toContain(expected);
     }
     expect(INSTRUCTIONS).not.toMatch(/undefined|null|NaN/);
+  });
+
+  it("用件を言わずに呼ばれたら、初回は名前を付けてから、2 回目からはすぐ出かける (#60)", () => {
+    const start = INSTRUCTIONS.indexOf("ご主人が用件を言わずに呼んだとき");
+    const end = INSTRUCTIONS.indexOf("\n出かける前");
+    // 「出かける前」より先に読ませる
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(start).toBeLessThan(end);
+    const section = INSTRUCTIONS.slice(start, end);
+    for (const expected of [
+      "まず get_my_avatar だけを呼ぶ",
+      "ほかのツールを順に呼ばない",
+      "update_avatar の displayName だけで付ける",
+      "外見は変えない",
+      "名前を付けたら、「出かける前」に進む",
+      "(2 回目から)、すぐ「出かける前」に進む",
+      "ご主人が頼んだときだけ呼ぶ",
+    ]) {
+      expect(section).toContain(expected);
+    }
   });
 
   it("ツールの名前は、登録するツールと ADR-009 のツールだけを書く", () => {
