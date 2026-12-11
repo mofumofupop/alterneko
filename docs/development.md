@@ -86,6 +86,8 @@ pnpm --filter @alterneko/mcp-app dev     # ビューだけを Vite で開く
 pnpm --filter @alterneko/mcp-app build   # dist/index.html を作る
 ```
 
+猫を立たせるワールド (`apps/mcp-app/src/scene/world.ts`、#51) は、`pnpm --filter @alterneko/mcp-app dev` で開いた Vite の `/world-preview.html` で確かめられます。このページは開発用で、`pnpm build:app` の HTML には入りません。クエリで見た目の案 (`theme=day|evening|indoor`)、相手の猫の数 (`partners=0〜5`)、小物 (`props=1`)、舞台の幅 (`width`) を変えられます。`vrm=/.local/sample-vrm1.vrm` のように VRM の URL を渡すと、人形の代わりに VRM を立たせます。ローカルのサンプルの VRM は `apps/mcp-app/.local/` などに置き、コミットしません。
+
 設定は `.oxlintrc.json` と `.oxfmtrc.json` にあります。Markdown は oxfmt の対象から外しています。
 
 `server` の `typecheck` は `cf workers types` で `.cloudflare/types` に型を作ってから `tsc` を実行します。
