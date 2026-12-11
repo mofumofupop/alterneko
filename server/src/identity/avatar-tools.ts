@@ -4,6 +4,7 @@ import {
   toolContracts,
 } from "@alterneko/contracts";
 import type { McpServer } from "@modelcontextprotocol/server";
+import { BEFORE_GOING_OUT } from "../conversation/guidance.ts";
 import type { ToolContext } from "../mcp/tool-context.ts";
 import { failWith, modelOnly, textResult } from "../mcp/tool-result.ts";
 import { catchUnexpectedFailure } from "../mcp/unexpected-failure.ts";
@@ -89,7 +90,9 @@ export const registerAvatarTools = (
       return textResult(
         toolContracts.get_my_avatar.output,
         avatar,
-        describeAvatar(avatar),
+        // 出かける前に読む get_my_avatar にだけ付ける。update_avatar で外見だけを変えたときに、話題の確認を始めさせない (PR #52 のレビュー)。
+        // 名前を先に決める INSTRUCTIONS の順に合わせ、表示名の案内より後に置く。
+        `${describeAvatar(avatar)}\n${BEFORE_GOING_OUT}`,
       );
     }),
   );
