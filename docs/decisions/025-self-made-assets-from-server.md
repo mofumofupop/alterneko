@@ -26,4 +26,4 @@
 - 代償: ADR-020 で避けた静的アセットの設定 (`cloudflare.config.ts` とルーティング) が server に増える。リポジトリにバイナリが入るので、版を上げるたびにリポジトリが大きくなる。アセットを変えたら、デプロイし直すまで App に反映されない。App の HTML を返すたびに、server が origin を書き込む処理が要る
 - 次に検証すること:
   - ローカルのホスト (MCPJam など) と、Claude と ChatGPT で、CSP と CORS が通って VRM と VRMA を取得できるか (#39)
-  - VRM の中のテクスチャを three.js が `blob:` の URL で読むとき、ホストの既定の CSP で表示できるか
+  - VRM の中のテクスチャを three.js が `blob:` の URL で読むとき、ホストの既定の CSP で表示できるか → 表示できなかった。App は blob: の URL を作らずに画像を読むようにした (#55、ADR-024)

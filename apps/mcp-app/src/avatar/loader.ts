@@ -4,8 +4,11 @@ import {
   type VRMAnimation,
 } from "@pixiv/three-vrm-animation";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { inlineImagesPlugin } from "./inline-images.ts";
 
 const loader = new GLTFLoader();
+// ホストの CSP で blob: が拒まれても、VRM のテクスチャを読めるようにする (#55)
+loader.register(inlineImagesPlugin);
 loader.register((parser) => new VRMLoaderPlugin(parser));
 loader.register((parser) => new VRMAnimationLoaderPlugin(parser));
 
