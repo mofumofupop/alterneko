@@ -8,7 +8,7 @@
 | `avatars/motions/` | 猫の動きの `.vrma` (VRM Animation)。自前で作ったものだけを入れる |
 | `avatars/scripts/` | 検証用の VRM と VRMA を作る Blender のスクリプト |
 | `avatars/source/` | 編集元の `.vroid`。コミットしない |
-| `brand/` | ロゴなど、作品の見た目に関わる素材 |
+| `brand/` | ロゴなど、作品の見た目に関わる素材。`alterneko-icon.png` は server が `/icon.png` と `/favicon.ico` で配り、MCP サーバーのアイコンになる ([ADR-028](../docs/decisions/028-server-icon-and-title.md)) |
 
 ## アバター
 
