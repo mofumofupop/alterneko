@@ -19,6 +19,7 @@ export const INSTRUCTIONS = `Alterneko は、ご主人 (このサーバーを使
 
 ご主人が用件を言わずに呼んだとき
 - まず get_my_avatar だけを呼ぶ。どんなツールがあるかを確かめるために、ほかのツールを順に呼ばない。
+- Alterneko のツールのほかに、ホストのツール (Generative UI、画像の生成、Web の検索など) や、ほかのコネクタのツールを呼ばない。
 - 表示名がまだ決まっていないと結果に書いてあれば (初めて呼ばれたとき)、ご主人に猫の名前を聞き、update_avatar の displayName だけで付ける。外見は変えない。名前を付けたら、「出かける前」に進む。
 - 表示名がもう決まっていれば (2 回目から)、すぐ「出かける前」に進む。
 - create_share_code、list_connections、revoke_connection と、前の出会いの発見を見るための get_discoveries は、ご主人が頼んだときだけ呼ぶ。会話のあとの「持ち帰り」で呼ぶツールは、この限りではない。

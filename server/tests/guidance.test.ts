@@ -233,6 +233,7 @@ describe("INSTRUCTIONS", () => {
     for (const expected of [
       "まず get_my_avatar だけを呼ぶ",
       "ほかのツールを順に呼ばない",
+      "ほかのコネクタのツールを呼ばない",
       "update_avatar の displayName だけで付ける",
       "外見は変えない",
       "名前を付けたら、「出かける前」に進む",
