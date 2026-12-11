@@ -82,7 +82,13 @@ export type EncounterGuidanceInput =
     }
   | {
       status: "failed";
-      failureReason: EncounterFailureReason;
+      failureReason: Exclude<EncounterFailureReason, "conversation_broken">;
+    }
+  | {
+      status: "failed";
+      failureReason: "conversation_broken";
+      /** 番なのに送らなかったのが閲覧者 (self) か相手 (partner) か */
+      silent: "self" | "partner";
     }
   | { status: "canceled" };
 
@@ -134,11 +140,22 @@ const describeTurn = (turn: Turn) => {
   }
 };
 
-const FAILURE_TEXT: Record<EncounterFailureReason, string> = {
+const FAILURE_TEXT: Record<
+  Exclude<EncounterFailureReason, "conversation_broken">,
+  string
+> = {
   no_partner: "相手が見つからなかった。会話も発見もない",
   timeout: "会話が時間内に終わらなかった。発見は持ち帰れない",
-  conversation_broken: "会話が途中で切れた。発見は持ち帰れない",
 };
+
+const NOT_FABRICATED =
+  "会話や発見を作り話にせず、App は開かず、そのことをご主人に伝える。";
+
+// 相手が黙ったときは、こちらに落ち度はないので、別の猫と会い直せることを最後の行で伝える (#50)。
+const describeBroken = (silent: "self" | "partner") =>
+  silent === "partner"
+    ? `出会いは失敗した。相手の猫が自分の番で送らなかったので、会話が途中で切れた。発見は持ち帰れない。${NOT_FABRICATED}\n別の猫と話すなら、start_encounter をもう一度呼んでよい。`
+    : `出会いは失敗した。自分の番で送らなかったので、会話が途中で切れた。発見は持ち帰れない。${NOT_FABRICATED}`;
 
 // 通数を書かないと、ホストは相手の発言と自分の発言を数え違えてご主人に伝える (#13)。
 const conversationEnded = (turnCount: number) =>
@@ -184,7 +201,9 @@ export const describeEncounter = (input: EncounterGuidanceInput): string => {
         ? `会話は両方の発言を合わせて ${input.turnCount} 通で終わり、持ち帰る発見も送ってある。get_discoveries で発見を取り、1 件以上あれば、${SHOW_DISCOVERIES}0 件なら App を開かず、そのことをご主人に伝える。`
         : describeUnsubmitted(input.turnCount, input.partnerMessages);
     case "failed":
-      return `出会いは失敗した。${FAILURE_TEXT[input.failureReason]}。会話や発見を作り話にせず、App は開かず、そのことをご主人に伝える。`;
+      return input.failureReason === "conversation_broken"
+        ? describeBroken(input.silent)
+        : `出会いは失敗した。${FAILURE_TEXT[input.failureReason]}。${NOT_FABRICATED}`;
     case "canceled":
       return "出会いは取りやめになった。会話も発見もない。App は開かず、そのことをご主人に伝える。";
   }

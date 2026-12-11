@@ -46,6 +46,7 @@ const toGuidance = ({
   summary,
   viewerSeat,
   events,
+  silent,
 }: Conversation): EncounterGuidanceInput => {
   switch (summary.status) {
     case "waiting":
@@ -76,6 +77,18 @@ const toGuidance = ({
         throw new Error(
           `failed の出会い ${summary.encounterId} に failureReason がない`,
         );
+      }
+      if (summary.failureReason === "conversation_broken") {
+        if (silent === undefined) {
+          throw new Error(
+            `conversation_broken の出会い ${summary.encounterId} で黙った側が分からない`,
+          );
+        }
+        return {
+          status: "failed",
+          failureReason: "conversation_broken",
+          silent,
+        };
       }
       return { status: "failed", failureReason: summary.failureReason };
   }

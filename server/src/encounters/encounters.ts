@@ -156,10 +156,17 @@ const readConversation = async (
         ? viewer.discoveries_submitted_at !== null
         : undefined,
   });
-  return { summary, viewerSeat: viewer.seat, events };
+  // conversation_broken は、番の人が送らないまま期限を過ぎたときにだけ起きるので、次の番の人が黙った側になる。
+  const silent =
+    summary.failureReason === "conversation_broken"
+      ? speakerSeat(events.length + 1) === viewer.seat
+        ? ("self" as const)
+        : ("partner" as const)
+      : undefined;
+  return { summary, viewerSeat: viewer.seat, events, silent };
 };
 
-/** 出会いの状態と、閲覧者の席、保存した発言。案内を作るのに使う */
+/** 出会いの状態と、閲覧者の席、保存した発言、会話が切れたときに黙った側。案内を作るのに使う */
 export type Conversation = NonNullable<
   Awaited<ReturnType<typeof readConversation>>
 >;

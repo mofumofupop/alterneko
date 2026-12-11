@@ -174,6 +174,12 @@ describe("続きがない案内", () => {
     describeEncounter({
       status: "failed",
       failureReason: "conversation_broken",
+      silent: "self",
+    }),
+    describeEncounter({
+      status: "failed",
+      failureReason: "conversation_broken",
+      silent: "partner",
     }),
     describeEncounter({ status: "canceled" }),
     describeDiscoveries({
@@ -190,6 +196,27 @@ describe("続きがない案内", () => {
   ])("App を開かずにご主人に伝える: %s", (text) => {
     expect(text).toContain("App は開かず");
     expect(text).toContain("ご主人に伝える");
+  });
+
+  // 黙った猫のせいで切れても、残された猫には自分と相手のどちらが黙ったのか分からなかった (#50)。
+  it("会話が切れたとき、相手が黙ったなら、そう書いて別の猫と会い直せると伝える", () => {
+    const text = describeEncounter({
+      status: "failed",
+      failureReason: "conversation_broken",
+      silent: "partner",
+    });
+    expect(text).toContain("相手の猫が自分の番で送らなかった");
+    expect(lastLine(text)).toContain("start_encounter");
+  });
+
+  it("会話が切れたとき、自分が黙ったなら、そう書く", () => {
+    const text = describeEncounter({
+      status: "failed",
+      failureReason: "conversation_broken",
+      silent: "self",
+    });
+    expect(text).toContain("自分の番で送らなかった");
+    expect(text).not.toContain("相手の猫が自分の番で送らなかった");
   });
 
   it("途中まで会話があった失敗では、会話がなかったとは書かない", () => {

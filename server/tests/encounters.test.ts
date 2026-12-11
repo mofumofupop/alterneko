@@ -408,6 +408,17 @@ describe("sendEncounterMessage", () => {
     });
   });
 
+  it("conversation_broken では、どちらが黙ったかを閲覧者ごとに返す (#50)", async () => {
+    const { db, alice, bob, encounterId, send } = await pair();
+    await send(alice, "1 通目");
+    advanceSeconds(CONVERSATION_IDLE_SECONDS);
+
+    expect((await getEncounter(db, bob, encounterId))?.silent).toBe("self");
+    expect((await getEncounter(db, alice, encounterId))?.silent).toBe(
+      "partner",
+    );
+  });
+
   it("組んでから 1 通も送られないときも、組んだ時刻から数えて conversation_broken になる", async () => {
     const { db, alice, encounterId } = await pair();
     advanceSeconds(CONVERSATION_IDLE_SECONDS);
