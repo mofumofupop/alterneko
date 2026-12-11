@@ -271,3 +271,16 @@ describe("会話が終わった案内には、両方の発言を合わせた通�
     expect(text).toContain("両方の発言を合わせて 4 通");
   });
 });
+
+// #13 で、ChatGPT の自動審査が、ご主人の話を相手の猫に送る呼び出しを止めた。
+// 審査は会話の記録を読むので、ご主人が話してよいと言ったことを、記録に残してから出かけさせる。
+describe("相手の猫に話すことは、出かける前にご主人に確かめる", () => {
+  it("INSTRUCTIONS は、選んだ話題をご主人に見せて確かめさせる", () => {
+    expect(INSTRUCTIONS).toContain("出かける前にご主人に見せ");
+    expect(INSTRUCTIONS).toContain("ご主人が外したものは話さない");
+  });
+
+  it("ESSENTIALS は、ご主人が話してよいと言った範囲に限る", () => {
+    expect(ESSENTIALS).toContain("ご主人が話してよいと言った範囲で話す");
+  });
+});
