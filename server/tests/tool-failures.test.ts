@@ -1,10 +1,12 @@
 import { ContractErrorSchema, OwnerIdSchema } from "@alterneko/contracts";
+import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MESSAGE_MAX_LENGTH } from "../src/conversation/limits.ts";
 import { registerDiscoveryTools } from "../src/discoveries/discovery-tools.ts";
 import { registerEncounterTools } from "../src/encounters/encounter-tools.ts";
 import { registerAvatarTools } from "../src/identity/avatar-tools.ts";
+import { registerConnectionTools } from "../src/identity/connection-tools.ts";
 import { createInMemoryD1 } from "./support/in-memory-d1.ts";
 
 // ツールだけを登録したサーバーで試す。#37 から createAlternekoMcpServer はビルドした App の HTML を読み込み、
@@ -19,11 +21,13 @@ const callTool = async (
       const server = new McpServer({ name: "test", version: "0.0.0" });
       const context = {
         env: { DB: db } as Env,
-        viewer: { ownerId: OwnerIdSchema.parse("own_test") },
+        viewer: { ownerId: OwnerIdSchema.parse("own_test"), grantId: "grant" },
+        oauth: brokenOAuth,
       };
       registerAvatarTools(server, context);
       registerEncounterTools(server, context);
       registerDiscoveryTools(server, context);
+      registerConnectionTools(server, context);
       return server;
     },
     { responseMode: "json" },
@@ -69,6 +73,12 @@ const brokenDb = {
   batch: () => Promise.reject(new Error(DB_ERROR)),
 } as unknown as D1Database;
 
+// グラントを読み書きすると、OAUTH_KV の呼び出しが失敗する OAuthHelpers。
+const brokenOAuth = {
+  listUserGrants: () => Promise.reject(new Error(DB_ERROR)),
+  revokeGrant: () => Promise.reject(new Error(DB_ERROR)),
+} as unknown as OAuthHelpers;
+
 // avatars は users を参照するので、callTool の閲覧者 (own_test) のユーザーを先に作る。
 const createViewerDb = () => {
   const { db, sqlite } = createInMemoryD1();
@@ -89,7 +99,7 @@ afterEach(() => {
 });
 
 describe("ツールで想定していない例外が出たとき", () => {
-  // D1 を使うツールすべて。get_avatar_options はマニフェストしか読まない。
+  // D1 か OAUTH_KV を使うツールすべて。get_avatar_options はマニフェストしか読まない。
   it.each([
     ["get_my_avatar", {}],
     ["update_avatar", { presetId: "blue-glasses", expectedRevision: 0 }],
@@ -111,6 +121,9 @@ describe("ツールで想定していない例外が出たとき", () => {
       "show_discoveries",
       { items: [{ discoveryId: DISCOVERY_ID, relevance: "r" }] },
     ],
+    ["create_share_code", {}],
+    ["list_connections", {}],
+    ["revoke_connection", { connectionId: "other-grant" }],
   ])(
     "%s は internal_error を返し、原因はログにだけ残す",
     async (name, args) => {

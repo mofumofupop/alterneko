@@ -8,6 +8,7 @@ import {
 } from "@cloudflare/workers-oauth-provider";
 import { Hono } from "hono";
 import * as z from "zod/v4";
+import { type GrantMetadata, grantUserId } from "./grants.ts";
 import { redeemShareCode, ShareCodeSchema } from "./share-codes.ts";
 import { createUser } from "./users.ts";
 
@@ -180,21 +181,6 @@ const showConsent = async (
   );
 };
 
-/**
- * グラントの userId。ライブラリは userId を認可コードとトークンの先頭にそのまま入れるので、ownerId を使うと外に出る。
- * ownerId から推測できない値にするため、SHA-256 にかける。同じユーザーなら同じ値になるので、古いグラントの取り消しは効く。
- */
-const grantUserId = async (ownerId: string) => {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(`alterneko-grant:${ownerId}`),
-  );
-  return btoa(String.fromCharCode(...new Uint8Array(digest)))
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replace(/=+$/, "");
-};
-
 const AuthorizeFormSchema = z.object({
   handle: z.string().min(1).max(512),
   decision: z.enum(["approve", "deny", "code"]),
@@ -255,6 +241,8 @@ authorizeApp.post("/authorize", async (c) => {
     // Alterneko はスコープで権限を分けないので、クライアントが求めたスコープをそのまま認める。
     const approved = await oauth.approveConsent(c.req.raw, handle);
     consumedCookies = approved.headers;
+    // クライアントを確かめられない (CIMD の取得に失敗するなど) ときに、ユーザーを作ったりコードを使い切ったりしないよう、先に読む。
+    const client = await oauth.lookupClient(approved.request.clientId);
 
     const ownerId =
       decision === "code"
@@ -270,10 +258,11 @@ authorizeApp.post("/authorize", async (c) => {
       });
     }
     const props: AuthProps = { ownerId };
+    const metadata: GrantMetadata = { clientName: client?.clientName };
     const { redirectTo } = await oauth.completeAuthorization({
       request: approved.request, // フォームではなく KV に置いた要求を使う
       userId: await grantUserId(ownerId),
-      metadata: {},
+      metadata,
       scope: approved.request.scope,
       props,
     });

@@ -1,0 +1,114 @@
+import { OwnerIdSchema } from "@alterneko/contracts";
+import type {
+  GrantSummary,
+  OAuthHelpers,
+} from "@cloudflare/workers-oauth-provider";
+import { describe, expect, it } from "vitest";
+import {
+  listConnections,
+  revokeConnection,
+} from "../src/identity/connections.ts";
+import { grantUserId } from "../src/identity/grants.ts";
+
+const viewer = {
+  ownerId: OwnerIdSchema.parse("own_mike"),
+  grantId: "grant-claude",
+};
+
+/**
+ * OAUTH_KV の代わりに、グラントを配列で持つ OAuthHelpers。
+ * listUserGrants は 1 件ずつページに分けて返し、ページをたどらないと全部を読めないようにする。
+ */
+const createGrantStore = async () => {
+  const userId = await grantUserId(viewer.ownerId);
+  const grant = (
+    id: string,
+    createdAt: number,
+    metadata: unknown,
+    owner = userId,
+  ): GrantSummary => ({
+    id,
+    clientId: `https://${id}.example/client.json`,
+    userId: owner,
+    scope: [],
+    metadata,
+    createdAt,
+  });
+  const grants = [
+    grant("grant-chatgpt", 1_765_400_200, { clientName: "ChatGPT" }),
+    grant("grant-claude", 1_765_400_100, { clientName: "Claude" }),
+    grant("grant-inspector", 1_765_400_300, {}),
+    grant("grant-other-user", 1_765_400_000, {}, "someone-else"),
+  ];
+  const oauth = {
+    listUserGrants: async (id: string, options?: { cursor?: string }) => {
+      const mine = grants.filter((item) => item.userId === id);
+      const index = Number(options?.cursor ?? 0);
+      return {
+        items: mine.slice(index, index + 1),
+        cursor: index + 1 < mine.length ? String(index + 1) : undefined,
+      };
+    },
+    revokeGrant: async (grantId: string, id: string) => {
+      const index = grants.findIndex(
+        (item) => item.id === grantId && item.userId === id,
+      );
+      grants.splice(index, 1);
+    },
+  } as unknown as OAuthHelpers;
+  return { oauth, grantIds: () => grants.map((item) => item.id) };
+};
+
+describe("listConnections", () => {
+  it("閲覧者の接続だけを、つないだ順に、いまの接続に印を付けて返す", async () => {
+    const { oauth } = await createGrantStore();
+    expect(await listConnections(oauth, viewer)).toEqual([
+      {
+        connectionId: "grant-claude",
+        clientName: "Claude",
+        connectedAt: new Date(1_765_400_100_000).toISOString(),
+        current: true,
+      },
+      {
+        connectionId: "grant-chatgpt",
+        clientName: "ChatGPT",
+        connectedAt: new Date(1_765_400_200_000).toISOString(),
+        current: false,
+      },
+      {
+        connectionId: "grant-inspector",
+        clientName: "https://grant-inspector.example/client.json",
+        connectedAt: new Date(1_765_400_300_000).toISOString(),
+        current: false,
+      },
+    ]);
+  });
+});
+
+describe("revokeConnection", () => {
+  it("ほかの接続を取り消す", async () => {
+    const { oauth, grantIds } = await createGrantStore();
+    expect(await revokeConnection(oauth, viewer, "grant-chatgpt")).toEqual({
+      ok: true,
+    });
+    expect(grantIds()).not.toContain("grant-chatgpt");
+  });
+
+  it("いまの接続は取り消さない", async () => {
+    const { oauth, grantIds } = await createGrantStore();
+    expect(await revokeConnection(oauth, viewer, "grant-claude")).toEqual({
+      ok: false,
+      reason: "current",
+    });
+    expect(grantIds()).toContain("grant-claude");
+  });
+
+  it("ほかのユーザーの接続は、ないものとして取り消さない", async () => {
+    const { oauth, grantIds } = await createGrantStore();
+    expect(await revokeConnection(oauth, viewer, "grant-other-user")).toEqual({
+      ok: false,
+      reason: "not_found",
+    });
+    expect(grantIds()).toContain("grant-other-user");
+  });
+});
