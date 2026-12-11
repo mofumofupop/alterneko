@@ -14,6 +14,7 @@
 | [decisions/](decisions/README.md) | 決定の記録 (ADR) |
 | [task-force-A/](task-force-A/handoff-2026-12-10.md) | Task Force A のブリーフと引き継ぎ。App の画面の案と、次にやること |
 | [schedule.md](schedule.md) | 提出の締め切り、発表、開発の日程案 |
+| [demo.md](demo.md) | 発表のデモの手順。相手役の猫を待機させる (ADR-022 の案) |
 | [glossary.md](glossary.md) | チーム内で使う言葉 |
 | [sources.md](sources.md) | 元の議論や資料の置き場所 |
 
