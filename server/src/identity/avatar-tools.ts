@@ -5,7 +5,7 @@ import {
 } from "@alterneko/contracts";
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { ToolContext } from "../mcp/tool-context.ts";
-import { failWith, modelOnly } from "../mcp/tool-result.ts";
+import { failWith, modelOnly, textResult } from "../mcp/tool-result.ts";
 import { catchUnexpectedFailure } from "../mcp/unexpected-failure.ts";
 import { manifest } from "./avatar-manifest.ts";
 import {
@@ -47,7 +47,6 @@ export const registerAvatarTools = (
       description:
         "選べるアバターの外見の一覧を返す。label を読んで、ご主人の希望に合う id を update_avatar に渡す。",
       inputSchema: toolContracts.get_avatar_options.input,
-      outputSchema: toolContracts.get_avatar_options.output,
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,
@@ -60,17 +59,10 @@ export const registerAvatarTools = (
     },
     catchUnexpectedFailure("get_avatar_options", () => {
       const presets = manifest.presets.map(({ id, label }) => ({ id, label }));
-      return {
-        content: [
-          {
-            type: "text",
-            text: presets
-              .map((preset) => `${preset.id}: ${preset.label}`)
-              .join("\n"),
-          },
-        ],
-        structuredContent: { presets },
-      };
+      return textResult(
+        { presets },
+        presets.map((preset) => `${preset.id}: ${preset.label}`).join("\n"),
+      );
     }),
   );
 
@@ -81,8 +73,6 @@ export const registerAvatarTools = (
       description:
         "自分のアバターを返す。初めて呼んだときは、デフォルトの外見でアバターを作ってから返す。",
       inputSchema: toolContracts.get_my_avatar.input,
-      // #9 の試し: ChatGPT と Claude Code は structuredContent があると content をモデルに渡さない。
-      // outputSchema を宣言せず content だけで返すと、content がモデルに届くかを確かめる。
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,
@@ -95,14 +85,7 @@ export const registerAvatarTools = (
     },
     catchUnexpectedFailure("get_my_avatar", async () => {
       const avatar = await getOrCreateAvatar(env.DB, viewer.ownerId);
-      return {
-        content: [
-          {
-            type: "text",
-            text: `${describeAvatar(avatar)}\n${JSON.stringify(avatar)}`,
-          },
-        ],
-      };
+      return textResult(avatar, describeAvatar(avatar));
     }),
   );
 
@@ -113,7 +96,6 @@ export const registerAvatarTools = (
       description:
         "自分のアバターの外見と表示名を変える。変えるものだけを渡す。presetId は get_avatar_options の id、displayName はご主人に聞いた猫の名前 (ほかのユーザーにも見える)、expectedRevision は get_my_avatar で最後に読んだ revision を渡す。",
       inputSchema: toolContracts.update_avatar.input,
-      outputSchema: toolContracts.update_avatar.output,
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -148,15 +130,10 @@ export const registerAvatarTools = (
             message: `保存されている revision は ${result.currentRevision}。get_my_avatar で読み直してから変える`,
           });
         }
-        return {
-          content: [
-            {
-              type: "text",
-              text: `アバターを変えた。${describeAvatar(result.avatar)}`,
-            },
-          ],
-          structuredContent: result.avatar,
-        };
+        return textResult(
+          result.avatar,
+          `アバターを変えた。${describeAvatar(result.avatar)}`,
+        );
       },
     ),
   );
