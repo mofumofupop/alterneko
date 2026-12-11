@@ -184,7 +184,7 @@ const readExisting = async (
 /**
  * 閲覧者の出会いを始める。待っている人がいれば組んで active にし、いなければ waiting で作る (ADR-009)。
  * 閲覧者に waiting か active の出会いがすでにあれば、新しく作らずにそれを返す (ADR-016)。
- * 先に待っていた側が seat 0 で、先に発言する。
+ * 先に待っていた側が seat 0、あとから入った側が seat 1 で、seat 1 が先に発言する (ADR-024)。
  *
  * @example
  * const { summary } = await startEncounter(env.DB, avatar.avatarId);

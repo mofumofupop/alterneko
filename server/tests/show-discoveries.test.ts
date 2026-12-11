@@ -39,10 +39,10 @@ const setup = () => {
       .prepare("UPDATE avatars SET preset_id = ? WHERE avatar_id = ?")
       .run(presetId, avatarId);
   };
-  // 2 人を組ませ、1 通ずつ話して終えた出会いを作る。
+  // 2 人を組ませ、1 通ずつ話して終えた出会いを作る。second が先に待ち、あとから入った first が先に話す (#50)。
   const meet = async (first: AvatarId, second: AvatarId) => {
-    const { summary } = await startEncounter(db, first);
-    await startEncounter(db, second);
+    const { summary } = await startEncounter(db, second);
+    await startEncounter(db, first);
     await sendEncounterMessage(db, first, summary.encounterId, {
       text: "はじめまして",
       end: false,

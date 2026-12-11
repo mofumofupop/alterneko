@@ -190,8 +190,9 @@ describe("sendEncounterMessage", () => {
     const { db, sqlite, createAvatar } = setup();
     const alice = await createAvatar("alice");
     const bob = await createAvatar("bob");
-    const { encounterId } = await start(db, alice);
-    await start(db, bob);
+    // bob が先に待ち、あとから入った alice が 1 通目を送る (#50)。
+    const { encounterId } = await start(db, bob);
+    await start(db, alice);
     const send = (author: typeof alice, text: string, end = false) =>
       sendEncounterMessage(db, author, encounterId, { text, end });
     const moves = () =>
@@ -203,14 +204,14 @@ describe("sendEncounterMessage", () => {
     return { db, sqlite, alice, bob, encounterId, send, moves };
   };
 
-  it("先に待っていた人が 1 通目を送ると保存され、会話は続く", async () => {
+  it("あとから入った人が 1 通目を送ると保存され、会話は続く", async () => {
     const { alice, send } = await pair();
 
     const result = await send(alice, "こんにちは");
 
     expect(result).toMatchObject({ ok: true, ended: false });
     expect(result.ok && result.conversation.events).toMatchObject([
-      { sequence: 1, seat: 0, text: "こんにちは" },
+      { sequence: 1, seat: 1, text: "こんにちは" },
     ]);
     expect(result.ok && result.conversation.summary).toMatchObject({
       status: "active",

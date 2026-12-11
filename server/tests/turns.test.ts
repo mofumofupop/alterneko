@@ -21,9 +21,10 @@ const eventsUpTo = (count: number): ConversationEvent[] =>
   }));
 
 describe("speakerSeat", () => {
-  it("seat 0 が奇数番目、seat 1 が偶数番目を送る", () => {
+  // 先に待っていた seat 0 は、もう立ち去っていることがある。いま組んだ seat 1 から話す (#50)。
+  it("あとから入った seat 1 が奇数番目、seat 0 が偶数番目を送る", () => {
     expect([1, 2, 3, 4, 5, 6, 7].map(speakerSeat)).toEqual([
-      0, 1, 0, 1, 0, 1, 0,
+      1, 0, 1, 0, 1, 0, 1,
     ]);
   });
 });
@@ -60,13 +61,13 @@ describe("moveForSequence", () => {
 });
 
 describe("nextTurn", () => {
-  it("発言がなければ、seat 0 は 1 通目を送り、seat 1 は相手の番を待つ", () => {
-    expect(nextTurn(encounterId, 0, [])).toEqual({ kind: "first" });
-    expect(nextTurn(encounterId, 1, [])).toEqual({ kind: "partner" });
+  it("発言がなければ、seat 1 は 1 通目を送り、seat 0 は相手の番を待つ", () => {
+    expect(nextTurn(encounterId, 1, [])).toEqual({ kind: "first" });
+    expect(nextTurn(encounterId, 0, [])).toEqual({ kind: "partner" });
   });
 
   it("相手が送ったあとは、相手の最後の発言と操作を付けて返事を求める", () => {
-    expect(nextTurn(encounterId, 1, eventsUpTo(1))).toEqual({
+    expect(nextTurn(encounterId, 0, eventsUpTo(1))).toEqual({
       kind: "reply",
       lastMessage: { eventId: "evt_1", text: "発言 1" },
       move: moveForSequence(encounterId, 2),
@@ -74,13 +75,13 @@ describe("nextTurn", () => {
   });
 
   it("自分が送ったあとは相手の番になる", () => {
-    expect(nextTurn(encounterId, 0, eventsUpTo(1))).toEqual({
+    expect(nextTurn(encounterId, 1, eventsUpTo(1))).toEqual({
       kind: "partner",
     });
   });
 
   it("最後の 1 通は操作を付けずに last にする", () => {
-    expect(nextTurn(encounterId, 0, eventsUpTo(MESSAGE_LIMIT - 1))).toEqual({
+    expect(nextTurn(encounterId, 1, eventsUpTo(MESSAGE_LIMIT - 1))).toEqual({
       kind: "last",
       lastMessage: {
         eventId: `evt_${MESSAGE_LIMIT - 1}`,
@@ -92,7 +93,7 @@ describe("nextTurn", () => {
 
 describe("partnerMessages", () => {
   it("相手の発言だけを送った順に返す", () => {
-    expect(partnerMessages(0, eventsUpTo(4))).toEqual([
+    expect(partnerMessages(1, eventsUpTo(4))).toEqual([
       { eventId: "evt_2", text: "発言 2" },
       { eventId: "evt_4", text: "発言 4" },
     ]);

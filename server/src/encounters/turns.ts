@@ -19,12 +19,13 @@ const hash = (text: string) =>
   );
 
 /**
- * sequence 番目の発言を送るのが seat 0 と seat 1 のどちらか。先に待っていた seat 0 が 1 通目を送り、交互に話す (ADR-009)。
+ * sequence 番目の発言を送るのが seat 0 と seat 1 のどちらか。あとから入った seat 1 が 1 通目を送り、交互に話す (ADR-024)。
+ * 先に待っていた seat 0 は組まれるまでに立ち去っていることがあるが、seat 1 は start_encounter を呼んだばかりで、そこにいる。
  *
  * @example
- * speakerSeat(1); // => 0
+ * speakerSeat(1); // => 1
  */
-export const speakerSeat = (sequence: number) => (sequence - 1) % 2;
+export const speakerSeat = (sequence: number) => sequence % 2;
 
 /**
  * sequence 番目の発言でする操作。1 通目と最後の 1 通には付けず、そのあいだの 5 通に 5 つの操作を 1 回ずつ配る (demo-ai-to-ai#17)。

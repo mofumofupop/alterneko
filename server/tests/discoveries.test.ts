@@ -28,14 +28,14 @@ const setup = () => {
     return (await getOrCreateAvatar(db, ownerId)).avatarId;
   };
 
-  // first が seat 0 で、2 人が交互に texts を送る。最後の 1 通を end にして completed にする。
+  // second が先に待ち、あとから入った first から交互に texts を送る (#50)。最後の 1 通を end にして completed にする。
   const converse = async (
     first: AvatarId,
     second: AvatarId,
     texts: string[],
   ) => {
-    const { encounterId } = (await startEncounter(db, first)).summary;
-    await startEncounter(db, second);
+    const { encounterId } = (await startEncounter(db, second)).summary;
+    await startEncounter(db, first);
     for (const [index, text] of texts.entries()) {
       vi.setSystemTime(new Date(Date.now() + 1000));
       const result = await sendEncounterMessage(
