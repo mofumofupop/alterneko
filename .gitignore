@@ -397,3 +397,6 @@ crashlytics-build.properties
 .private/
 CLAUDE.local.md
 AGENTS.local.md
+
+# MCP App の検証で使う、コミットしないローカルのアセット
+apps/mcp-app/.local/

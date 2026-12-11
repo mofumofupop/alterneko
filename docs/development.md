@@ -86,6 +86,17 @@ pnpm --filter @alterneko/mcp-app dev     # ビューだけを Vite で開く
 pnpm --filter @alterneko/mcp-app build   # dist/index.html を作る
 ```
 
+ビューの開発サーバーは 5174 で開きます (server の `cf dev` の 5173 とぶつからないようにするため)。開発サーバーは、リポジトリの `assets/avatars/` を `/avatars/` で配ります。ブラウザで直接開いたときだけ、contracts の fixture を読み、次の URL パラメーターで切り替えられます。ホストの中では使いません。
+
+| パラメーター | 内容 |
+| --- | --- |
+| `fixture=single` / `two` / `five` | contracts の fixture (1 件、2 件、5 件)。省くと `single` |
+| `fixture=invalid` / `unknown-preset` | スキーマに合わない入力 / マニフェストにないプリセット |
+| `vrm=<URL>` | すべての猫に使う VRM。gitignore した `apps/mcp-app/.local/` に置いたファイルは `/.local/...` で読める |
+| `motions=<URL>` / `motions=none` | VRMA (`idle.vrma`、`wave.vrma`、`bow.vrma`) を探すフォルダ / VRMA を読まない |
+
+ビルドした App は、ビルド時の環境変数 `VITE_AVATAR_URL` から VRM と VRMA を取得します。なければ取得せず、猫をシルエットで出します (ADR-024)。
+
 設定は `.oxlintrc.json` と `.oxfmtrc.json` にあります。Markdown は oxfmt の対象から外しています。
 
 `server` の `typecheck` は `cf workers types` で `.cloudflare/types` に型を作ってから `tsc` を実行します。
