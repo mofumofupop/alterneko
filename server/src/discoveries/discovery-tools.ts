@@ -21,6 +21,7 @@ import {
 import { getOrCreateAvatar } from "../identity/avatars.ts";
 import type { ToolContext } from "../mcp/tool-context.ts";
 import { failWith, modelOnly } from "../mcp/tool-result.ts";
+import { catchUnexpectedFailure } from "../mcp/unexpected-failure.ts";
 import {
   type DiscoveryListing,
   listDiscoveries,
@@ -97,33 +98,36 @@ export const registerDiscoveryTools = (
       outputSchema: DiscoveryReportSchema,
       _meta: modelOnly,
     },
-    async ({ encounterId, items: [item] }) => {
-      const avatar = await getOrCreateAvatar(env.DB, viewer.ownerId);
-      const result = await submitDiscovery(
-        env.DB,
-        avatar.avatarId,
-        encounterId,
-        item!,
-      );
-      if (result.ok) {
-        return discoveriesResult(result.listing, SUBMITTED);
-      }
-      switch (result.reason) {
-        case "not_found":
-          return notFound(encounterId);
-        case "encounter_not_completed":
-        case "already_submitted":
-          return failWith({
-            code: result.reason,
-            message: CONVERSATION_ERROR_MESSAGES[result.reason],
-          });
-        default:
-          return failWith({
-            code: "invalid_input",
-            message: INVALID_EVIDENCE_MESSAGES[result.reason],
-          });
-      }
-    },
+    catchUnexpectedFailure(
+      "submit_discoveries",
+      async ({ encounterId, items: [item] }) => {
+        const avatar = await getOrCreateAvatar(env.DB, viewer.ownerId);
+        const result = await submitDiscovery(
+          env.DB,
+          avatar.avatarId,
+          encounterId,
+          item!,
+        );
+        if (result.ok) {
+          return discoveriesResult(result.listing, SUBMITTED);
+        }
+        switch (result.reason) {
+          case "not_found":
+            return notFound(encounterId);
+          case "encounter_not_completed":
+          case "already_submitted":
+            return failWith({
+              code: result.reason,
+              message: CONVERSATION_ERROR_MESSAGES[result.reason],
+            });
+          default:
+            return failWith({
+              code: "invalid_input",
+              message: INVALID_EVIDENCE_MESSAGES[result.reason],
+            });
+        }
+      },
+    ),
   );
 
   server.registerTool(
@@ -135,7 +139,7 @@ export const registerDiscoveryTools = (
       outputSchema: toolContracts.get_discoveries.output,
       _meta: modelOnly,
     },
-    async ({ encounterId }) => {
+    catchUnexpectedFailure("get_discoveries", async ({ encounterId }) => {
       const avatar = await getOrCreateAvatar(env.DB, viewer.ownerId);
       const listing = await listDiscoveries(
         env.DB,
@@ -152,7 +156,7 @@ export const registerDiscoveryTools = (
               ongoingEncounterIds: listing.ongoingEncounterIds,
             }),
           );
-    },
+    }),
   );
 
   server.registerTool(
@@ -163,7 +167,7 @@ export const registerDiscoveryTools = (
       outputSchema: toolContracts.show_discoveries.output,
       _meta: { ui: { ...modelOnly.ui, resourceUri: DISCOVERIES_APP_URI } },
     },
-    async ({ items }) => {
+    catchUnexpectedFailure("show_discoveries", async ({ items }) => {
       const avatar = await getOrCreateAvatar(env.DB, viewer.ownerId);
       const result = await showDiscoveries(env.DB, avatar.avatarId, items);
       if (!result.ok) {
@@ -181,6 +185,6 @@ export const registerDiscoveryTools = (
         ],
         structuredContent: result.collection,
       };
-    },
+    }),
   );
 };

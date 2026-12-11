@@ -21,6 +21,7 @@
 | [016](016-encounter-matching.md) | 相手との組み合わせは D1 だけで行い、相手を待つのは 90 秒までにする | Accepted |
 | [017](017-message-turns-and-timeouts.md) | 発言の順番と操作の配り方、会話が止まったときの期限を決める | Accepted |
 | [018](018-partner-appearance-at-encounter.md) | show_discoveries の相手の外見は、出会ったときのものにする | Accepted |
+| [021](021-keep-conversation-log.md) | 会話ログは保存期間を決めるまで消さない | Accepted |
 
 書き方は context.md 13 の案に合わせます。
 

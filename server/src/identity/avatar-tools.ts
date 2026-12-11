@@ -6,6 +6,7 @@ import {
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { ToolContext } from "../mcp/tool-context.ts";
 import { failWith, modelOnly } from "../mcp/tool-result.ts";
+import { catchUnexpectedFailure } from "../mcp/unexpected-failure.ts";
 import { manifest } from "./avatar-manifest.ts";
 import { getOrCreateAvatar, updateAvatarPreset } from "./avatars.ts";
 
@@ -41,7 +42,7 @@ export const registerAvatarTools = (
       outputSchema: toolContracts.get_avatar_options.output,
       _meta: modelOnly,
     },
-    () => {
+    catchUnexpectedFailure("get_avatar_options", () => {
       const presets = manifest.presets.map(({ id, label }) => ({ id, label }));
       return {
         content: [
@@ -54,7 +55,7 @@ export const registerAvatarTools = (
         ],
         structuredContent: { presets },
       };
-    },
+    }),
   );
 
   server.registerTool(
@@ -66,13 +67,13 @@ export const registerAvatarTools = (
       outputSchema: toolContracts.get_my_avatar.output,
       _meta: modelOnly,
     },
-    async () => {
+    catchUnexpectedFailure("get_my_avatar", async () => {
       const avatar = await getOrCreateAvatar(env.DB, viewer.ownerId);
       return {
         content: [{ type: "text", text: describeAvatar(avatar) }],
         structuredContent: avatar,
       };
-    },
+    }),
   );
 
   server.registerTool(
@@ -84,34 +85,37 @@ export const registerAvatarTools = (
       outputSchema: toolContracts.update_avatar.output,
       _meta: modelOnly,
     },
-    async ({ presetId, expectedRevision }) => {
-      if (!presetIdSchema.safeParse(presetId).success) {
-        return failWith({
-          code: "invalid_input",
-          message: `マニフェストにない presetId: ${presetId}。get_avatar_options の id を使う`,
-        });
-      }
-      const result = await updateAvatarPreset(
-        env.DB,
-        viewer.ownerId,
-        presetId,
-        expectedRevision,
-      );
-      if (!result.ok) {
-        return failWith({
-          code: result.reason,
-          message: `保存されている revision は ${result.currentRevision}。get_my_avatar で読み直してから変える`,
-        });
-      }
-      return {
-        content: [
-          {
-            type: "text",
-            text: `外見を変えた。${describeAvatar(result.avatar)}`,
-          },
-        ],
-        structuredContent: result.avatar,
-      };
-    },
+    catchUnexpectedFailure(
+      "update_avatar",
+      async ({ presetId, expectedRevision }) => {
+        if (!presetIdSchema.safeParse(presetId).success) {
+          return failWith({
+            code: "invalid_input",
+            message: `マニフェストにない presetId: ${presetId}。get_avatar_options の id を使う`,
+          });
+        }
+        const result = await updateAvatarPreset(
+          env.DB,
+          viewer.ownerId,
+          presetId,
+          expectedRevision,
+        );
+        if (!result.ok) {
+          return failWith({
+            code: result.reason,
+            message: `保存されている revision は ${result.currentRevision}。get_my_avatar で読み直してから変える`,
+          });
+        }
+        return {
+          content: [
+            {
+              type: "text",
+              text: `外見を変えた。${describeAvatar(result.avatar)}`,
+            },
+          ],
+          structuredContent: result.avatar,
+        };
+      },
+    ),
   );
 };
