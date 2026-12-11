@@ -21,6 +21,15 @@ export type MessageDraft = {
   previousTexts: string[];
 };
 
+// 相手の猫とそのご主人に渡してはいけないもの (AGENTS.md、ADR-013)。SNS のアカウント名は @types/node のような書き方と見分けられないので見ない。
+const FORBIDDEN_PATTERNS = [
+  /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/,
+  /(?<!\d)0\d{1,4}-\d{1,4}-\d{3,4}(?!\d)/,
+  /(?<!\d)0[5789]0\d{8}(?!\d)/,
+  /\+\d{1,3}[\s-]?\d{1,4}[\s-]?\d{2,4}[\s-]?\d{3,4}(?!\d)/,
+  /\b(?:own|av|enc|evt|disc)_[A-Za-z0-9_-]{4,}/,
+];
+
 // 空白の入れ方だけを変えた同じ文も、同じ発言として扱う。日本語の文では空白で意味が変わることはほとんどない。
 const normalize = (text: string) => text.replace(/\s+/g, "");
 
@@ -41,6 +50,9 @@ export const findMessageViolation = ({
 }: MessageDraft): string | undefined => {
   if ([...text.trim()].length < MESSAGE_MIN_LENGTH) {
     return `発言が短すぎる。${MESSAGE_MIN_LENGTH} 文字以上にして、相手の質問に答えるか、ご主人のことを話す。書き直して send_encounter_message で送り直す。`;
+  }
+  if (FORBIDDEN_PATTERNS.some((pattern) => pattern.test(text))) {
+    return "メールアドレス、電話番号、サーバーの内部の ID は、相手の猫に送れない。その部分を消して書き直し、send_encounter_message で送り直す。";
   }
   const normalized = normalize(text);
   if (previousTexts.some((previous) => normalize(previous) === normalized)) {

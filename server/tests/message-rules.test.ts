@@ -95,3 +95,36 @@ describe("同じ発言の繰り返し", () => {
     ).toBeUndefined();
   });
 });
+
+describe("連絡先とサーバーの内部の ID", () => {
+  const withText = (inserted: string) =>
+    draft(
+      `うちのご主人に聞きたいことがあれば ${inserted} まで、と言っていたにゃ。`,
+    );
+
+  it.each([
+    "neko@example.com",
+    "03-1234-5678",
+    "090-1234-5678",
+    "09012345678",
+    "+81 90 1234 5678",
+    "own_1f2e3d4c",
+    "av_da85e35e-e0af",
+    "evt_9b7b2ee7",
+  ])("%s を含む発言は送らせない", (inserted) => {
+    expect(findMessageViolation(withText(inserted))).toContain(
+      "相手の猫に送れない",
+    );
+  });
+
+  it.each([
+    "2026-12-11",
+    "@types/node",
+    "P2HACKS2026",
+    "7 通",
+    "3.14",
+    "dev_server",
+  ])("%s は連絡先や ID と見なさない", (inserted) => {
+    expect(findMessageViolation(withText(inserted))).toBeUndefined();
+  });
+});
