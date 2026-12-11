@@ -531,6 +531,18 @@ describe("waitForEncounter", () => {
     expect(Date.now() - startedAt).toBe(LONG_POLL_MS);
   });
 
+  // 無料プランの CPU の上限は呼び出し 1 回ごとにかかるので、待つあいだは軽い SQL だけで変化を確かめる (#50)。
+  it("待つあいだは会話全体を読み直さず、最初と最後の 2 回だけ読む", async () => {
+    const { db, bob, encounterId } = await pairForWait();
+    const batch = vi.spyOn(db, "batch");
+    const sleep = fakeSleep();
+
+    await waitForEncounter(db, bob, encounterId, { sleep });
+
+    expect(sleep.mock.calls.length).toBeGreaterThan(2);
+    expect(batch).toHaveBeenCalledTimes(2);
+  });
+
   it("相手を探しているあいだも待ち、組まれたら返す", async () => {
     const { db, createAvatar } = setup();
     const alice = await createAvatar("alice");
