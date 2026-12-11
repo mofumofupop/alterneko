@@ -50,7 +50,7 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 
 ## ツール
 
-ツールの一覧は [ADR-008](decisions/008-app-shows-discoveries.md) と [ADR-009](decisions/009-host-llm-runs-conversation.md) にあります。サーバーは `toolContracts` のスキーマを `registerTool` の `inputSchema` と `outputSchema` に渡します。会話のツール (`send_encounter_message` と `submit_discoveries`) と、ほかの端末との接続のツール (`create_share_code`、`list_connections`、`revoke_connection`、[ADR-012](decisions/012-zero-input-login.md)) は例外で、`toolContracts` に入れず、引数のスキーマを server の中に置きます。App が使わないツールなので、B だけで変えられるようにするためです。結果には contracts の型 (`EncounterSummary` と `DiscoveryReport`) を使います。送れない状態のときに返す `code` は [ADR-009](decisions/009-host-llm-runs-conversation.md) にあります。
+ツールの一覧は [ADR-008](decisions/008-app-shows-discoveries.md)、[ADR-009](decisions/009-host-llm-runs-conversation.md)、[ADR-012](decisions/012-zero-input-login.md) にあります。サーバーは `toolContracts` のスキーマを `registerTool` の `inputSchema` と `outputSchema` に渡します。会話のツール (`send_encounter_message` と `submit_discoveries`) と、ほかの端末との接続のツール (`create_share_code`、`list_connections`、`revoke_connection`、[ADR-012](decisions/012-zero-input-login.md)) は例外で、`toolContracts` に入れず、引数のスキーマを server の中に置きます。App が使わないツールなので、B だけで変えられるようにするためです。会話のツールの結果には contracts の型 (`EncounterSummary` と `DiscoveryReport`) を使います。接続のツールは結果のスキーマも server の中に置きます。送れない状態のときに返す `code` は [ADR-009](decisions/009-host-llm-runs-conversation.md) にあります。
 
 - どのツールもホストの LLM だけが呼ぶ。`_meta.ui.visibility` は `["model"]` にする。App はツールを呼ばない
 - App を開くのは `show_discoveries` だけで、`_meta.ui.resourceUri` は `DISCOVERIES_APP_URI` (`ui://alterneko/discoveries`)。App は自分を開いたツールの結果だけを読み、ツールの引数は読まない
