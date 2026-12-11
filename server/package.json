@@ -9,6 +9,9 @@
     "db:migrate:local": "node scripts/migrate-d1.ts production --local",
     "db:migrate:remote": "node scripts/migrate-d1.ts production",
     "db:migrate:preview": "node scripts/migrate-d1.ts preview",
+    "avatars:upload:local": "node scripts/upload-avatars.ts production --local",
+    "avatars:upload:remote": "node scripts/upload-avatars.ts production",
+    "avatars:upload:preview": "node scripts/upload-avatars.ts preview",
     "typecheck": "cf workers types && tsc",
     "test": "vitest run"
   },
