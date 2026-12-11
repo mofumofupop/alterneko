@@ -19,7 +19,7 @@
   - ファイル名に版を付ける (例: `test-v1.vrm`)。中身を変えたら名前の版を上げる
   - VRM と VRMA は、MCP サーバーの Worker が静的アセットとして `/avatars/` の下で配る。App の HTML には埋め込まない
   - server は、App のリソースの `_meta.ui.csp.connectDomains` に、リクエストを受けた自分の origin を入れる。本番、プレビュー、ローカル (`pnpm dev`) で値を変数に書かずに済み、本番に localhost が残らない
-  - server は、App の HTML を返すときに、同じ origin を HTML に書き込んで App に渡す。書き込む場所の名前は、A と B で取り違えないよう `packages/contracts` の定数にする。形は #39 で決める
+  - server は、App の HTML を返すときに、同じ origin を HTML に書き込んで App に渡す。書き込む場所の名前は、A と B で取り違えないよう `packages/contracts` の定数にする。形は #39 で、`<head>` の直後に入れる `<meta name="alterneko-asset-origin" content="<origin>">` に決めた (name は `ASSET_ORIGIN_META_NAME`、配るパスの接頭辞 `/avatars/` は `AVATAR_ASSET_PATH_PREFIX`)
   - App は、server が渡した origin があればそれを使う。なければビルド時の `VITE_AVATAR_URL` を使う (ブラウザで直接開く開発のため。#46 で書いている ADR-024 の方式)。どちらもなければ取得せず、シルエットで出す
   - `/avatars/` の応答には、ほかの origin の App から取得できるよう `Access-Control-Allow-Origin: *` と、版の付いた名前に合わせた長いキャッシュのヘッダーを付ける
 - 理由: 自前のアセットなら、公開して配っても権利の問題がない。審査ではリポジトリの main だけを見るので、アセットが入っていれば手元で App の 3D まで動かせる。MCP サーバー自身から配れば、配信元を別に用意せずに済み、CSP に入れる origin を server がその場で決められる。origin を書く場所が server の 1 か所になるので、App と server で値がずれない。HTML に埋め込むと、App を開くたびに数 MB を MCP のやりとりで送ることになり、ホストの大きさの上限にかかるおそれがある

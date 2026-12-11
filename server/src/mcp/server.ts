@@ -9,13 +9,20 @@ import type { ToolContext } from "./tool-context.ts";
 
 /**
  * リクエストを受けた本人のための MCP サーバーを作る。createMcpHandler がリクエストごとに呼ぶ。
+ * origin はリクエストを受けた server の origin。App のリソースの CSP と、App に渡すアセットの配信元に使う (ADR-025)。
  *
  * @example
  * createMcpHandler((ctx) =>
- *   createAlternekoMcpServer({ env, viewer: resolveViewer(ctx.authInfo) }),
+ *   createAlternekoMcpServer(
+ *     { env, viewer: resolveViewer(ctx.authInfo), oauth },
+ *     "https://alterneko.mfmf.moe",
+ *   ),
  * );
  */
-export const createAlternekoMcpServer = (context: ToolContext) => {
+export const createAlternekoMcpServer = (
+  context: ToolContext,
+  origin: string,
+) => {
   const server = new McpServer(
     { name: "alterneko", version: "0.0.0" },
     { instructions: INSTRUCTIONS },
@@ -47,6 +54,6 @@ export const createAlternekoMcpServer = (context: ToolContext) => {
   registerEncounterTools(server, context);
   registerDiscoveryTools(server, context);
   registerConnectionTools(server, context);
-  registerDiscoveriesApp(server);
+  registerDiscoveriesApp(server, origin);
   return server;
 };

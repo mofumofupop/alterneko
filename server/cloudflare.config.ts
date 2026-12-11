@@ -18,7 +18,11 @@ export default defineConfig(({ isPreview }) => {
         { hostname: "alterneko.mfmf.moe", production: true, previews: false },
       ],
       previewUrls: true,
+      // assets/avatars/ の .vrm と .vrma を /avatars/ の下で配る。どのファイルを配るかは vite.config.ts で決める (ADR-025)。
+      // CORS とキャッシュのヘッダーを付けるため、/avatars/ の下は Worker が先に受ける。
+      assets: { runWorkerFirst: ["/avatars/*"] },
       env: {
+        ASSETS: bindings.assets(),
         DB: bindings.d1({ id: resources.d1DatabaseId }),
         // KV のバインディングには名前を書けない。deploy のたびに新しく作られないよう、作っておいた KV の id を書く。
         OAUTH_KV: bindings.kv({ id: resources.oauthKvId }),
