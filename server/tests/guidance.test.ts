@@ -9,6 +9,7 @@ import {
   DISCOVERY_EVIDENCE_GUIDE,
   DISCOVERY_LENGTH_GUIDE,
   ESSENTIALS,
+  MEMORY_CONTEXT_ESSENTIAL,
   MEMORY_CONTEXT_GUIDE,
   RELEVANCE_LENGTH_GUIDE,
   REPORT_GUIDE,
@@ -462,7 +463,7 @@ describe("発見の選び方と長さの目安 (#62)", () => {
     expect(INSTRUCTIONS).toContain(expected);
     for (const text of [REPORT_GUIDE, INSTRUCTIONS]) {
       expect(text).toContain(
-        "話した中身を並べ直さず、いつ頃のどんな出来事の話をしたかを添えて、1 文で書く",
+        "話した中身を並べ直さず、何の話をしたかを 1 文で書く",
       );
     }
   });
@@ -490,25 +491,43 @@ describe("show_discoveries の結果の文", () => {
 });
 
 describe("ご主人のことを話すときに、いつ頃のどんな出来事かを添えさせる (#62)", () => {
-  it("初めて触れるときに粗い時期を添え、分からなければ作らない", () => {
+  it("出来事に初めて触れるときに添え、分からない時期は作らずに省く", () => {
     for (const expected of [
-      "初めて触れるときに、いつ頃のどんな出来事かを先に添える",
-      "日付、場所、人の名前は書かない",
-      "「いつのことかは聞いていない」と言い、作らない",
+      "出来事に初めて触れるときに、いつ頃のどんな出来事かを先に短く添える",
+      "好みや大事にしていることには添えない",
+      "ご主人が話してよいと言っていない日付、場所、人の名前は書かない",
+      "時期が分からない出来事は、時期を省いて話す",
+      "相手に時期を聞かれたら「いつのことかは聞いていない」と答え、作らない",
       "気持ちや動機の推測には添えない",
     ]) {
       expect(MEMORY_CONTEXT_GUIDE).toContain(expected);
     }
   });
 
-  it("INSTRUCTIONS を読まないクライアントにも、出かけるときに届く", () => {
-    expect(INSTRUCTIONS).toContain(MEMORY_CONTEXT_GUIDE);
-    expect(ESSENTIALS).toContain(MEMORY_CONTEXT_GUIDE);
+  it("写されないよう、時期の例を書かない", () => {
+    for (const text of [MEMORY_CONTEXT_GUIDE, MEMORY_CONTEXT_ESSENTIAL]) {
+      expect(text).not.toMatch(/先月|今年|去年|「.+?ときに」/);
+    }
   });
 
-  it("ご主人への報告にも、いつ頃のどんな出来事の話をしたかを添えさせる", () => {
+  it("INSTRUCTIONS には全文を、ESSENTIALS には短い核を入れる", () => {
+    expect(INSTRUCTIONS).toContain(MEMORY_CONTEXT_GUIDE);
+    expect(ESSENTIALS).toContain(MEMORY_CONTEXT_ESSENTIAL);
+    expect(ESSENTIALS).not.toContain(MEMORY_CONTEXT_GUIDE);
+    expect(MEMORY_CONTEXT_ESSENTIAL).toContain("時期は作らない");
+  });
+
+  it("ご主人への報告では、時期が分かる出来事にだけ短い句で添えさせる", () => {
     for (const text of [REPORT_GUIDE, INSTRUCTIONS]) {
-      expect(text).toContain("いつ頃のどんな出来事の話をしたかを添えて");
+      expect(text).toContain(
+        "何の話をしたかを 1 文で書く。時期が分かる出来事なら、時期を短い句で添える",
+      );
     }
+  });
+
+  it("ask_scene は、場所や人の名前を聞かせない", () => {
+    const text = describeMove("ask_scene");
+    expect(text).toContain("いつ頃、どんな場面で");
+    expect(text).not.toMatch(/どこで|だれが/);
   });
 });
