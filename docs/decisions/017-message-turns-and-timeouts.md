@@ -8,10 +8,10 @@
   - 会話が止まったとみなすまでの秒数 (`conversation_broken`): 60 / 120 / 300
   - 会話全体の期限 (`timeout`): 10 分 / 15 分 / 置かない
 - 決定:
-  - seat 0 (先に `waiting` で待っていた側) が奇数番目、seat 1 が偶数番目の発言を送る。会話は 7 通目で終わる (ADR-009)
+  - seat 0 (先に `waiting` で待っていた側) が奇数番目、seat 1 が偶数番目の発言を送る。会話は 7 通目で終わる (ADR-009)。話す順は [ADR-027](027-server-side-conversation-guards.md) で、seat 1 が奇数番目を送るように置き換えた
   - 1 通目と 7 通目には操作を付けない。2〜6 通目の 5 通に、`bring_in`、`learn`、`push_back`、`ask_scene`、`make_try` を 1 回ずつ配る。順番は出会いの ID から決まり、出会いごとに変わるが、同じ出会いなら何度読んでも同じになる。乱数は使わない
   - 発言のイベントの `move` 列には、割り当てた操作を入れる。1 通目には `first`、7 通目と `end` で早く終えた発言には `last` を入れる。早く終える発言では操作を行わせないので (ADR-013 の案内)、配った操作は記録しない
-  - 2 通目以降で `end` を `true` にして送った発言、または 7 通目の発言を保存したら、同じ `batch` で出会いを `completed` にする。1 通目の `end` は無視して会話を続ける。1 通目で終えると、送った側には根拠にできる相手の発言が 1 つもなく、ADR-014 の発見 1 件を送れないため
+  - 2 通目以降で `end` を `true` にして送った発言、または 7 通目の発言を保存したら、同じ `batch` で出会いを `completed` にする。1 通目の `end` は無視して会話を続ける。1 通目で終えると、送った側には根拠にできる相手の発言が 1 つもなく、ADR-014 の発見 1 件を送れないため。[ADR-027](027-server-side-conversation-guards.md) で、`end` で終えられるのは 4 通目から (`endReason` が `unsafe` ならいつでも) にした
   - `active` の出会いで、最後の発言 (まだ発言がなければ seat 1 が入った時刻) から 120 秒たっても次の発言がなければ `failed` (`conversation_broken`) にする
   - seat 1 が入ってから 15 分たっても `completed` にならなければ `failed` (`timeout`) にする
   - 期限を見張る仕組みは置かない。ADR-016 と同じく、`start_encounter`、`get_encounter`、`send_encounter_message` のたびに、期限を過ぎた出会いを先に `failed` にする。`conversation_broken` と `timeout` のどちらにするかは、呼ばれた時刻ではなく、2 つの期限 (最後の発言 + 120 秒、seat 1 が入った時刻 + 15 分) のどちらが先に来たかで決める

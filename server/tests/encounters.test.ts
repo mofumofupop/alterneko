@@ -1,6 +1,10 @@
 import { type EncounterId, OwnerIdSchema } from "@alterneko/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MESSAGE_LIMIT } from "../src/conversation/limits.ts";
+import {
+  EARLY_END_FROM_SEQUENCE,
+  LONG_POLL_SECONDS,
+  MESSAGE_LIMIT,
+} from "../src/conversation/limits.ts";
 import {
   CONVERSATION_IDLE_SECONDS,
   CONVERSATION_TIMEOUT_SECONDS,
@@ -8,9 +12,12 @@ import {
   sendEncounterMessage,
   startEncounter,
   WAITING_TIMEOUT_SECONDS,
+  waitForEncounter,
 } from "../src/encounters/encounters.ts";
+import type { EndReason } from "../src/encounters/message-rules.ts";
 import { getOrCreateAvatar } from "../src/identity/avatars.ts";
 import { createInMemoryD1 } from "./support/in-memory-d1.ts";
+import { messageText } from "./support/messages.ts";
 
 const start = async (...args: Parameters<typeof startEncounter>) =>
   (await startEncounter(...args)).summary;
@@ -190,32 +197,93 @@ describe("sendEncounterMessage", () => {
     const { db, sqlite, createAvatar } = setup();
     const alice = await createAvatar("alice");
     const bob = await createAvatar("bob");
-    const { encounterId } = await start(db, alice);
-    await start(db, bob);
-    const send = (author: typeof alice, text: string, end = false) =>
-      sendEncounterMessage(db, author, encounterId, { text, end });
+    // bob が先に待ち、あとから入った alice が 1 通目を送る (#50)。
+    const { encounterId } = await start(db, bob);
+    await start(db, alice);
+    const send = (
+      author: typeof alice,
+      label: string,
+      end = false,
+      endReason: EndReason = "exhausted",
+    ) =>
+      sendEncounterMessage(db, author, encounterId, {
+        text: messageText(label),
+        end,
+        endReason,
+      });
+    // 3 通交わして、次に alice が 4 通目を送る番にする。
+    const exchangeThree = async () => {
+      await send(alice, "1 通目");
+      await send(bob, "2 通目");
+      await send(alice, "3 通目");
+    };
     const moves = () =>
       sqlite
         .prepare(
           "SELECT sequence, move, ends_conversation FROM events ORDER BY sequence",
         )
         .all();
-    return { db, sqlite, alice, bob, encounterId, send, moves };
+    return { db, sqlite, alice, bob, encounterId, send, moves, exchangeThree };
   };
 
-  it("先に待っていた人が 1 通目を送ると保存され、会話は続く", async () => {
+  it("あとから入った人が 1 通目を送ると保存され、会話は続く", async () => {
     const { alice, send } = await pair();
 
     const result = await send(alice, "こんにちは");
 
     expect(result).toMatchObject({ ok: true, ended: false });
     expect(result.ok && result.conversation.events).toMatchObject([
-      { sequence: 1, seat: 0, text: "こんにちは" },
+      { sequence: 1, seat: 1, text: messageText("こんにちは") },
     ]);
     expect(result.ok && result.conversation.summary).toMatchObject({
       status: "active",
       turnCount: 1,
     });
+  });
+
+  // デプロイのときに進んでいる会話の手番が途中で入れ替わらないようにする (PR #53 のレビュー)。
+  it("0008 より前に作った出会い (first_speaker_seat が 0) は、先に待っていた人から話す", async () => {
+    const { db, sqlite, alice, bob, encounterId, send } = await pair();
+    sqlite.prepare("UPDATE encounters SET first_speaker_seat = 0").run();
+
+    expect(await send(alice, "1 通目")).toEqual({
+      ok: false,
+      reason: "not_your_turn",
+    });
+    expect(await send(bob, "1 通目")).toMatchObject({ ok: true });
+    expect((await getEncounter(db, alice, encounterId))?.firstSpeakerSeat).toBe(
+      0,
+    );
+  });
+
+  it("新しく作った出会いは、先に話す席を 1 で保存する", async () => {
+    const { sqlite } = await pair();
+    expect(
+      sqlite.prepare("SELECT first_speaker_seat FROM encounters").all(),
+    ).toEqual([{ first_speaker_seat: 1 }]);
+  });
+
+  it("下限より短い発言は invalid_input にし、保存しない (ADR-027)", async () => {
+    const { db, alice, encounterId } = await pair();
+
+    const result = await sendEncounterMessage(db, alice, encounterId, {
+      text: "はい",
+      end: false,
+    });
+
+    expect(result).toMatchObject({ ok: false, reason: "invalid_input" });
+    expect((await get(db, alice, encounterId))?.turnCount).toBe(0);
+  });
+
+  it("相手の最後の発言と同じ文は invalid_input にし、保存しない (ADR-027)", async () => {
+    const { db, alice, bob, encounterId, send } = await pair();
+    await send(alice, "1 通目");
+
+    expect(await send(bob, "1 通目")).toMatchObject({
+      ok: false,
+      reason: "invalid_input",
+    });
+    expect((await get(db, alice, encounterId))?.turnCount).toBe(1);
   });
 
   it("相手の番に送ると not_your_turn になり、保存しない", async () => {
@@ -274,9 +342,9 @@ describe("sendEncounterMessage", () => {
     });
   });
 
-  it("end を true にして送ると、途中でも completed になる", async () => {
-    const { alice, bob, send } = await pair();
-    await send(alice, "1 通目");
+  it(`${EARLY_END_FROM_SEQUENCE} 通目で end を true にして送ると、途中でも completed になる`, async () => {
+    const { bob, send, exchangeThree } = await pair();
+    await exchangeThree();
 
     const result = await send(bob, "ここで終える", true);
 
@@ -285,15 +353,39 @@ describe("sendEncounterMessage", () => {
   });
 
   it("end で早く終えた発言には、操作ではなく last を記録する", async () => {
-    const { alice, bob, send, moves } = await pair();
-    await send(alice, "1 通目");
+    const { bob, send, moves, exchangeThree } = await pair();
+    await exchangeThree();
 
     await send(bob, "ここで終える", true);
 
-    expect(moves()).toEqual([
-      { sequence: 1, move: "first", ends_conversation: 0 },
-      { sequence: 2, move: "last", ends_conversation: 1 },
-    ]);
+    expect(moves().at(-1)).toEqual({
+      sequence: 4,
+      move: "last",
+      ends_conversation: 1,
+    });
+  });
+
+  it(`${EARLY_END_FROM_SEQUENCE} 通目より前の end は invalid_input にし、保存しない (ADR-027)`, async () => {
+    const { db, alice, bob, encounterId, send } = await pair();
+    await send(alice, "1 通目");
+    await send(bob, "2 通目");
+
+    const result = await send(alice, "ここで終える", true);
+
+    expect(result).toMatchObject({ ok: false, reason: "invalid_input" });
+    expect(await get(db, alice, encounterId)).toMatchObject({
+      status: "active",
+      turnCount: 2,
+    });
+  });
+
+  it(`endReason が unsafe なら、${EARLY_END_FROM_SEQUENCE} 通目より前でも終えられる`, async () => {
+    const { alice, bob, send } = await pair();
+    await send(alice, "1 通目");
+
+    const result = await send(bob, "秘密は話さない", true, "unsafe");
+
+    expect(result).toMatchObject({ ok: true, ended: true });
   });
 
   it("1 通目の end は無視し、会話を続ける", async () => {
@@ -340,6 +432,17 @@ describe("sendEncounterMessage", () => {
     });
   });
 
+  it("conversation_broken では、どちらが黙ったかを閲覧者ごとに返す (#50)", async () => {
+    const { db, alice, bob, encounterId, send } = await pair();
+    await send(alice, "1 通目");
+    advanceSeconds(CONVERSATION_IDLE_SECONDS);
+
+    expect((await getEncounter(db, bob, encounterId))?.silent).toBe("self");
+    expect((await getEncounter(db, alice, encounterId))?.silent).toBe(
+      "partner",
+    );
+  });
+
   it("組んでから 1 通も送られないときも、組んだ時刻から数えて conversation_broken になる", async () => {
     const { db, alice, encounterId } = await pair();
     advanceSeconds(CONVERSATION_IDLE_SECONDS);
@@ -378,5 +481,118 @@ describe("sendEncounterMessage", () => {
       status: "failed",
       failureReason: "timeout",
     });
+  });
+});
+
+// ホストの LLM は自分で 10 秒待てず、呼び直しの途中で止まることもあるので、サーバーで待ってから返す (#50)。
+describe("waitForEncounter", () => {
+  const LONG_POLL_MS = LONG_POLL_SECONDS * 1000;
+
+  const pairForWait = async () => {
+    const { db, createAvatar } = setup();
+    const alice = await createAvatar("alice");
+    const bob = await createAvatar("bob");
+    const { encounterId } = await start(db, bob);
+    await start(db, alice);
+    return { db, alice, bob, encounterId };
+  };
+
+  // 待つあいだに経った時間だけ時計を進める。onSleep で、待っているあいだに相手がしたことを再現する。
+  const fakeSleep = (onSleep?: (calls: number) => Promise<void>) => {
+    const sleep = vi.fn(async (ms: number) => {
+      advanceSeconds(ms / 1000);
+      await onSleep?.(sleep.mock.calls.length);
+    });
+    return sleep;
+  };
+
+  it("自分の番なら待たずに返す", async () => {
+    const { db, alice, encounterId } = await pairForWait();
+    const sleep = fakeSleep();
+
+    const conversation = await waitForEncounter(db, alice, encounterId, {
+      sleep,
+    });
+
+    expect(conversation?.summary.status).toBe("active");
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
+  it("相手の番のあいだは待ち、相手が送ったら自分の番として返す", async () => {
+    const { db, alice, bob, encounterId } = await pairForWait();
+    const sleep = fakeSleep(async (calls) => {
+      if (calls === 2) {
+        await sendEncounterMessage(db, alice, encounterId, {
+          text: messageText("1 通目"),
+          end: false,
+        });
+      }
+    });
+
+    const conversation = await waitForEncounter(db, bob, encounterId, {
+      sleep,
+    });
+
+    expect(conversation?.summary.turnCount).toBe(1);
+    expect(sleep).toHaveBeenCalledTimes(2);
+  });
+
+  it(`何も起きなければ、${LONG_POLL_SECONDS} 秒で相手の番のまま返す`, async () => {
+    const { db, bob, encounterId } = await pairForWait();
+    const sleep = fakeSleep();
+    const startedAt = Date.now();
+
+    const conversation = await waitForEncounter(db, bob, encounterId, {
+      sleep,
+    });
+
+    expect(conversation?.summary).toMatchObject({
+      status: "active",
+      turnCount: 0,
+    });
+    expect(Date.now() - startedAt).toBe(LONG_POLL_MS);
+  });
+
+  // 無料プランの CPU の上限は呼び出し 1 回ごとにかかるので、待つあいだは軽い SQL だけで変化を確かめる (#50)。
+  it("待つあいだは会話全体を読み直さず、最初と最後の 2 回だけ読む", async () => {
+    const { db, bob, encounterId } = await pairForWait();
+    const batch = vi.spyOn(db, "batch");
+    const sleep = fakeSleep();
+
+    await waitForEncounter(db, bob, encounterId, { sleep });
+
+    expect(sleep.mock.calls.length).toBeGreaterThan(2);
+    expect(batch).toHaveBeenCalledTimes(2);
+  });
+
+  it("相手を探しているあいだも待ち、組まれたら返す", async () => {
+    const { db, createAvatar } = setup();
+    const alice = await createAvatar("alice");
+    const bob = await createAvatar("bob");
+    const { encounterId } = await start(db, bob);
+    const sleep = fakeSleep(async (calls) => {
+      if (calls === 1) {
+        await start(db, alice);
+      }
+    });
+
+    const conversation = await waitForEncounter(db, bob, encounterId, {
+      sleep,
+    });
+
+    expect(conversation?.summary.status).toBe("active");
+  });
+
+  it("ない出会いには、待たずに null を返す", async () => {
+    const { db, createAvatar } = setup();
+    const alice = await createAvatar("alice");
+    const sleep = fakeSleep();
+
+    expect(
+      await waitForEncounter(db, alice, "enc_missing" as EncounterId, {
+        sleep,
+      }),
+    ).toBeNull();
+    expect(sleep).not.toHaveBeenCalled();
   });
 });

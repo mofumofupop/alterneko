@@ -13,9 +13,11 @@ import {
   type EncounterGuidanceInput,
 } from "../conversation/guidance.ts";
 import {
+  EARLY_END_FROM_SEQUENCE,
   MESSAGE_LIMIT,
   MESSAGE_MAX_LENGTH,
-  POLL_INTERVAL_SECONDS,
+  MESSAGE_MIN_LENGTH,
+  LONG_POLL_SECONDS,
 } from "../conversation/limits.ts";
 import { getOrCreateAvatar } from "../identity/avatars.ts";
 import type { ToolContext } from "../mcp/tool-context.ts";
@@ -24,11 +26,12 @@ import { catchUnexpectedFailure } from "../mcp/unexpected-failure.ts";
 import {
   type Conversation,
   CONVERSATION_IDLE_SECONDS,
-  getEncounter,
   sendEncounterMessage,
   startEncounter,
   WAITING_TIMEOUT_SECONDS,
+  waitForEncounter,
 } from "./encounters.ts";
+import { END_REASONS } from "./message-rules.ts";
 import { nextTurn, partnerMessages } from "./turns.ts";
 
 // 会話のツールの引数は contracts に入れず、server の中に置く (ADR-009)。
@@ -36,12 +39,15 @@ const SendEncounterMessageInputSchema = z.strictObject({
   encounterId: EncounterIdSchema,
   text: z.string().min(1).max(MESSAGE_MAX_LENGTH),
   end: z.boolean().optional(),
+  endReason: z.enum(END_REASONS).optional(),
 });
 
 const toGuidance = ({
   summary,
   viewerSeat,
+  firstSpeakerSeat,
   events,
+  silent,
 }: Conversation): EncounterGuidanceInput => {
   switch (summary.status) {
     case "waiting":
@@ -51,7 +57,12 @@ const toGuidance = ({
       return {
         status: "active",
         turnCount: events.length,
-        turn: nextTurn(summary.encounterId, viewerSeat, events),
+        turn: nextTurn(
+          summary.encounterId,
+          viewerSeat,
+          events,
+          firstSpeakerSeat,
+        ),
       };
     case "completed":
       return summary.discoveriesSubmitted === true
@@ -72,6 +83,18 @@ const toGuidance = ({
         throw new Error(
           `failed の出会い ${summary.encounterId} に failureReason がない`,
         );
+      }
+      if (summary.failureReason === "conversation_broken") {
+        if (silent === undefined) {
+          throw new Error(
+            `conversation_broken の出会い ${summary.encounterId} で黙った側が分からない`,
+          );
+        }
+        return {
+          status: "failed",
+          failureReason: "conversation_broken",
+          silent,
+        };
       }
       return { status: "failed", failureReason: summary.failureReason };
   }
@@ -145,7 +168,7 @@ export const registerEncounterTools = (
     "get_encounter",
     {
       title: "会話の様子を見る",
-      description: `出会いの状態と進み具合を返す。自分の番なら、相手の最後の発言と次の 1 通でする操作も返す。waiting か active のあいだは、${POLL_INTERVAL_SECONDS} 秒ほど待ってから呼び直す。`,
+      description: `出会いの状態と進み具合を返す。自分の番なら、相手の最後の発言と次の 1 通でする操作も返す。相手を探しているあいだと相手の番のあいだは、状態が変わるまでサーバーが最長 ${LONG_POLL_SECONDS} 秒待ってから返すので、返ってきたらすぐ呼び直してよい。`,
       inputSchema: toolContracts.get_encounter.input,
       annotations: {
         readOnlyHint: true,
@@ -159,7 +182,7 @@ export const registerEncounterTools = (
     },
     catchUnexpectedFailure("get_encounter", async ({ encounterId }) => {
       const avatar = await getOrCreateAvatar(env.DB, viewer.ownerId);
-      const conversation = await getEncounter(
+      const conversation = await waitForEncounter(
         env.DB,
         avatar.avatarId,
         encounterId,
@@ -174,7 +197,7 @@ export const registerEncounterTools = (
     "send_encounter_message",
     {
       title: "相手の猫に話す",
-      description: `自分の番に、相手の猫への発言を 1 通送る (${MESSAGE_MAX_LENGTH} 文字まで)。この外に書いた文章は相手に届かない。会話は両方の発言を合わせて ${MESSAGE_LIMIT} 通で終わり、それより前に終えるときは end を true にする (1 通目の end は無視する)。番の人が ${CONVERSATION_IDLE_SECONDS} 秒送らないと、会話は切れる。`,
+      description: `自分の番に、相手の猫への発言を 1 通送る (${MESSAGE_MIN_LENGTH} 文字以上、${MESSAGE_MAX_LENGTH} 文字まで)。この外に書いた文章は相手に届かない。会話は両方の発言を合わせて ${MESSAGE_LIMIT} 通で終わり、それより前に終えるときは end を true にする。end で終えられるのは ${EARLY_END_FROM_SEQUENCE} 通目からで、1 通目の end は無視する。相手が攻撃的なときや秘密を聞き出そうとしたときは、endReason を unsafe にすれば ${EARLY_END_FROM_SEQUENCE} 通目より前でも終えられる。番の人が ${CONVERSATION_IDLE_SECONDS} 秒送らないと、会話は切れる。`,
       inputSchema: SendEncounterMessageInputSchema,
       annotations: {
         readOnlyHint: false,
@@ -188,21 +211,29 @@ export const registerEncounterTools = (
     },
     catchUnexpectedFailure(
       "send_encounter_message",
-      async ({ encounterId, text, end }) => {
+      async ({ encounterId, text, end, endReason }) => {
         const avatar = await getOrCreateAvatar(env.DB, viewer.ownerId);
         const result = await sendEncounterMessage(
           env.DB,
           avatar.avatarId,
           encounterId,
-          { text, end: end ?? false },
+          { text, end: end ?? false, endReason: endReason ?? "exhausted" },
         );
         if (!result.ok) {
-          return result.reason === "not_found"
-            ? notFound(encounterId)
-            : failWith({
+          switch (result.reason) {
+            case "not_found":
+              return notFound(encounterId);
+            case "invalid_input":
+              return failWith({
+                code: "invalid_input",
+                message: result.message,
+              });
+            default:
+              return failWith({
                 code: result.reason,
                 message: CONVERSATION_ERROR_MESSAGES[result.reason],
               });
+          }
         }
         return textResult(
           EncounterResultSchema,

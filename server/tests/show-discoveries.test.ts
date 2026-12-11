@@ -11,6 +11,7 @@ import {
 } from "../src/encounters/encounters.ts";
 import { getOrCreateAvatar } from "../src/identity/avatars.ts";
 import { createInMemoryD1 } from "./support/in-memory-d1.ts";
+import { messageText } from "./support/messages.ts";
 
 const START = new Date("2026-12-11T00:00:00.000Z");
 
@@ -39,17 +40,19 @@ const setup = () => {
       .prepare("UPDATE avatars SET preset_id = ? WHERE avatar_id = ?")
       .run(presetId, avatarId);
   };
-  // 2 人を組ませ、1 通ずつ話して終えた出会いを作る。
+  // 2 人を組ませ、1 通ずつ話して終えた出会いを作る。second が先に待ち、あとから入った first が先に話す (#50)。
   const meet = async (first: AvatarId, second: AvatarId) => {
-    const { summary } = await startEncounter(db, first);
-    await startEncounter(db, second);
+    const { summary } = await startEncounter(db, second);
+    await startEncounter(db, first);
     await sendEncounterMessage(db, first, summary.encounterId, {
-      text: "はじめまして",
+      text: messageText("はじめまして"),
       end: false,
     });
     await sendEncounterMessage(db, second, summary.encounterId, {
-      text: "またね",
+      text: messageText("またね"),
+      // 2 通で終えられるよう、通数の下限がない unsafe で終える (ADR-027)。
       end: true,
+      endReason: "unsafe",
     });
     vi.setSystemTime(new Date(Date.now() + 60 * 1000));
     return summary.encounterId;
