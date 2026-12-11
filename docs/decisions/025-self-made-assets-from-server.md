@@ -1,0 +1,30 @@
+# ADR-025: 自前で作った VRM と VRMA はリポジトリに入れ、server から配る
+
+- 日付: 2026-12-11
+- ステータス: Accepted (A 担当の usamimi39 が決めた。server の配信と CSP は #39 で B が実装する)
+- 背景: App は VRM と VRMA をホストの iframe の中から取得する。ホストは、リソースの `_meta.ui.csp` で許した宛先にしか App から通信させない (#39)。[ADR-020](020-embed-app-html.md) では、App の HTML は Worker に埋め込み、VRM は埋め込まないことにしたが、VRM をどこから配るかは決めていなかった。#39 では、配信元の origin を環境ごとの変数で決め、ローカルは `apps/mcp-app` の開発サーバー (`http://localhost:5174`) から配る案になっていた。いま A が、検証用の VRM と VRMA (#49) と、猫が立つワールド (#51) を作っている。どれも A 担当が自前で作っていて、ワールドは外部のファイルを読まずに three.js のコードだけで作る
+- 選択肢:
+  - アセットの置き場所: リポジトリに入れない (ローカルや別の配信元に置く) / 自前のものだけリポジトリに入れる
+  - 配る場所: 別の配信元 / App の HTML に埋め込む / MCP サーバーの Worker 自身
+  - App が配信元を知る方法: ビルド時の `VITE_AVATAR_URL` だけ / server が App の HTML を返すときに渡す
+  - CSP の `connectDomains` の決め方: 環境ごとの変数 / server がリクエストを受けた自分の origin
+- 決定:
+  - チームが自前で作った `.vrm` と `.vrma` は、リポジトリに入れて公開する。`.vrm` は `assets/avatars/runtime/`、`.vrma` は `assets/avatars/motions/` に置く
+  - リポジトリに入れないもの
+    - `.vroid` (これまでどおり)
+    - 購入したモデルと、それを変換したもの。研究と検証のためにローカル (`apps/mcp-app/.local/`) だけで扱う
+    - 編集元の `.blend` と、Tripo から書き出した `.fbx`。入れるかどうかを決めるまではコミットしない
+  - 1 ファイルは数 MB を目安に軽くする。Workers の静的アセットの上限 (1 ファイル 25 MiB) と GitHub の上限 (100 MB) を超えない。Git LFS は使わない
+  - ファイル名に版を付ける (例: `test-v1.vrm`)。中身を変えたら名前の版を上げる
+  - VRM と VRMA は、MCP サーバーの Worker が静的アセットとして `/avatars/` の下で配る。App の HTML には埋め込まない
+  - server は、App のリソースの `_meta.ui.csp.connectDomains` に、リクエストを受けた自分の origin を入れる。本番、プレビュー、ローカル (`pnpm dev`) で値を変数に書かずに済み、本番に localhost が残らない
+  - server は、App の HTML を返すときに、同じ origin を HTML に書き込んで App に渡す。書き込む場所の名前は、A と B で取り違えないよう `packages/contracts` の定数にする。形は #39 で決める
+  - App は、server が渡した origin があればそれを使う。なければビルド時の `VITE_AVATAR_URL` を使う (ブラウザで直接開く開発のため。#46 で書いている ADR-024 の方式)。どちらもなければ取得せず、シルエットで出す
+  - `/avatars/` の応答には、ほかの origin の App から取得できるよう `Access-Control-Allow-Origin: *` と、版の付いた名前に合わせた長いキャッシュのヘッダーを付ける
+- 理由: 自前のアセットなら、公開して配っても権利の問題がない。審査ではリポジトリの main だけを見るので、アセットが入っていれば手元で App の 3D まで動かせる。MCP サーバー自身から配れば、配信元を別に用意せずに済み、CSP に入れる origin を server がその場で決められる。origin を書く場所が server の 1 か所になるので、App と server で値がずれない。HTML に埋め込むと、App を開くたびに数 MB を MCP のやりとりで送ることになり、ホストの大きさの上限にかかるおそれがある
+- 代償: ADR-020 で避けた静的アセットの設定 (`cloudflare.config.ts` とルーティング) が server に増える。リポジトリにバイナリが入るので、版を上げるたびにリポジトリが大きくなる。アセットを変えたら、デプロイし直すまで App に反映されない。App の HTML を返すたびに、server が origin を書き込む処理が要る
+- 次に検証すること:
+  - ローカルのホスト (MCPJam など) と、Claude と ChatGPT で、CSP と CORS が通って VRM と VRMA を取得できるか (#39)
+  - VRM の中のテクスチャを three.js が `blob:` の URL で読むとき、ホストの既定の CSP で表示できるか
+  - Tripo で作ったモデルを公開リポジトリで配ってよいか、Tripo の利用規約 (プランごとの権利の条件) で確かめる
+  - `.blend` と `.fbx` を入れるかどうか
