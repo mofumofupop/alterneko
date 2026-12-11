@@ -12,7 +12,7 @@ import {
   sendEncounterMessage,
   startEncounter,
   WAITING_TIMEOUT_SECONDS,
-  waitForEncounter,
+  waitForProgress,
 } from "../src/encounters/encounters.ts";
 import type { EndReason } from "../src/encounters/message-rules.ts";
 import { getOrCreateAvatar } from "../src/identity/avatars.ts";
@@ -485,7 +485,7 @@ describe("sendEncounterMessage", () => {
 });
 
 // ホストの LLM は自分で 10 秒待てず、呼び直しの途中で止まることもあるので、サーバーで待ってから返す (#50)。
-describe("waitForEncounter", () => {
+describe("waitForProgress", () => {
   const LONG_POLL_MS = LONG_POLL_SECONDS * 1000;
 
   const pairForWait = async () => {
@@ -496,6 +496,12 @@ describe("waitForEncounter", () => {
     await start(db, alice);
     return { db, alice, bob, encounterId };
   };
+
+  const read = async (
+    db: D1Database,
+    avatarId: Parameters<typeof getEncounter>[1],
+    encounterId: EncounterId,
+  ) => (await getEncounter(db, avatarId, encounterId))!;
 
   // 待つあいだに経った時間だけ時計を進める。onSleep で、待っているあいだに相手がしたことを再現する。
   const fakeSleep = (onSleep?: (calls: number) => Promise<void>) => {
@@ -510,9 +516,14 @@ describe("waitForEncounter", () => {
     const { db, alice, encounterId } = await pairForWait();
     const sleep = fakeSleep();
 
-    const conversation = await waitForEncounter(db, alice, encounterId, {
-      sleep,
-    });
+    const conversation = await waitForProgress(
+      db,
+      alice,
+      await read(db, alice, encounterId),
+      {
+        sleep,
+      },
+    );
 
     expect(conversation?.summary.status).toBe("active");
     expect(sleep).not.toHaveBeenCalled();
@@ -529,9 +540,14 @@ describe("waitForEncounter", () => {
       }
     });
 
-    const conversation = await waitForEncounter(db, bob, encounterId, {
-      sleep,
-    });
+    const conversation = await waitForProgress(
+      db,
+      bob,
+      await read(db, bob, encounterId),
+      {
+        sleep,
+      },
+    );
 
     expect(conversation?.summary.turnCount).toBe(1);
     expect(sleep).toHaveBeenCalledTimes(2);
@@ -542,9 +558,14 @@ describe("waitForEncounter", () => {
     const sleep = fakeSleep();
     const startedAt = Date.now();
 
-    const conversation = await waitForEncounter(db, bob, encounterId, {
-      sleep,
-    });
+    const conversation = await waitForProgress(
+      db,
+      bob,
+      await read(db, bob, encounterId),
+      {
+        sleep,
+      },
+    );
 
     expect(conversation?.summary).toMatchObject({
       status: "active",
@@ -557,15 +578,40 @@ describe("waitForEncounter", () => {
   it("待つあいだは会話全体を読み直さず、最初と最後の 2 回だけ読む", async () => {
     const { db, bob, encounterId } = await pairForWait();
     const batch = vi.spyOn(db, "batch");
+    const prepare = vi.spyOn(db, "prepare");
     const sleep = fakeSleep();
 
-    await waitForEncounter(db, bob, encounterId, { sleep });
+    await waitForProgress(db, bob, await read(db, bob, encounterId), { sleep });
 
-    expect(sleep.mock.calls.length).toBeGreaterThan(2);
     expect(batch).toHaveBeenCalledTimes(2);
+    const progressReads = prepare.mock.calls.filter(([sql]) =>
+      sql.includes("AS event_count"),
+    );
+    expect(progressReads).toHaveLength(6);
+    expect(sleep.mock.calls[0]).toEqual([2000]);
   });
 
-  it("相手を探しているあいだも待ち、組まれたら返す", async () => {
+  it("返すときの読み直しで待機期限切れを反映する", async () => {
+    const { db, createAvatar } = setup();
+    const alice = await createAvatar("alice");
+    const { encounterId } = await start(db, alice);
+    advanceSeconds(WAITING_TIMEOUT_SECONDS - 5);
+
+    const conversation = await waitForProgress(
+      db,
+      alice,
+      await read(db, alice, encounterId),
+      { sleep: fakeSleep() },
+    );
+
+    expect(conversation.summary).toMatchObject({
+      status: "failed",
+      failureReason: "no_partner",
+    });
+  });
+
+  // 1 通目を送るのはあとから入った側なので、組めた時点で返すと、待っていた側はもう一度呼ぶことになる (#61 のレビュー)。
+  it("相手を探しているあいだも待ち、組めてもまだ相手の番なら、相手の 1 通目が来るまで待つ", async () => {
     const { db, createAvatar } = setup();
     const alice = await createAvatar("alice");
     const bob = await createAvatar("bob");
@@ -574,25 +620,25 @@ describe("waitForEncounter", () => {
       if (calls === 1) {
         await start(db, alice);
       }
+      if (calls === 2) {
+        await sendEncounterMessage(db, alice, encounterId, {
+          text: messageText("1 通目"),
+          end: false,
+        });
+      }
     });
 
-    const conversation = await waitForEncounter(db, bob, encounterId, {
-      sleep,
+    const conversation = await waitForProgress(
+      db,
+      bob,
+      await read(db, bob, encounterId),
+      { sleep },
+    );
+
+    expect(conversation.summary).toMatchObject({
+      status: "active",
+      turnCount: 1,
     });
-
-    expect(conversation?.summary.status).toBe("active");
-  });
-
-  it("ない出会いには、待たずに null を返す", async () => {
-    const { db, createAvatar } = setup();
-    const alice = await createAvatar("alice");
-    const sleep = fakeSleep();
-
-    expect(
-      await waitForEncounter(db, alice, "enc_missing" as EncounterId, {
-        sleep,
-      }),
-    ).toBeNull();
-    expect(sleep).not.toHaveBeenCalled();
+    expect(sleep).toHaveBeenCalledTimes(2);
   });
 });

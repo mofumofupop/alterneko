@@ -185,7 +185,7 @@ const describeUnsubmitted = (
 };
 
 /**
- * get_encounter と start_encounter の結果に書く案内を、出会いの状態と手番から作る。
+ * 出会いのツール (start_encounter、get_encounter、send_encounter_message) の結果に書く案内を、出会いの状態と手番から作る。
  *
  * @example
  * describeEncounter({
@@ -212,24 +212,6 @@ export const describeEncounter = (input: EncounterGuidanceInput): string => {
       return "出会いは取りやめになった。会話も発見もない。App は開かず、そのことをご主人に伝える。";
   }
 };
-
-/**
- * send_encounter_message で送ったあとの案内。
- *
- * @example
- * describeSent({ ended: false, turnCount: 3 });
- */
-export const describeSent = ({
-  ended,
-  turnCount,
-}: {
-  ended: boolean;
-  /** 送った発言を含めた、両方の発言の数 */
-  turnCount: number;
-}): string =>
-  ended
-    ? `送った。${conversationEnded(turnCount)}get_encounter で相手の発言の一覧を取り、持ち帰る発見を 1 件、submit_discoveries で送る。`
-    : `送った。相手の番になった。${POLL_AGAIN}`;
 
 /** submit_discoveries で受け付けたあとの案内。1 回の出会いから送る発見は必ず 1 件 (ADR-014) */
 export const SUBMITTED = `発見を受け付けた。${SHOW_DISCOVERIES}`;

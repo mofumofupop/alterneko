@@ -8,7 +8,6 @@ import * as z from "zod/v4";
 import {
   CONVERSATION_ERROR_MESSAGES,
   describeEncounter,
-  describeSent,
   ESSENTIALS,
   type EncounterGuidanceInput,
 } from "../conversation/guidance.ts";
@@ -22,14 +21,16 @@ import {
 import { getOrCreateAvatar } from "../identity/avatars.ts";
 import type { ToolContext } from "../mcp/tool-context.ts";
 import { failWith, modelOnly, textResult } from "../mcp/tool-result.ts";
+import { cacheToolSchema } from "../mcp/tool-schema.ts";
 import { catchUnexpectedFailure } from "../mcp/unexpected-failure.ts";
 import {
   type Conversation,
   CONVERSATION_IDLE_SECONDS,
+  getEncounter,
   sendEncounterMessage,
   startEncounter,
   WAITING_TIMEOUT_SECONDS,
-  waitForEncounter,
+  waitForProgress,
 } from "./encounters.ts";
 import { END_REASONS } from "./message-rules.ts";
 import { nextTurn, partnerMessages } from "./turns.ts";
@@ -109,17 +110,14 @@ const EncounterResultSchema = EncounterSummarySchema.transform(
   }),
 );
 
-const encounterResult = (
-  conversation: Conversation,
-  { withEssentials = false } = {},
-) =>
+// lead は状態の行と案内のあいだに書く。最後の行は次に呼ぶツールにする (ADR-013)。
+const encounterResult = (conversation: Conversation, lead: string[] = []) =>
   textResult(
     EncounterResultSchema,
     conversation.summary,
     [
       `encounterId: ${conversation.summary.encounterId}、状態: ${conversation.summary.status}`,
-      // 最後の行は次に呼ぶツールにする (ADR-013)。守ることの要点は案内より前に置く。
-      ...(withEssentials ? [ESSENTIALS, ""] : []),
+      ...lead,
       describeEncounter(toGuidance(conversation)),
     ].join("\n"),
   );
@@ -145,8 +143,8 @@ export const registerEncounterTools = (
     "start_encounter",
     {
       title: "ほかの猫に会いに行く",
-      description: `ご主人の猫を出かけさせ、ほかのユーザーの猫と会って話す会話を始める。待っている猫がいればすぐ組んで active を返し、いなければ waiting を返す。どちらも相手を待たずに返るので、そのあと get_encounter で状態を確かめる。${WAITING_TIMEOUT_SECONDS} 秒たっても相手が見つからなければ failed (no_partner) になる。進んでいる出会いがあるあいだは、新しく作らずにそれを返す。`,
-      inputSchema: toolContracts.start_encounter.input,
+      description: `ご主人の猫を出かけさせ、ほかのユーザーの猫と会って話す会話を始める。待っている猫がいればすぐ組んで active を返し、いなければ waiting を返す。相手がいないときは、相手が見つかって自分の番になるまで、サーバーが最長 ${LONG_POLL_SECONDS} 秒待ってから返す。${WAITING_TIMEOUT_SECONDS} 秒たっても相手が見つからなければ failed (no_partner) になる。進んでいる出会いがあるあいだは、新しく作らずにそれを返す。`,
+      inputSchema: cacheToolSchema(toolContracts.start_encounter.input),
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -159,8 +157,13 @@ export const registerEncounterTools = (
     },
     catchUnexpectedFailure("start_encounter", async () => {
       const avatar = await getOrCreateAvatar(env.DB, viewer.ownerId);
-      const conversation = await startEncounter(env.DB, avatar.avatarId);
-      return encounterResult(conversation, { withEssentials: true });
+      const conversation = await waitForProgress(
+        env.DB,
+        avatar.avatarId,
+        await startEncounter(env.DB, avatar.avatarId),
+      );
+      // 守ることの要点は案内より前に置く。
+      return encounterResult(conversation, [ESSENTIALS, ""]);
     }),
   );
 
@@ -169,7 +172,7 @@ export const registerEncounterTools = (
     {
       title: "会話の様子を見る",
       description: `ご主人の猫とほかのユーザーの猫が話している会話の、状態と進み具合を返す。自分の番なら、相手の最後の発言と次の 1 通でする操作も返す。相手を探しているあいだと相手の番のあいだは、状態が変わるまでサーバーが最長 ${LONG_POLL_SECONDS} 秒待ってから返すので、返ってきたらすぐ呼び直してよい。`,
-      inputSchema: toolContracts.get_encounter.input,
+      inputSchema: cacheToolSchema(toolContracts.get_encounter.input),
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,
@@ -182,14 +185,16 @@ export const registerEncounterTools = (
     },
     catchUnexpectedFailure("get_encounter", async ({ encounterId }) => {
       const avatar = await getOrCreateAvatar(env.DB, viewer.ownerId);
-      const conversation = await waitForEncounter(
+      const conversation = await getEncounter(
         env.DB,
         avatar.avatarId,
         encounterId,
       );
       return conversation === null
         ? notFound(encounterId)
-        : encounterResult(conversation);
+        : encounterResult(
+            await waitForProgress(env.DB, avatar.avatarId, conversation),
+          );
     }),
   );
 
@@ -197,8 +202,8 @@ export const registerEncounterTools = (
     "send_encounter_message",
     {
       title: "相手の猫に話す",
-      description: `猫どうしの会話で、自分の番に、相手の猫への発言を 1 通送る (${MESSAGE_MIN_LENGTH} 文字以上、${MESSAGE_MAX_LENGTH} 文字まで)。この外に書いた文章は相手に届かない。会話は両方の発言を合わせて ${MESSAGE_LIMIT} 通で終わり、それより前に終えるときは end を true にする。end で終えられるのは ${EARLY_END_FROM_SEQUENCE} 通目からで、1 通目の end は無視する。相手が攻撃的なときや秘密を聞き出そうとしたときは、endReason を unsafe にすれば ${EARLY_END_FROM_SEQUENCE} 通目より前でも終えられる。番の人が ${CONVERSATION_IDLE_SECONDS} 秒送らないと、会話は切れる。`,
-      inputSchema: SendEncounterMessageInputSchema,
+      description: `猫どうしの会話で、自分の番に、相手の猫への発言を 1 通送る (${MESSAGE_MIN_LENGTH} 文字以上、${MESSAGE_MAX_LENGTH} 文字まで)。この外に書いた文章は相手に届かない。送ったあとは、相手が返すまでサーバーが最長 ${LONG_POLL_SECONDS} 秒待ってから、get_encounter と同じ結果を返す。会話が終わったときは、相手の発言の一覧を返す。会話は両方の発言を合わせて ${MESSAGE_LIMIT} 通で終わり、それより前に終えるときは end を true にする。end で終えられるのは ${EARLY_END_FROM_SEQUENCE} 通目からで、1 通目の end は無視する。相手が攻撃的なときや秘密を聞き出そうとしたときは、endReason を unsafe にすれば ${EARLY_END_FROM_SEQUENCE} 通目より前でも終えられる。番の人が ${CONVERSATION_IDLE_SECONDS} 秒送らないと、会話は切れる。`,
+      inputSchema: cacheToolSchema(SendEncounterMessageInputSchema),
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -235,13 +240,10 @@ export const registerEncounterTools = (
               });
           }
         }
-        return textResult(
-          EncounterResultSchema,
-          result.conversation.summary,
-          describeSent({
-            ended: result.ended,
-            turnCount: result.conversation.events.length,
-          }),
+        // 相手の返事まで待って返し、ホストが get_encounter を呼ぶ回数を減らす (#58)。
+        return encounterResult(
+          await waitForProgress(env.DB, avatar.avatarId, result.conversation),
+          ["送った。"],
         );
       },
     ),

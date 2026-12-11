@@ -67,30 +67,34 @@ const LAST_ACTIVITY_AT = `coalesce(
   ${PAIRED_AT}
 )`;
 
-// 期限を見張るものはないので、出会いを読み書きするたびに、期限を過ぎた出会いを先に failed にする。
+// 組み合わせを探すときは候補全体、出会いを読むときはその 1 件の期限を確かめる。
 // active の失敗の理由は、呼ばれた時刻ではなく、2 つの期限 (最後の発言 + IDLE、組んだ時刻 + TIMEOUT) のどちらが先に来たかで決める。
 // 最後の発言 + IDLE <= 組んだ時刻 + TIMEOUT を、最後の発言 <= 組んだ時刻 + (TIMEOUT - IDLE) として比べる。
-const expireStale = (db: D1Database, now: Date) => {
+const expireStale = (db: D1Database, now: Date, encounterId?: string) => {
   const nowIso = now.toISOString();
+  const scope = encounterId === undefined ? "" : " AND encounter_id = ?";
+  const scopeArgs = encounterId === undefined ? [] : [encounterId];
   return [
     db
       .prepare(
-        "UPDATE encounters SET status = 'failed', failure_reason = 'no_partner', ended_at = ? WHERE status = 'waiting' AND started_at <= ?",
+        `UPDATE encounters SET status = 'failed', failure_reason = 'no_partner', ended_at = ?
+        WHERE status = 'waiting' AND started_at <= ?${scope}`,
       )
-      .bind(nowIso, secondsBefore(now, WAITING_TIMEOUT_SECONDS)),
+      .bind(nowIso, secondsBefore(now, WAITING_TIMEOUT_SECONDS), ...scopeArgs),
     db
       .prepare(
         `UPDATE encounters SET status = 'failed', ended_at = ?,
           failure_reason = CASE
             WHEN ${LAST_ACTIVITY_AT} <= strftime('%Y-%m-%dT%H:%M:%fZ', ${PAIRED_AT}, ?)
             THEN 'conversation_broken' ELSE 'timeout' END
-        WHERE status = 'active' AND (${LAST_ACTIVITY_AT} <= ? OR ${PAIRED_AT} <= ?)`,
+        WHERE status = 'active' AND (${LAST_ACTIVITY_AT} <= ? OR ${PAIRED_AT} <= ?)${scope}`,
       )
       .bind(
         nowIso,
         `+${CONVERSATION_TIMEOUT_SECONDS - CONVERSATION_IDLE_SECONDS} seconds`,
         secondsBefore(now, CONVERSATION_IDLE_SECONDS),
         secondsBefore(now, CONVERSATION_TIMEOUT_SECONDS),
+        ...scopeArgs,
       ),
   ];
 };
@@ -102,7 +106,7 @@ const readConversation = async (
   now: Date,
 ) => {
   const results = await db.batch([
-    ...expireStale(db, now),
+    ...expireStale(db, now, encounterId),
     db
       .prepare(
         "SELECT encounter_id, status, failure_reason, started_at, ended_at, first_speaker_seat FROM encounters WHERE encounter_id = ?",
@@ -213,7 +217,7 @@ export const startEncounter = async (db: D1Database, avatarId: AvatarId) => {
   const newEncounterId = `enc_${crypto.randomUUID()}`;
   // 1 つの batch は 1 つのトランザクションで、D1 は書き込みを 1 つずつ流す。
   // そのため、同時に呼ばれても、1 つの waiting に 2 人が入ったり、同じ人の出会いが 2 つできたりしない。
-  await db.batch([
+  const results = await db.batch<{ encounter_id: string }>([
     ...expireStale(db, now),
     db
       .prepare(
@@ -244,15 +248,15 @@ export const startEncounter = async (db: D1Database, avatarId: AvatarId) => {
         SELECT encounter_id, ?, 0, ?, ${VIEWER_PRESET} FROM encounters WHERE encounter_id = ?`,
       )
       .bind(avatarId, nowIso, avatarId, newEncounterId),
+    db
+      .prepare(
+        `SELECT p.encounter_id FROM encounter_participants AS p JOIN encounters AS e USING (encounter_id)
+        WHERE p.avatar_id = ? AND e.status IN ('waiting', 'active')`,
+      )
+      .bind(avatarId),
   ]);
-  const ongoing = await db
-    .prepare(
-      `SELECT p.encounter_id FROM encounter_participants AS p JOIN encounters AS e USING (encounter_id)
-      WHERE p.avatar_id = ? AND e.status IN ('waiting', 'active')`,
-    )
-    .bind(avatarId)
-    .first<{ encounter_id: string }>();
-  if (ongoing === null) {
+  const ongoing = results.at(-1)?.results[0];
+  if (ongoing === undefined) {
     throw new Error(
       "出会いを始めたのに、閲覧者の進んでいる出会いが見つからない",
     );
@@ -273,8 +277,8 @@ export const getEncounter = (
   encounterId: EncounterId,
 ) => readConversation(db, encounterId, avatarId, new Date());
 
-/** long-poll のあいだ、変化を確かめる間隔 */
-const LONG_POLL_CHECK_MILLISECONDS = 2000;
+const FIRST_PROGRESS_CHECK_MILLISECONDS = 2000;
+const PROGRESS_CHECK_INTERVAL_MILLISECONDS = 4000;
 
 const realSleep = (milliseconds: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
@@ -300,43 +304,56 @@ const readProgress = (db: D1Database, encounterId: EncounterId) =>
     .first<{ status: string; event_count: number }>();
 
 /**
- * 閲覧者が参加している出会いを、相手を探しているあいだと相手の番のあいだは、状態が変わるまで最長 LONG_POLL_SECONDS 秒待ってから返す (ADR-027)。
- * ない出会いや、ほかの人の出会いなら、待たずに null を返す。sleep はテストで時間を進めるために差し替える。
- * Workers の無料プランの CPU の上限は呼び出し 1 回ごとにかかるので、会話全体を読むのは最初と最後だけにし、
- * 待つあいだは状態と発言の数だけを確かめる。
+ * 読んだ会話が、相手を探しているところか相手の番なら、自分の番になるか会話が終わるまで最長 LONG_POLL_SECONDS 秒待って返す (ADR-027)。
+ * 相手と組めてもまだ相手の番なら、待ち続ける。自分の番や終わった会話は、待たずにそのまま返す。
+ * sleep はテストで時間を進めるために差し替える。
+ * Workers の無料プランの CPU の上限は呼び出し 1 回ごとにかかるので、待つあいだは状態と発言の数だけを確かめ、
+ * 会話全体を読み直すのは、それが変わったときと待ち終えたときだけにする。
  *
  * @example
- * const conversation = await waitForEncounter(env.DB, avatar.avatarId, encounterId);
+ * const conversation = await waitForProgress(env.DB, avatar.avatarId, await startEncounter(env.DB, avatar.avatarId));
  */
-export const waitForEncounter = async (
+export const waitForProgress = async (
   db: D1Database,
   avatarId: AvatarId,
-  encounterId: EncounterId,
+  conversation: Conversation,
   {
     sleep = realSleep,
   }: { sleep?: (milliseconds: number) => Promise<void> } = {},
 ) => {
+  const { encounterId } = conversation.summary;
+  // 期限切れの判定 (expireStale) は会話全体を読むときにだけするので、待ち終えたら必ず読み直す。
+  const readAgain = async () => {
+    const latest = await getEncounter(db, avatarId, encounterId);
+    // 参加している出会いの行は消さないので、読んだ会話が読み直せないなら DB が壊れている。
+    if (latest === null) {
+      throw new Error(`出会い ${encounterId} を読み直せない`);
+    }
+    return latest;
+  };
   const deadline = Date.now() + LONG_POLL_SECONDS * 1000;
-  const first = await getEncounter(db, avatarId, encounterId);
-  if (first === null || !isWaitingForOthers(first)) {
-    return first;
-  }
-  for (;;) {
+  let current = conversation;
+  let interval = FIRST_PROGRESS_CHECK_MILLISECONDS;
+  while (isWaitingForOthers(current)) {
     const remaining = deadline - Date.now();
     if (remaining <= 0) {
-      break;
+      return readAgain();
     }
-    await sleep(Math.min(LONG_POLL_CHECK_MILLISECONDS, remaining));
+    await sleep(Math.min(interval, remaining));
+    if (Date.now() >= deadline) {
+      return readAgain();
+    }
     const progress = await readProgress(db, encounterId);
+    interval = PROGRESS_CHECK_INTERVAL_MILLISECONDS;
     if (
       progress === null ||
-      progress.status !== first.summary.status ||
-      progress.event_count !== first.events.length
+      progress.status !== current.summary.status ||
+      progress.event_count !== current.events.length
     ) {
-      break;
+      current = await readAgain();
     }
   }
-  return getEncounter(db, avatarId, encounterId);
+  return current;
 };
 
 /**

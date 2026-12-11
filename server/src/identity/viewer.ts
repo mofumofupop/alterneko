@@ -8,6 +8,8 @@ import * as z from "zod/v4";
  */
 export type Viewer = { ownerId: OwnerId; grantId: string };
 
+const GrantIdSchema = z.string().min(1);
+
 /**
  * 認証の情報から、ツールを呼んだ本人を決める。
  *
@@ -22,7 +24,7 @@ export type Viewer = { ownerId: OwnerId; grantId: string };
  */
 export const resolveViewer = (authInfo: AuthInfo | undefined): Viewer => {
   const ownerId = OwnerIdSchema.safeParse(authInfo?.extra?.ownerId);
-  const grantId = z.string().min(1).safeParse(authInfo?.extra?.grantId);
+  const grantId = GrantIdSchema.safeParse(authInfo?.extra?.grantId);
   if (!ownerId.success || !grantId.success) {
     throw new Error("認証されたユーザーの ownerId か grantId がない");
   }
