@@ -244,6 +244,12 @@ describe("INSTRUCTIONS", () => {
     }
   });
 
+  it("「出かける前」では、もう呼んだ get_my_avatar を呼び直させない (#63 のレビュー)", () => {
+    expect(INSTRUCTIONS).toContain(
+      "get_my_avatar をまだ呼んでいなければ呼んで、猫を確かめる",
+    );
+  });
+
   it("ツールの名前は、登録するツールと ADR-009 のツールだけを書く", () => {
     const mentioned = INSTRUCTIONS.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? [];
     expect(mentioned.filter((name) => !toolNames.includes(name))).toEqual([]);
