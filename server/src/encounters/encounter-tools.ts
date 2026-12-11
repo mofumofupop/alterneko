@@ -20,6 +20,7 @@ import {
 import { getOrCreateAvatar } from "../identity/avatars.ts";
 import type { ToolContext } from "../mcp/tool-context.ts";
 import { failWith, modelOnly } from "../mcp/tool-result.ts";
+import { catchUnexpectedFailure } from "../mcp/unexpected-failure.ts";
 import {
   type Conversation,
   CONVERSATION_IDLE_SECONDS,
@@ -114,11 +115,11 @@ export const registerEncounterTools = (
       outputSchema: toolContracts.start_encounter.output,
       _meta: modelOnly,
     },
-    async () => {
+    catchUnexpectedFailure("start_encounter", async () => {
       const avatar = await getOrCreateAvatar(env.DB, viewer.ownerId);
       const conversation = await startEncounter(env.DB, avatar.avatarId);
       return encounterResult(conversation, { withEssentials: true });
-    },
+    }),
   );
 
   server.registerTool(
@@ -129,7 +130,7 @@ export const registerEncounterTools = (
       outputSchema: toolContracts.get_encounter.output,
       _meta: modelOnly,
     },
-    async ({ encounterId }) => {
+    catchUnexpectedFailure("get_encounter", async ({ encounterId }) => {
       const avatar = await getOrCreateAvatar(env.DB, viewer.ownerId);
       const conversation = await getEncounter(
         env.DB,
@@ -139,7 +140,7 @@ export const registerEncounterTools = (
       return conversation === null
         ? notFound(encounterId)
         : encounterResult(conversation);
-    },
+    }),
   );
 
   server.registerTool(
@@ -150,28 +151,31 @@ export const registerEncounterTools = (
       outputSchema: EncounterSummarySchema,
       _meta: modelOnly,
     },
-    async ({ encounterId, text, end }) => {
-      const avatar = await getOrCreateAvatar(env.DB, viewer.ownerId);
-      const result = await sendEncounterMessage(
-        env.DB,
-        avatar.avatarId,
-        encounterId,
-        { text, end: end ?? false },
-      );
-      if (!result.ok) {
-        return result.reason === "not_found"
-          ? notFound(encounterId)
-          : failWith({
-              code: result.reason,
-              message: CONVERSATION_ERROR_MESSAGES[result.reason],
-            });
-      }
-      return {
-        content: [
-          { type: "text", text: describeSent({ ended: result.ended }) },
-        ],
-        structuredContent: result.conversation.summary,
-      };
-    },
+    catchUnexpectedFailure(
+      "send_encounter_message",
+      async ({ encounterId, text, end }) => {
+        const avatar = await getOrCreateAvatar(env.DB, viewer.ownerId);
+        const result = await sendEncounterMessage(
+          env.DB,
+          avatar.avatarId,
+          encounterId,
+          { text, end: end ?? false },
+        );
+        if (!result.ok) {
+          return result.reason === "not_found"
+            ? notFound(encounterId)
+            : failWith({
+                code: result.reason,
+                message: CONVERSATION_ERROR_MESSAGES[result.reason],
+              });
+        }
+        return {
+          content: [
+            { type: "text", text: describeSent({ ended: result.ended }) },
+          ],
+          structuredContent: result.conversation.summary,
+        };
+      },
+    ),
   );
 };
