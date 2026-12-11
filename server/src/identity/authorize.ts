@@ -8,6 +8,7 @@ import {
 } from "@cloudflare/workers-oauth-provider";
 import { Hono } from "hono";
 import * as z from "zod/v4";
+import { redeemShareCode, ShareCodeSchema } from "./share-codes.ts";
 import { createUser } from "./users.ts";
 
 /**
@@ -38,6 +39,7 @@ const page = (title: string, body: string) => `<!doctype html>
   .error { color: #b00020; }
   .warning { background: #fff4e5; padding: .5rem; }
   .actions { margin-top: 1.5rem; display: flex; gap: .5rem; }
+  details { margin-top: 2rem; }
 </style>
 ${body}
 </html>`;
@@ -45,7 +47,7 @@ ${body}
 const consentPage = (
   details: ConsentDescription,
   handle: string,
-  options: { error?: string } = {},
+  options: { error?: string; openCode?: boolean } = {},
 ) => {
   const name = escape(details.clientName);
   const origin = details.clientDomain
@@ -57,6 +59,7 @@ const consentPage = (
   const error = options.error
     ? `<p class="error">${escape(options.error)}</p>`
     : "";
+  // コードの欄で Enter を押したときに「Alterneko をはじめる」が送られないよう、コードのフォームを分ける。
   return page(
     `${details.clientName} で Alterneko をはじめる`,
     `<h1>${name} で Alterneko をはじめますか？</h1>
@@ -72,7 +75,20 @@ ${error}
     <button name="decision" value="approve">Alterneko をはじめる</button>
     <button name="decision" value="deny">許可しない</button>
   </div>
-</form>`,
+</form>
+<details${options.openCode ? " open" : ""}>
+  <summary>コードを持っている</summary>
+  <p>ほかの端末やホストで使っている猫と、同じ猫ではじめます。元の端末のチャットで「共有のコードを出して」と頼むと、コードが出ます。</p>
+  <form method="post">
+    <input type="hidden" name="handle" value="${escape(handle)}">
+    <label>共有のコード (8 文字)
+      <input type="text" name="code" maxlength="64" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false">
+    </label>
+    <div class="actions">
+      <button name="decision" value="code">コードではじめる</button>
+    </div>
+  </form>
+</details>`,
   );
 };
 
@@ -148,7 +164,7 @@ const handleAuthorizationError = (error: unknown, setCookies?: Headers) => {
 const showConsent = async (
   oauth: OAuthHelpers,
   request: AuthRequest,
-  options: { error?: string; headers?: Headers } = {},
+  options: { error?: string; openCode?: boolean; headers?: Headers } = {},
 ) => {
   // describeConsent を先に呼ぶ。失敗したときに KV に何も残さないため。
   const details = await oauth.describeConsent(request);
@@ -181,8 +197,16 @@ const grantUserId = async (ownerId: string) => {
 
 const AuthorizeFormSchema = z.object({
   handle: z.string().min(1).max(512),
-  decision: z.enum(["approve", "deny"]),
+  decision: z.enum(["approve", "deny", "code"]),
+  // コードの形は ShareCodeSchema で見て、画面を出し直す。ここでは大きすぎる入力だけを弾く。
+  code: z.string().max(4096).optional(),
 });
+
+/** フォームの共有のコードを使い、コードを出したユーザーの ownerId を返す。形が合わないコードにも null を返す */
+const redeemFormCode = async (db: D1Database, input: string | undefined) => {
+  const code = ShareCodeSchema.safeParse(input);
+  return code.success ? await redeemShareCode(db, code.data) : null;
+};
 
 const readForm = async (request: Request) => {
   try {
@@ -232,7 +256,19 @@ authorizeApp.post("/authorize", async (c) => {
     const approved = await oauth.approveConsent(c.req.raw, handle);
     consumedCookies = approved.headers;
 
-    const ownerId = await createUser(c.env.DB);
+    const ownerId =
+      decision === "code"
+        ? await redeemFormCode(c.env.DB, form.data.code)
+        : await createUser(c.env.DB);
+    if (ownerId === null) {
+      // KV に置いた要求から、新しい handle で画面を出し直す。
+      return await showConsent(oauth, approved.request, {
+        error:
+          "コードが違うか、期限が切れています。元の端末のチャットで、新しいコードを出してもらってください。",
+        openCode: true,
+        headers: approved.headers,
+      });
+    }
     const props: AuthProps = { ownerId };
     const { redirectTo } = await oauth.completeAuthorization({
       request: approved.request, // フォームではなく KV に置いた要求を使う
