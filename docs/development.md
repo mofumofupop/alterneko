@@ -104,7 +104,7 @@ App は VRM と VRMA を次の順で決めた取得元から読みます (ADR-02
 
 VRM は `<取得元>/<manifest.json の asset>`、VRMA は `<取得元>/avatars/motions/<役割>.vrma` です。
 
-猫を立たせるワールド (`apps/mcp-app/src/scene/world.ts`、#51) は、`pnpm --filter @alterneko/mcp-app dev` で開いた Vite の `/world-preview.html` で確かめられます。このページは開発用で、`pnpm build:app` の HTML には入りません。クエリで相手の猫の数 (`partners=0〜5`) と舞台の幅 (`width`) を変えられます。`vrm=/.local/sample-vrm1.vrm` のように VRM の URL を渡すと、人形の代わりに VRM を立たせます。ローカルのサンプルの VRM は `apps/mcp-app/.local/` などに置き、コミットしません。
+猫を立たせるワールド (`apps/mcp-app/src/scene/world.ts`、#51) は、`pnpm --filter @alterneko/mcp-app dev` で開いた Vite の `/world-preview.html` で確かめられます。このページは開発用で、`pnpm build:app` の HTML には入りません。クエリで相手の猫の数 (`partners=0〜5`)、舞台の幅 (`width`)、テーマ (`theme=light` か `theme=dark`) を変えられます。テーマはページのセレクトでも、作り直さずに切り替えられます。本番の App はいまライトだけを出します (ADR-029)。`vrm=/.local/sample-vrm1.vrm` のように VRM の URL を渡すと、人形の代わりに VRM を立たせます。ローカルのサンプルの VRM は `apps/mcp-app/.local/` などに置き、コミットしません。
 
 設定は `.oxlintrc.json` と `.oxfmtrc.json` にあります。Markdown は oxfmt の対象から外しています。
 
