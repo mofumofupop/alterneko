@@ -1,4 +1,12 @@
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { defineConfig, type Plugin } from "vite";
@@ -47,6 +55,50 @@ const avatarAssets = (): Plugin => ({
   },
 });
 
+const ICON_FILE = join(
+  import.meta.dirname,
+  "../assets/brand/alterneko-icon.png",
+);
+
+/**
+ * PNG を 1 枚だけ入れた ICO を作る。ICO の中身は PNG のままでよい (Windows Vista 以降の形式)。
+ * 幅と高さの欄は 1 バイトなので、256 以上は 0 と書く決まり。
+ */
+const pngToIco = (png: Buffer) => {
+  // PNG の IHDR は先頭から 16 バイト目に幅、20 バイト目に高さがある。
+  const sizeByte = (offset: number) => {
+    const size = png.readUInt32BE(offset);
+    return size >= 256 ? 0 : size;
+  };
+  const header = Buffer.alloc(6 + 16);
+  header.writeUInt16LE(1, 2);
+  header.writeUInt16LE(1, 4);
+  header.writeUInt8(sizeByte(16), 6);
+  header.writeUInt8(sizeByte(20), 7);
+  header.writeUInt16LE(1, 10);
+  header.writeUInt16LE(32, 12);
+  header.writeUInt32LE(png.length, 14);
+  header.writeUInt32LE(header.length, 18);
+  return Buffer.concat([header, png]);
+};
+
+/**
+ * assets/brand/ のアイコンを /icon.png と /favicon.ico で配る。
+ * /icon.png は MCP の initialize で返すサーバーのアイコン (server/src/mcp/server-info.ts)。
+ * /favicon.ico は、ドメインのファビコンを表示に使うクライアントやブラウザのため。
+ */
+const brandAssets = (): Plugin => ({
+  name: "alterneko-brand-assets",
+  config: () => {
+    mkdirSync(STAGED_ASSETS_DIR, { recursive: true });
+    cpSync(ICON_FILE, join(STAGED_ASSETS_DIR, "icon.png"));
+    writeFileSync(
+      join(STAGED_ASSETS_DIR, "favicon.ico"),
+      pngToIco(readFileSync(ICON_FILE)),
+    );
+  },
+});
+
 export default defineConfig({
-  plugins: [avatarAssets(), cloudflare()],
+  plugins: [avatarAssets(), brandAssets(), cloudflare()],
 });
