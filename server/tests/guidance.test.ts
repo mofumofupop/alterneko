@@ -90,15 +90,17 @@ describe("続きがある案内には、次に呼ぶツールを書く", () => {
     partnerTurn: active({ kind: "partner" }),
     completedWithMessages: describeEncounter({
       status: "completed",
+      turnCount: 4,
       discoveriesSubmitted: false,
       partnerMessages: [lastMessage],
     }),
     submitted: describeEncounter({
       status: "completed",
+      turnCount: 4,
       discoveriesSubmitted: true,
     }),
-    sent: describeSent({ ended: false }),
-    sentAndEnded: describeSent({ ended: true }),
+    sent: describeSent({ ended: false, turnCount: 3 }),
+    sentAndEnded: describeSent({ ended: true, turnCount: 4 }),
     submittedOne: SUBMITTED,
     unsubmittedWithDiscoveries: describeDiscoveries({
       discoveryCount: 1,
@@ -179,6 +181,7 @@ describe("続きがない案内", () => {
     }),
     describeEncounter({
       status: "completed",
+      turnCount: 4,
       discoveriesSubmitted: false,
       partnerMessages: [],
     }),
@@ -240,5 +243,44 @@ describe("INSTRUCTIONS", () => {
   it("ローカルのファイルを読みに行かせない", () => {
     expect(INSTRUCTIONS).not.toContain("CLAUDE.md");
     expect(INSTRUCTIONS).toContain("ファイルは読みに行かない");
+  });
+});
+
+// #13 で、ホストが会話の通数を相手の発言と自分の発言で数え間違え、ご主人に違う数を伝えた。
+describe("会話が終わった案内には、両方の発言を合わせた通数を書く", () => {
+  it.each([
+    describeEncounter({
+      status: "completed",
+      turnCount: 4,
+      discoveriesSubmitted: false,
+      partnerMessages: [lastMessage],
+    }),
+    describeEncounter({
+      status: "completed",
+      turnCount: 4,
+      discoveriesSubmitted: false,
+      partnerMessages: [],
+    }),
+    describeEncounter({
+      status: "completed",
+      turnCount: 4,
+      discoveriesSubmitted: true,
+    }),
+    describeSent({ ended: true, turnCount: 4 }),
+  ])("%s", (text) => {
+    expect(text).toContain("両方の発言を合わせて 4 通");
+  });
+});
+
+// #13 で、ChatGPT の自動審査が、ご主人の話を相手の猫に送る呼び出しを止めた。
+// 審査は会話の記録を読むので、ご主人が話してよいと言ったことを、記録に残してから出かけさせる。
+describe("相手の猫に話すことは、出かける前にご主人に確かめる", () => {
+  it("INSTRUCTIONS は、選んだ話題をご主人に見せて確かめさせる", () => {
+    expect(INSTRUCTIONS).toContain("出かける前にご主人に見せ");
+    expect(INSTRUCTIONS).toContain("ご主人が外したものは話さない");
+  });
+
+  it("ESSENTIALS は、ご主人が話してよいと言った範囲に限る", () => {
+    expect(ESSENTIALS).toContain("ご主人が話してよいと言った範囲で話す");
   });
 });

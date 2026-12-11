@@ -69,10 +69,19 @@ export const registerConnectionTools = (
   server.registerTool(
     "create_share_code",
     {
+      title: "共有のコードを出す",
       description: `ご主人がほかの端末やホストでも同じ猫を使いたいと頼んだときに、使い捨ての共有のコードを出す。コードは ${SHARE_CODE_TTL_SECONDS / 60} 分で切れ、1 回使うと消える。新しく出すと前のコードは使えなくなる。`,
       inputSchema: NoArgumentsSchema,
       outputSchema: ShareCodeResultSchema,
-      _meta: modelOnly,
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        openWorldHint: false,
+      },
+      _meta: modelOnly({
+        invoking: "コードを出しています",
+        invoked: "コードを出しました",
+      }),
     },
     catchUnexpectedFailure("create_share_code", async () => {
       const result = await createShareCode(env.DB, viewer.ownerId);
@@ -92,11 +101,20 @@ export const registerConnectionTools = (
   server.registerTool(
     "list_connections",
     {
+      title: "つながっている端末を見る",
       description:
         "ご主人の猫につながっている端末やホストの一覧を返す。ご主人が接続を見たい、取り消したいと頼んだときに呼ぶ。",
       inputSchema: NoArgumentsSchema,
       outputSchema: ConnectionsSchema,
-      _meta: modelOnly,
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        openWorldHint: false,
+      },
+      _meta: modelOnly({
+        invoking: "接続を見ています",
+        invoked: "接続を見ました",
+      }),
     },
     catchUnexpectedFailure("list_connections", async () => {
       const connections = await listConnections(oauth, viewer);
@@ -119,11 +137,20 @@ export const registerConnectionTools = (
   server.registerTool(
     "revoke_connection",
     {
+      title: "端末の接続を取り消す",
       description:
         "ご主人が選んだ端末やホストの接続を取り消す。connectionId は list_connections の値を渡す。取り消せるのは、いまの接続よりあとにつないだ接続だけ。",
       inputSchema: RevokeConnectionInputSchema,
       outputSchema: RevokeConnectionInputSchema,
-      _meta: modelOnly,
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        openWorldHint: false,
+      },
+      _meta: modelOnly({
+        invoking: "接続を取り消しています",
+        invoked: "接続を取り消しました",
+      }),
     },
     catchUnexpectedFailure("revoke_connection", async ({ connectionId }) => {
       const result = await revokeConnection(oauth, viewer, connectionId);

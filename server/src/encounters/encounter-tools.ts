@@ -55,9 +55,14 @@ const toGuidance = ({
       };
     case "completed":
       return summary.discoveriesSubmitted === true
-        ? { status: "completed", discoveriesSubmitted: true }
+        ? {
+            status: "completed",
+            turnCount: events.length,
+            discoveriesSubmitted: true,
+          }
         : {
             status: "completed",
+            turnCount: events.length,
             discoveriesSubmitted: false,
             partnerMessages: partnerMessages(viewerSeat, events),
           };
@@ -110,10 +115,19 @@ export const registerEncounterTools = (
   server.registerTool(
     "start_encounter",
     {
+      title: "ほかの猫に会いに行く",
       description: `ほかのユーザーの猫との出会いを始める。待っている猫がいればすぐ組んで active を返し、いなければ waiting を返す。どちらも相手を待たずに返るので、そのあと get_encounter で状態を確かめる。${WAITING_TIMEOUT_SECONDS} 秒たっても相手が見つからなければ failed (no_partner) になる。進んでいる出会いがあるあいだは、新しく作らずにそれを返す。`,
       inputSchema: toolContracts.start_encounter.input,
       outputSchema: toolContracts.start_encounter.output,
-      _meta: modelOnly,
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        openWorldHint: true,
+      },
+      _meta: modelOnly({
+        invoking: "猫が出かけています",
+        invoked: "猫が出かけました",
+      }),
     },
     catchUnexpectedFailure("start_encounter", async () => {
       const avatar = await getOrCreateAvatar(env.DB, viewer.ownerId);
@@ -125,10 +139,19 @@ export const registerEncounterTools = (
   server.registerTool(
     "get_encounter",
     {
+      title: "会話の様子を見る",
       description: `出会いの状態と進み具合を返す。自分の番なら、相手の最後の発言と次の 1 通でする操作も返す。waiting か active のあいだは、${POLL_INTERVAL_SECONDS} 秒ほど待ってから呼び直す。`,
       inputSchema: toolContracts.get_encounter.input,
       outputSchema: toolContracts.get_encounter.output,
-      _meta: modelOnly,
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        openWorldHint: false,
+      },
+      _meta: modelOnly({
+        invoking: "会話の様子を見ています",
+        invoked: "会話の様子を見ました",
+      }),
     },
     catchUnexpectedFailure("get_encounter", async ({ encounterId }) => {
       const avatar = await getOrCreateAvatar(env.DB, viewer.ownerId);
@@ -146,10 +169,19 @@ export const registerEncounterTools = (
   server.registerTool(
     "send_encounter_message",
     {
+      title: "相手の猫に話す",
       description: `自分の番に、相手の猫への発言を 1 通送る (${MESSAGE_MAX_LENGTH} 文字まで)。この外に書いた文章は相手に届かない。会話は両方の発言を合わせて ${MESSAGE_LIMIT} 通で終わり、それより前に終えるときは end を true にする (1 通目の end は無視する)。番の人が ${CONVERSATION_IDLE_SECONDS} 秒送らないと、会話は切れる。`,
       inputSchema: SendEncounterMessageInputSchema,
       outputSchema: EncounterSummarySchema,
-      _meta: modelOnly,
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        openWorldHint: true,
+      },
+      _meta: modelOnly({
+        invoking: "猫が話しています",
+        invoked: "猫が話しました",
+      }),
     },
     catchUnexpectedFailure(
       "send_encounter_message",
@@ -171,7 +203,13 @@ export const registerEncounterTools = (
         }
         return {
           content: [
-            { type: "text", text: describeSent({ ended: result.ended }) },
+            {
+              type: "text",
+              text: describeSent({
+                ended: result.ended,
+                turnCount: result.conversation.events.length,
+              }),
+            },
           ],
           structuredContent: result.conversation.summary,
         };

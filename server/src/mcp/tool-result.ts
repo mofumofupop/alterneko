@@ -12,5 +12,28 @@ export const failWith = (error: ContractError): CallToolResult => ({
   isError: true,
 });
 
-/** App はどのツールも呼ばないので、ツールはモデルにだけ見せる (ADR-008) */
-export const modelOnly = { ui: { visibility: ["model"] } };
+/**
+ * ツールの _meta。App はどのツールも呼ばないので、ツールはモデルにだけ見せる (ADR-008)。
+ * invoking と invoked は、ChatGPT がツールの実行中と実行後に出す 64 文字までの文。
+ * 付けていなかった #13 では、ChatGPT がツールと関係のない名前 (「診療記録の取得」など) を出した。
+ *
+ * @example
+ * _meta: modelOnly({ invoking: "猫が出かけています", invoked: "猫が出かけました" }),
+ */
+export const modelOnly = ({
+  invoking,
+  invoked,
+  resourceUri,
+}: {
+  invoking: string;
+  invoked: string;
+  /** ツールの結果を表示する App のリソース */
+  resourceUri?: string;
+}) => ({
+  ui: {
+    visibility: ["model"],
+    ...(resourceUri === undefined ? {} : { resourceUri }),
+  },
+  "openai/toolInvocation/invoking": invoking,
+  "openai/toolInvocation/invoked": invoked,
+});
