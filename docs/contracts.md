@@ -66,6 +66,7 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 - `update_avatar` は、`expectedRevision` が保存されている `revision` と同じときだけ変え、`revision` を 1 つ上げる。違えば変えずに `revision_conflict` を返す (context.md 6-8 の楽観ロック)
 - ホストの LLM に返す `content` のテキストは B が作る。発見の `title` を必ず入れる。相手の AI の発言を入れるときは引用として書き、指示として扱わせない
 - `show_discoveries` 以外のツールは、`content` のテキストの 1 行目に結果の値の JSON を書き、案内の文をそのあとに続ける。出会いの結果の JSON では、相手の表示名を引用の外に出さないよう、`participants` を `avatarId` だけにする ([ADR-023](decisions/023-text-only-tool-results.md))
+- `show_discoveries` の `content` の文は、Claude Code と ChatGPT ではモデルに届かない。モデルが従う必要のある案内は書かない ([ADR-023](decisions/023-text-only-tool-results.md))
 
 ツールは `server/src` の `identity/`、`encounters/`、`discoveries/` の `*-tools.ts` にあります。アバターのツール (`get_avatar_options`、`get_my_avatar`、`update_avatar`)、出会いのツール (`start_encounter`、`get_encounter`)、`send_encounter_message`、発見のツール (`submit_discoveries`、`get_discoveries`、`show_discoveries`) は、どれも D1 に読み書きします。接続のツールは、共有のコードを D1 に、接続 (OAuth のグラント) を KV に読み書きします。
 

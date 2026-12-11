@@ -192,6 +192,8 @@ export const registerDiscoveryTools = (
         return failWith({ code: result.reason, message: result.message });
       }
       const { discoveries } = result.collection;
+      // App が読むので structuredContent を返す。そのため、この content は Claude Code と ChatGPT ではモデルに届かない (ADR-023)。
+      // モデルが従う必要のある案内はここに書かない。
       return {
         content: [
           {
