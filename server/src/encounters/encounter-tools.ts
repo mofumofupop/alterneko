@@ -3,7 +3,7 @@ import {
   EncounterSummarySchema,
   toolContracts,
 } from "@alterneko/contracts";
-import type { CallToolResult, McpServer } from "@modelcontextprotocol/server";
+import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 import {
   CONVERSATION_ERROR_MESSAGES,
@@ -19,7 +19,7 @@ import {
 } from "../conversation/limits.ts";
 import { getOrCreateAvatar } from "../identity/avatars.ts";
 import type { ToolContext } from "../mcp/tool-context.ts";
-import { failWith, modelOnly } from "../mcp/tool-result.ts";
+import { failWith, modelOnly, textResult } from "../mcp/tool-result.ts";
 import { catchUnexpectedFailure } from "../mcp/unexpected-failure.ts";
 import {
   type Conversation,
@@ -77,23 +77,29 @@ const toGuidance = ({
   }
 };
 
+// 相手の displayName は相手が決めた文なので、引用の外に出さないよう JSON にも入れない (guidance.ts と同じ)。
+// 名前を外すのは EncounterSummarySchema で確かめたあと。
+const EncounterResultSchema = EncounterSummarySchema.transform(
+  ({ participants, ...summary }) => ({
+    ...summary,
+    participants: participants.map(({ avatarId }) => ({ avatarId })),
+  }),
+);
+
 const encounterResult = (
   conversation: Conversation,
   { withEssentials = false } = {},
-): CallToolResult => ({
-  content: [
-    {
-      type: "text",
-      text: [
-        `encounterId: ${conversation.summary.encounterId}、状態: ${conversation.summary.status}`,
-        // 最後の行は次に呼ぶツールにする (ADR-013)。守ることの要点は案内より前に置く。
-        ...(withEssentials ? [ESSENTIALS, ""] : []),
-        describeEncounter(toGuidance(conversation)),
-      ].join("\n"),
-    },
-  ],
-  structuredContent: conversation.summary,
-});
+) =>
+  textResult(
+    EncounterResultSchema,
+    conversation.summary,
+    [
+      `encounterId: ${conversation.summary.encounterId}、状態: ${conversation.summary.status}`,
+      // 最後の行は次に呼ぶツールにする (ADR-013)。守ることの要点は案内より前に置く。
+      ...(withEssentials ? [ESSENTIALS, ""] : []),
+      describeEncounter(toGuidance(conversation)),
+    ].join("\n"),
+  );
 
 const notFound = (encounterId: string) =>
   failWith({
@@ -118,7 +124,6 @@ export const registerEncounterTools = (
       title: "ほかの猫に会いに行く",
       description: `ほかのユーザーの猫との出会いを始める。待っている猫がいればすぐ組んで active を返し、いなければ waiting を返す。どちらも相手を待たずに返るので、そのあと get_encounter で状態を確かめる。${WAITING_TIMEOUT_SECONDS} 秒たっても相手が見つからなければ failed (no_partner) になる。進んでいる出会いがあるあいだは、新しく作らずにそれを返す。`,
       inputSchema: toolContracts.start_encounter.input,
-      outputSchema: toolContracts.start_encounter.output,
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -142,7 +147,6 @@ export const registerEncounterTools = (
       title: "会話の様子を見る",
       description: `出会いの状態と進み具合を返す。自分の番なら、相手の最後の発言と次の 1 通でする操作も返す。waiting か active のあいだは、${POLL_INTERVAL_SECONDS} 秒ほど待ってから呼び直す。`,
       inputSchema: toolContracts.get_encounter.input,
-      outputSchema: toolContracts.get_encounter.output,
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,
@@ -172,7 +176,6 @@ export const registerEncounterTools = (
       title: "相手の猫に話す",
       description: `自分の番に、相手の猫への発言を 1 通送る (${MESSAGE_MAX_LENGTH} 文字まで)。この外に書いた文章は相手に届かない。会話は両方の発言を合わせて ${MESSAGE_LIMIT} 通で終わり、それより前に終えるときは end を true にする (1 通目の end は無視する)。番の人が ${CONVERSATION_IDLE_SECONDS} 秒送らないと、会話は切れる。`,
       inputSchema: SendEncounterMessageInputSchema,
-      outputSchema: EncounterSummarySchema,
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -201,18 +204,14 @@ export const registerEncounterTools = (
                 message: CONVERSATION_ERROR_MESSAGES[result.reason],
               });
         }
-        return {
-          content: [
-            {
-              type: "text",
-              text: describeSent({
-                ended: result.ended,
-                turnCount: result.conversation.events.length,
-              }),
-            },
-          ],
-          structuredContent: result.conversation.summary,
-        };
+        return textResult(
+          EncounterResultSchema,
+          result.conversation.summary,
+          describeSent({
+            ended: result.ended,
+            turnCount: result.conversation.events.length,
+          }),
+        );
       },
     ),
   );

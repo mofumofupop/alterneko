@@ -6,7 +6,7 @@ import {
   EventIdSchema,
   toolContracts,
 } from "@alterneko/contracts";
-import type { CallToolResult, McpServer } from "@modelcontextprotocol/server";
+import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 import {
   CONVERSATION_ERROR_MESSAGES,
@@ -20,7 +20,7 @@ import {
 } from "../conversation/limits.ts";
 import { getOrCreateAvatar } from "../identity/avatars.ts";
 import type { ToolContext } from "../mcp/tool-context.ts";
-import { failWith, modelOnly } from "../mcp/tool-result.ts";
+import { failWith, modelOnly, textResult } from "../mcp/tool-result.ts";
 import { catchUnexpectedFailure } from "../mcp/unexpected-failure.ts";
 import {
   type DiscoveryListing,
@@ -60,24 +60,18 @@ const notFound = (encounterId: string) =>
   });
 
 // 相手の表示名は相手が決めた文字列なので、引用の外には出さない (guidance.ts と同じ)。発見の文面は閲覧者のホストの LLM が書いたもの。
-const discoveriesResult = (
-  { report }: DiscoveryListing,
-  guidance: string,
-): CallToolResult => ({
-  content: [
-    {
-      type: "text",
-      text: [
-        ...report.discoveries.map(
-          (discovery) =>
-            `${discovery.id}: ${discovery.title}\n${discovery.summary}\n`,
-        ),
-        guidance,
-      ].join("\n"),
-    },
-  ],
-  structuredContent: report,
-});
+const discoveriesResult = ({ report }: DiscoveryListing, guidance: string) =>
+  textResult(
+    DiscoveryReportSchema,
+    report,
+    [
+      ...report.discoveries.map(
+        (discovery) =>
+          `${discovery.id}: ${discovery.title}\n${discovery.summary}\n`,
+      ),
+      guidance,
+    ].join("\n"),
+  );
 
 /**
  * 発見のツール (submit_discoveries、get_discoveries、show_discoveries) を登録する。3 つとも D1 に読み書きする。
@@ -96,7 +90,6 @@ export const registerDiscoveryTools = (
       description:
         "会話を終えた出会いから、ご主人に持ち帰る発見を 1 件だけ、出会いごとに 1 回だけ送る。新しい発見が見当たらないときは、相手の具体的な経験や、相手から出た問いを 1 件にしてよい。相手の発言にないことは作らない。evidenceEventIds には、根拠にした相手の発言の eventId を入れる。根拠に使った発言は、ほかの発見の根拠には使えない。",
       inputSchema: SubmitDiscoveriesInputSchema,
-      outputSchema: DiscoveryReportSchema,
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -146,7 +139,6 @@ export const registerDiscoveryTools = (
       description:
         "出会いで持ち帰った発見を、出会った順に返す。encounterId を省くとすべての出会いから返す。発見があれば、それぞれがご主人にどう関係するかを書いて show_discoveries に渡す。",
       inputSchema: toolContracts.get_discoveries.input,
-      outputSchema: toolContracts.get_discoveries.output,
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,
@@ -202,6 +194,8 @@ export const registerDiscoveryTools = (
         return failWith({ code: result.reason, message: result.message });
       }
       const { discoveries } = result.collection;
+      // App が読むので structuredContent を返す。そのため、この content は Claude Code と ChatGPT ではモデルに届かない (ADR-023)。
+      // モデルが従う必要のある案内はここに書かない。
       return {
         content: [
           {

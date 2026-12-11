@@ -25,6 +25,7 @@
 | [020](020-embed-app-html.md) | App の HTML は server のビルドで Worker に埋め込む | Accepted |
 | [021](021-keep-conversation-log.md) | 会話ログは保存期間を決めるまで消さない | Accepted |
 | [022](022-demo-standby-partner.md) | 発表と審査では、チームのメンバーが本物の猫で相手役になる | Proposed |
+| [023](023-text-only-tool-results.md) | App が読まないツールは structuredContent を返さず、content のテキストだけで返す | Accepted |
 
 書き方は context.md 13 の案に合わせます。
 

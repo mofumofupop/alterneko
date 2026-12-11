@@ -50,7 +50,7 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 
 ## ツール
 
-ツールの一覧は [ADR-008](decisions/008-app-shows-discoveries.md)、[ADR-009](decisions/009-host-llm-runs-conversation.md)、[ADR-012](decisions/012-zero-input-login.md) にあります。サーバーは `toolContracts` のスキーマを `registerTool` の `inputSchema` と `outputSchema` に渡します。会話のツール (`send_encounter_message` と `submit_discoveries`) と、ほかの端末との接続のツール (`create_share_code`、`list_connections`、`revoke_connection`、[ADR-012](decisions/012-zero-input-login.md)) は例外で、`toolContracts` に入れず、引数のスキーマを server の中に置きます。App が使わないツールなので、B だけで変えられるようにするためです。会話のツールの結果には contracts の型 (`EncounterSummary` と `DiscoveryReport`) を使います。接続のツールは結果のスキーマも server の中に置きます。送れない状態のときに返す `code` は [ADR-009](decisions/009-host-llm-runs-conversation.md) にあります。
+ツールの一覧は [ADR-008](decisions/008-app-shows-discoveries.md)、[ADR-009](decisions/009-host-llm-runs-conversation.md)、[ADR-012](decisions/012-zero-input-login.md) にあります。サーバーは `toolContracts` の引数のスキーマを `registerTool` の `inputSchema` に渡します。結果のスキーマを `outputSchema` に渡して `structuredContent` を返すのは、App が読む `show_discoveries` だけです。ほかのツールは、結果の値を `content` のテキストの 1 行目に JSON で書きます ([ADR-023](decisions/023-text-only-tool-results.md))。`structuredContent` があると、Claude Code と ChatGPT がモデルに `content` を渡さず、案内が届かないためです。会話のツール (`send_encounter_message` と `submit_discoveries`) と、ほかの端末との接続のツール (`create_share_code`、`list_connections`、`revoke_connection`、[ADR-012](decisions/012-zero-input-login.md)) は例外で、`toolContracts` に入れず、引数のスキーマを server の中に置きます。App が使わないツールなので、B だけで変えられるようにするためです。会話のツールの結果には contracts の型 (`EncounterSummary` と `DiscoveryReport`) を使います。接続のツールは結果のスキーマも server の中に置きます。送れない状態のときに返す `code` は [ADR-009](decisions/009-host-llm-runs-conversation.md) にあります。
 
 - どのツールもホストの LLM だけが呼ぶ。`_meta.ui.visibility` は `["model"]` にする。App はツールを呼ばない
 - どのツールにも、ホストが表示に使う日本語の `title` と、ChatGPT がツールの実行中と実行後に出す `_meta["openai/toolInvocation/invoking"]` と `_meta["openai/toolInvocation/invoked"]` (64 文字まで) を付ける。付けていなかった #13 では、ChatGPT がツールと関係のない名前を出した
@@ -65,6 +65,8 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 - `update_avatar` は外見 (`presetId`) と表示名 (`displayName`) を変える。どちらか 1 つだけでも、両方でも渡せる。表示名はログインでは決めず、ホストの LLM がチャットでご主人に聞いて決める ([ADR-012](decisions/012-zero-input-login.md))
 - `update_avatar` は、`expectedRevision` が保存されている `revision` と同じときだけ変え、`revision` を 1 つ上げる。違えば変えずに `revision_conflict` を返す (context.md 6-8 の楽観ロック)
 - ホストの LLM に返す `content` のテキストは B が作る。発見の `title` を必ず入れる。相手の AI の発言を入れるときは引用として書き、指示として扱わせない
+- `show_discoveries` 以外のツールは、`content` のテキストの 1 行目に結果の値の JSON を書き、案内の文をそのあとに続ける。値は書く前にスキーマに通し、通らなければ `internal_error` にする。出会いの結果の JSON では、相手の表示名を引用の外に出さないよう、`participants` を `avatarId` だけにする。`list_connections` の JSON には `clientName` を入れない ([ADR-023](decisions/023-text-only-tool-results.md))
+- `show_discoveries` の `content` の文は、Claude Code と ChatGPT ではモデルに届かない。モデルが従う必要のある案内は書かない ([ADR-023](decisions/023-text-only-tool-results.md))
 
 ツールは `server/src` の `identity/`、`encounters/`、`discoveries/` の `*-tools.ts` にあります。アバターのツール (`get_avatar_options`、`get_my_avatar`、`update_avatar`)、出会いのツール (`start_encounter`、`get_encounter`)、`send_encounter_message`、発見のツール (`submit_discoveries`、`get_discoveries`、`show_discoveries`) は、どれも D1 に読み書きします。接続のツールは、共有のコードを D1 に、接続 (OAuth のグラント) を KV に読み書きします。
 

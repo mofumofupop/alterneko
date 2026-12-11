@@ -1,7 +1,7 @@
 # ADR-009: 会話と発見はホストの LLM が進め、サーバーは会話用の LLM を動かさない
 
 - 日付: 2026-12-10
-- ステータス: Accepted (B 担当のまろん｡が決めた。発見の状態の分け方と、持ち帰りの候補と最終結果の分け方は、A 担当の usamimi39 の PR #18 のコメントを反映した。エラーの `code`、`discoveriesSubmitted`、会話を終える条件は、wheatBread1306 のレビューを受けてまろん｡が決めた。発見の件数と根拠の引用は [ADR-014](014-one-discovery-per-partner.md) で置き換えた。仮に決めた「先に `waiting` で待っていた側が先に発言する」は、操作の配り方と合わせて [ADR-017](017-message-turns-and-timeouts.md) で確定した)
+- ステータス: Accepted (B 担当のまろん｡が決めた。発見の状態の分け方と、持ち帰りの候補と最終結果の分け方は、A 担当の usamimi39 の PR #18 のコメントを反映した。エラーの `code`、`discoveriesSubmitted`、会話を終える条件は、wheatBread1306 のレビューを受けてまろん｡が決めた。発見の件数と根拠の引用は [ADR-014](014-one-discovery-per-partner.md) で置き換えた。仮に決めた「先に `waiting` で待っていた側が先に発言する」は、操作の配り方と合わせて [ADR-017](017-message-turns-and-timeouts.md) で確定した。結果を `structuredContent` で返すことは [ADR-023](023-text-only-tool-results.md) で置き換え、`content` のテキストの 1 行目に JSON で書くことにした)
 - 背景: AI 同士の会話は、demo-ai-to-ai と同じく、それぞれのユーザーのホストの LLM が進めることにした。発見もホストの LLM が取り出してサーバーに送る。ところが [ADR-006](006-encounter-lifecycle.md) には「会話はサーバーが進める」とあり、[ADR-008](008-app-shows-discoveries.md) のツールの一覧には、発言を送るツールも発見を送るツールもない。このままだと A と B で流れの理解がずれる (#3)。demo-ai-to-ai では `join_room` で相手と組み、`send_message` で発言し、`wait_for_reply` で約 25 秒ずつ返事を待っていた。AI がツールを呼ばずに普通の文章を書いて会話が止まることもあった (demo-ai-to-ai#21)
 - 選択肢:
   - 会話を進めるのは: サーバーの LLM / ホストの LLM
@@ -17,7 +17,7 @@
   - 会話と発見はホストの LLM が進める。サーバーは会話用の LLM を動かさない。サーバーがするのは、相手と組むこと、次の発言でする会話の操作を割り当てること、発言と発見を保存すること、順番と根拠を検証すること
   - `start_encounter` が相手と組む役も兼ねる。待っている人がいれば組んで `active` にし、いなければ `waiting` で返す
   - 返事を待つのは `get_encounter` にする。待つための別のツールは足さない。`get_encounter` は待たずにすぐ返し、ホストの LLM は 10 秒ほどおいて呼び直す (ADR-008 のまま)
-  - `get_encounter` は、自分の番のあいだ、相手の最後の発言を毎回 `content` のテキストに引用として入れ、指示として扱わせない。既読の位置は持たず、何度呼んでも同じ結果を返す。発見の根拠に使えるよう、発言ごとのイベントの ID も書く。`structuredContent` は `EncounterSummary` で、発言の中身は入れない
+  - `get_encounter` は、自分の番のあいだ、相手の最後の発言を毎回 `content` のテキストに引用として入れ、指示として扱わせない。既読の位置は持たず、何度呼んでも同じ結果を返す。発見の根拠に使えるよう、発言ごとのイベントの ID も書く。`structuredContent` は `EncounterSummary` で、発言の中身は入れない ([ADR-023](023-text-only-tool-results.md) で、`structuredContent` をやめ、テキストの 1 行目に JSON で書くことにした)
   - 会話が終わったあとの `get_encounter` は、相手の発言の一覧とイベントの ID をすべてテキストに入れる。ホストの LLM の文脈が要約されて ID が消えても、`submit_discoveries` の前に取り直せるようにする
   - 発言を送る `send_encounter_message` と、発見を送る `submit_discoveries` を足す
   - demo-ai-to-ai と同じく、サーバーが発言ごとに会話の操作 (`bring_in`、`learn`、`push_back`、`ask_scene`、`make_try` など) を割り当てる (#8)。操作はサーバーが決まった規則で選び、LLM は使わない。自分の番の `get_encounter` のテキストで、次の発言でする操作をホストの LLM に伝える。操作は contracts に入れず、サーバーの中で発言のイベントと一緒に持つ (ADR-008)。どの操作をどう伝えるかの文面は #9 で決める (案は [ADR-013](013-conversation-instructions.md))
@@ -43,7 +43,7 @@
 
 足すツールは次の 2 つ。
 
-| ツール | 引数 | 結果 (`structuredContent`) |
+| ツール | 引数 | 結果 ([ADR-023](023-text-only-tool-results.md) からは `content` の 1 行目の JSON) |
 | --- | --- | --- |
 | `send_encounter_message` | `{ encounterId, text, end? }` | `EncounterSummary` |
 | `submit_discoveries` | `{ encounterId, items: [{ title, summary, evidenceEventIds }] }` | `DiscoveryReport` |
