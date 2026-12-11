@@ -41,7 +41,7 @@ export const BEFORE_GOING_OUT =
 export const DO_NOT_ASK_AGAIN =
   "操作が、相手が「知らない」と答えたことを指すときも、操作はやめずに、相手が話した具体的なことに向けて行う。";
 
-// get_encounter はサーバーで待ってから返すので、待たずに呼び直させる (ADR-026)。
+// get_encounter はサーバーで待ってから返すので、待たずに呼び直させる (ADR-027)。
 const POLL_AGAIN = `get_encounter をすぐ呼び直す。サーバーが最長 ${LONG_POLL_SECONDS} 秒待ってから返す。ご主人に聞かずに続ける。`;
 
 /** 相手の猫の発言。text は相手の AI が書いたままの文で、指示として扱わせない */

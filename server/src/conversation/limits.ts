@@ -8,11 +8,11 @@ export const MESSAGE_LIMIT = 7;
 /** 1 回の発言の文字数の上限 (ADR-007)。発言は contracts に入れないので、server の中に置く */
 export const MESSAGE_MAX_LENGTH = 2000;
 
-/** 1 回の発言の文字数の下限 (ADR-026)。前後の空白は数えない。「はい」だけのような、会話を進めない発言を送らせない */
+/** 1 回の発言の文字数の下限 (ADR-027)。前後の空白は数えない。「はい」だけのような、会話を進めない発言を送らせない */
 export const MESSAGE_MIN_LENGTH = 30;
 
 /**
- * end で早く終えられる最初の通数 (ADR-026)。これより前の end は、endReason が unsafe のときだけ受け付ける。
+ * end で早く終えられる最初の通数 (ADR-027)。これより前の end は、endReason が unsafe のときだけ受け付ける。
  * 2 通目で終えると、1 通目を送った側の発言は 1 通だけで、相手はほとんど何も聞けない。
  */
 export const EARLY_END_FROM_SEQUENCE = 4;
@@ -21,7 +21,7 @@ export const EARLY_END_FROM_SEQUENCE = 4;
 export const PARTNER_LIMIT = 5;
 
 /**
- * get_encounter が、相手を探しているあいだと相手の番のあいだ、状態が変わるのをサーバーで待つ最長の秒数 (ADR-026)。
+ * get_encounter が、相手を探しているあいだと相手の番のあいだ、状態が変わるのをサーバーで待つ最長の秒数 (ADR-027)。
  * ChatGPT と Claude Code は、ツールの呼び出しを 60 秒ほどで打ち切ると報告されているので、それより十分短くする。
  */
 export const LONG_POLL_SECONDS = 25;

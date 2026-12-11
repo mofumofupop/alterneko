@@ -201,7 +201,7 @@ const readExisting = async (
 /**
  * 閲覧者の出会いを始める。待っている人がいれば組んで active にし、いなければ waiting で作る (ADR-009)。
  * 閲覧者に waiting か active の出会いがすでにあれば、新しく作らずにそれを返す (ADR-016)。
- * 先に待っていた側が seat 0、あとから入った側が seat 1 で、新しい出会いでは seat 1 が先に発言する (ADR-026)。
+ * 先に待っていた側が seat 0、あとから入った側が seat 1 で、新しい出会いでは seat 1 が先に発言する (ADR-027)。
  *
  * @example
  * const { summary } = await startEncounter(env.DB, avatar.avatarId);
@@ -300,7 +300,7 @@ const readProgress = (db: D1Database, encounterId: EncounterId) =>
     .first<{ status: string; event_count: number }>();
 
 /**
- * 閲覧者が参加している出会いを、相手を探しているあいだと相手の番のあいだは、状態が変わるまで最長 LONG_POLL_SECONDS 秒待ってから返す (ADR-026)。
+ * 閲覧者が参加している出会いを、相手を探しているあいだと相手の番のあいだは、状態が変わるまで最長 LONG_POLL_SECONDS 秒待ってから返す (ADR-027)。
  * ない出会いや、ほかの人の出会いなら、待たずに null を返す。sleep はテストで時間を進めるために差し替える。
  * Workers の無料プランの CPU の上限は呼び出し 1 回ごとにかかるので、会話全体を読むのは最初と最後だけにし、
  * 待つあいだは状態と発言の数だけを確かめる。
@@ -342,7 +342,7 @@ export const waitForEncounter = async (
 /**
  * 閲覧者の番の発言を 1 通保存する。sequence と createdAt はサーバーが付け、操作は sequence から決める (ADR-009)。
  * 最後の 1 通 (MESSAGE_LIMIT 通目) か、end が true の発言で出会いを completed にする。1 通目の end は無視する。
- * EARLY_END_FROM_SEQUENCE 通目より前の end は、endReason が unsafe でなければ invalid_input にする (ADR-026)。
+ * EARLY_END_FROM_SEQUENCE 通目より前の end は、endReason が unsafe でなければ invalid_input にする (ADR-027)。
  *
  * @example
  * const result = await sendEncounterMessage(env.DB, avatarId, encounterId, { text: "…", end: false, endReason: "exhausted" });
