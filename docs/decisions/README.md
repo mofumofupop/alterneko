@@ -21,6 +21,7 @@
 | [016](016-encounter-matching.md) | 相手との組み合わせは D1 だけで行い、相手を待つのは 90 秒までにする | Accepted |
 | [017](017-message-turns-and-timeouts.md) | 発言の順番と操作の配り方、会話が止まったときの期限を決める | Accepted |
 | [018](018-partner-appearance-at-encounter.md) | show_discoveries の相手の外見は、出会ったときのものにする | Accepted |
+| [020](020-embed-app-html.md) | App の HTML は server のビルドで Worker に埋め込む | Accepted |
 
 書き方は context.md 13 の案に合わせます。
 

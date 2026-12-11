@@ -43,7 +43,7 @@ apps/mcp-app ──→ packages/contracts ←── server
 
 C で共有してよいのは、DTO、zod のスキーマ、列挙値、ID の形式、バージョン、fixture、エラー型です。DB の接続、ORM のモデル、Three.js の型、UI の内部状態、LLM のプロンプト文字列は共有しません。
 
-MCP App のビューは、`apps/mcp-app` でビルドした 1 つの HTML を `server` が MCP のリソースとして返す形を想定しています。試作の demo-mcp-apps-vroid と同じ形です。`server` がビルド済みの HTML をどう取り込むかは、まだ決めていません。
+MCP App のビューは、`apps/mcp-app` でビルドした 1 つの HTML を `server` が MCP のリソース (`ui://alterneko/discoveries`) として返します。試作の demo-mcp-apps-vroid と同じ形です。`server` はビルドした `apps/mcp-app/dist/index.html` を Vite の `?raw` で読み込み、Worker に埋め込みます ([ADR-020](decisions/020-embed-app-html.md))。読み込むのはビルドした HTML だけで、A のコードは import しません。
 
 ## Task Force
 
