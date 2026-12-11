@@ -5,7 +5,7 @@ import {
   createCloudTexture,
   createGroundTexture,
 } from "./world-textures.ts";
-import { type WorldThemeId, worldThemes } from "./world-themes.ts";
+import { worldLook } from "./world-look.ts";
 
 /**
  * 猫を立たせる場所。position.y は床の高さ (0)。
@@ -16,14 +16,7 @@ export type Spot = {
   readonly yaw: number;
 };
 
-export type WorldOptions = {
-  theme?: WorldThemeId;
-  /** 「ただいま」の手がかりの小物 (ドアとマット) を置くか。置くかは A 担当が見て決める */
-  props?: boolean;
-};
-
 export type World = {
-  readonly theme: WorldThemeId;
   /** 本人の猫の場所。手前に立ち、カメラ (ご主人) のほうを向く */
   readonly viewerSpot: Spot;
   /** 相手の猫の場所。奥に並ぶ。count は 0〜5 に丸める */
@@ -84,12 +77,12 @@ function spotFacingFront(position: THREE.Vector3): Spot {
   };
 }
 
-function createSky(theme: (typeof worldThemes)[WorldThemeId]) {
+function createSky() {
   const material = new THREE.ShaderMaterial({
     uniforms: {
-      zenith: { value: new THREE.Color(theme.sky.zenith) },
-      horizon: { value: new THREE.Color(theme.sky.horizon) },
-      exponent: { value: theme.sky.exponent },
+      zenith: { value: new THREE.Color(worldLook.sky.zenith) },
+      horizon: { value: new THREE.Color(worldLook.sky.horizon) },
+      exponent: { value: worldLook.sky.exponent },
     },
     vertexShader: /* glsl */ `
       varying vec3 vWorldPosition;
@@ -128,14 +121,17 @@ function createSky(theme: (typeof worldThemes)[WorldThemeId]) {
   return sky;
 }
 
-function createGround(theme: (typeof worldThemes)[WorldThemeId]) {
-  const texture = createGroundTexture(theme.ground.pattern);
+function createGround() {
+  const texture = createGroundTexture();
   // 1 枚の模様がおよそ 1.2m 四方になるように敷く
   const repeat = (groundRadius * 2) / 1.2;
   texture.repeat.set(repeat, repeat);
   const ground = new THREE.Mesh(
     new THREE.CircleGeometry(groundRadius, 48),
-    new THREE.MeshLambertMaterial({ color: theme.ground.color, map: texture }),
+    new THREE.MeshLambertMaterial({
+      color: worldLook.ground.color,
+      map: texture,
+    }),
   );
   ground.name = "world-ground";
   ground.rotation.x = -Math.PI / 2;
@@ -143,7 +139,7 @@ function createGround(theme: (typeof worldThemes)[WorldThemeId]) {
 }
 
 /** 遠くの雲。すべての雲を 1 つのジオメトリにまとめ、ドローコールを 1 にする */
-function createClouds(color: number) {
+function createClouds() {
   const random = (() => {
     let state = 3;
     return () => {
@@ -172,7 +168,7 @@ function createClouds(color: number) {
   const clouds = new THREE.Mesh(
     geometry,
     new THREE.MeshBasicMaterial({
-      color,
+      color: worldLook.clouds,
       map: createCloudTexture(),
       transparent: true,
       depthWrite: false,
@@ -183,96 +179,41 @@ function createClouds(color: number) {
   return clouds;
 }
 
-/** 「ただいま」の手がかり。奥のドアと、本人の猫の足元のマット。1 つのジオメトリにまとめる */
-function createProps() {
-  const pieces: THREE.BufferGeometry[] = [];
-  const add = (
-    geometry: THREE.BufferGeometry,
-    color: number,
-    transform: (geometry: THREE.BufferGeometry) => void,
-  ) => {
-    transform(geometry);
-    const linear = new THREE.Color(color);
-    const colors = new Float32Array(geometry.attributes.position.count * 3);
-    for (let i = 0; i < colors.length; i += 3) {
-      colors[i] = linear.r;
-      colors[i + 1] = linear.g;
-      colors[i + 2] = linear.b;
-    }
-    geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    pieces.push(geometry);
-  };
-
-  const door = new THREE.Matrix4().compose(
-    new THREE.Vector3(-2.4, 0, -3.3),
-    new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.45),
-    new THREE.Vector3(1, 1, 1),
-  );
-  const inDoor =
-    (x: number, y: number, z: number) => (g: THREE.BufferGeometry) =>
-      g.translate(x, y, z).applyMatrix4(door);
-  const frameColor = 0xf3ede4;
-  add(new THREE.BoxGeometry(0.1, 2.2, 0.14), frameColor, inDoor(-0.5, 1.1, 0));
-  add(new THREE.BoxGeometry(0.1, 2.2, 0.14), frameColor, inDoor(0.5, 1.1, 0));
-  add(new THREE.BoxGeometry(1.1, 0.1, 0.14), frameColor, inDoor(0, 2.15, 0));
-  add(new THREE.BoxGeometry(0.9, 2.1, 0.06), 0x9a6b4f, inDoor(0, 1.05, -0.02));
-  add(
-    new THREE.BoxGeometry(0.06, 0.06, 0.06),
-    0xd9b46a,
-    inDoor(0.33, 1.0, 0.04),
-  );
-
-  // マットは影より下に置き、足が埋まって見えないよう厚みを持たせない
-  add(new THREE.PlaneGeometry(1.0, 0.6), 0xb9a99c, (g) =>
-    g
-      .rotateX(-Math.PI / 2)
-      .translate(viewerSpot.position.x, 0.003, viewerSpot.position.z + 0.05),
-  );
-
-  const geometry = mergeGeometries(pieces);
-  for (const piece of pieces) piece.dispose();
-  const props = new THREE.Mesh(
-    geometry,
-    new THREE.MeshLambertMaterial({ vertexColors: true }),
-  );
-  props.name = "world-props";
-  return props;
-}
-
 /**
- * 猫を立たせるワールドを scene に組み立てる。地面、空、霧、光、足元の影 (と、任意で小物) を持つ。
+ * 猫を立たせるワールドを scene に組み立てる。地面、空、雲、霧、光、足元の影を持つ。
  * 外部のファイルは読まず、コードと canvas だけで作る。猫の表示とは別に差し替えられるよう、
  * 猫の場所とカメラの決め方はこのモジュールが持ち、舞台はそれを読む。
  */
-export function createWorld(
-  scene: THREE.Scene,
-  options: WorldOptions = {},
-): World {
-  const themeId = options.theme ?? "day";
-  const theme = worldThemes[themeId];
+export function createWorld(scene: THREE.Scene): World {
   const root = new THREE.Group();
   root.name = "world";
 
-  const sky = createSky(theme);
+  const sky = createSky();
   root.add(sky);
-  root.add(createGround(theme));
+  root.add(createGround());
 
   const hemisphere = new THREE.HemisphereLight(
-    theme.hemisphere.sky,
-    theme.hemisphere.ground,
-    theme.hemisphere.intensity,
+    worldLook.hemisphere.sky,
+    worldLook.hemisphere.ground,
+    worldLook.hemisphere.intensity,
   );
   root.add(hemisphere);
-  const sun = new THREE.DirectionalLight(theme.sun.color, theme.sun.intensity);
-  sun.position.fromArray(theme.sun.direction);
+  const sun = new THREE.DirectionalLight(
+    worldLook.sun.color,
+    worldLook.sun.intensity,
+  );
+  sun.position.fromArray(worldLook.sun.direction);
   root.add(sun);
 
-  const clouds = theme.clouds === null ? null : createClouds(theme.clouds);
-  if (clouds) root.add(clouds);
-  if (options.props) root.add(createProps());
+  const clouds = createClouds();
+  root.add(clouds);
 
   const previousFog = scene.fog;
-  const fog = new THREE.Fog(theme.sky.horizon, theme.fog.near, theme.fog.far);
+  const fog = new THREE.Fog(
+    worldLook.sky.horizon,
+    worldLook.fog.near,
+    worldLook.fog.far,
+  );
   scene.fog = fog;
   scene.add(root);
 
@@ -282,7 +223,7 @@ export function createWorld(
     color: 0x000000,
     alphaMap: shadowTexture,
     transparent: true,
-    opacity: theme.shadowOpacity,
+    opacity: worldLook.shadowOpacity,
     depthWrite: false,
     // 床との Z ファイティングを避ける
     polygonOffset: true,
@@ -301,7 +242,6 @@ export function createWorld(
   const corners: THREE.Vector3[] = [];
 
   return {
-    theme: themeId,
     viewerSpot,
     partnerSpots: computePartnerSpots,
 
@@ -358,8 +298,8 @@ export function createWorld(
       sky.position.copy(camera.position);
       // 霧は本人の猫からの距離で決める。カメラが下がっても、手前の猫は霧に包まれない
       const viewerDistance = camera.position.distanceTo(viewerSpot.position);
-      fog.near = viewerDistance + theme.fog.near;
-      fog.far = viewerDistance + theme.fog.far;
+      fog.near = viewerDistance + worldLook.fog.near;
+      fog.far = viewerDistance + worldLook.fog.far;
     },
 
     addBlobShadow(target, radius = 0.32) {
@@ -374,7 +314,7 @@ export function createWorld(
     },
 
     update(deltaSeconds) {
-      if (!clouds || reducedMotion?.matches) return;
+      if (reducedMotion?.matches) return;
       clouds.rotation.y += deltaSeconds * 0.006;
     },
 

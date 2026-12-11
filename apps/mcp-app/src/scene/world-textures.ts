@@ -48,40 +48,25 @@ export function createBlobShadowTexture() {
  * 床のごく薄い模様。白に近い明るさの濃淡だけを描き、色はマテリアルの color で付ける。
  * repeat で敷き詰めるので、上下左右がつながるように描く。
  */
-export function createGroundTexture(pattern: "speckle" | "planks") {
+export function createGroundTexture() {
   const size = 128;
   const { canvas, context } = createCanvas(size, size);
   const random = seededRandom(51);
   context.fillStyle = "#ffffff";
   context.fillRect(0, 0, size, size);
-  if (pattern === "speckle") {
-    for (let i = 0; i < 40; i += 1) {
-      const shade = 238 + Math.floor(random() * 12);
-      context.fillStyle = `rgb(${shade},${shade},${shade})`;
-      const radius = 1 + random() * 2.5;
-      const x = random() * size;
-      const y = random() * size;
-      // 端をまたぐ点は反対側にも描き、継ぎ目を出さない
-      for (const dx of [-size, 0, size]) {
-        for (const dy of [-size, 0, size]) {
-          context.beginPath();
-          context.arc(x + dx, y + dy, radius, 0, Math.PI * 2);
-          context.fill();
-        }
+  for (let i = 0; i < 40; i += 1) {
+    const shade = 238 + Math.floor(random() * 12);
+    context.fillStyle = `rgb(${shade},${shade},${shade})`;
+    const radius = 1 + random() * 2.5;
+    const x = random() * size;
+    const y = random() * size;
+    // 端をまたぐ点は反対側にも描き、継ぎ目を出さない
+    for (const dx of [-size, 0, size]) {
+      for (const dy of [-size, 0, size]) {
+        context.beginPath();
+        context.arc(x + dx, y + dy, radius, 0, Math.PI * 2);
+        context.fill();
       }
-    }
-  } else {
-    const plankCount = 4;
-    const plankHeight = size / plankCount;
-    for (let i = 0; i < plankCount; i += 1) {
-      const shade = 236 + Math.floor(random() * 16);
-      context.fillStyle = `rgb(${shade},${shade},${shade})`;
-      context.fillRect(0, i * plankHeight, size, plankHeight);
-      context.fillStyle = "rgb(222,222,222)";
-      context.fillRect(0, i * plankHeight, size, 1.5);
-      // 板の継ぎ目。段ごとにずらす
-      const seam = ((i * 0.37 + 0.2) % 1) * size;
-      context.fillRect(seam, i * plankHeight, 1.5, plankHeight);
     }
   }
   const texture = new THREE.CanvasTexture(canvas);

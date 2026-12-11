@@ -1,20 +1,16 @@
 // ワールドを確かめるための開発用のページ (#51)。本番の App (main.ts) からは読まない。
-// クエリ: theme=day|evening|indoor、partners=0〜5、props=1、width=舞台の幅、
+// クエリ: partners=0〜5、width=舞台の幅、
 // vrm=VRM の URL (例: /.local/sample-vrm1.vrm。コミットしないローカルのサンプルを指す)
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils, type VRM } from "@pixiv/three-vrm";
 import { createWorld, type Spot } from "./world.ts";
-import { isWorldThemeId, worldThemes } from "./world-themes.ts";
 
 const params = new URLSearchParams(location.search);
-const themeParam = params.get("theme") ?? "day";
-const themeId = isWorldThemeId(themeParam) ? themeParam : "day";
 const partnerCount = Math.max(
   0,
   Math.min(5, Number(params.get("partners") ?? 1)),
 );
-const withProps = params.get("props") === "1";
 const stageWidth = Number(params.get("width") ?? 720);
 const vrmUrl = params.get("vrm");
 
@@ -29,14 +25,8 @@ const stats = element<HTMLDivElement>("stats");
 stage.style.width = `${stageWidth}px`;
 
 function setupControls() {
-  const themeSelect = element<HTMLSelectElement>("theme");
-  for (const [id, theme] of Object.entries(worldThemes)) {
-    themeSelect.add(new Option(theme.label, id, false, id === themeId));
-  }
   const partnersInput = element<HTMLInputElement>("partners");
   partnersInput.value = String(partnerCount);
-  const propsInput = element<HTMLInputElement>("props");
-  propsInput.checked = withProps;
   const widthInput = element<HTMLInputElement>("width");
   widthInput.value = String(stageWidth);
   widthInput.addEventListener("input", () => {
@@ -44,15 +34,11 @@ function setupControls() {
   });
   const reload = () => {
     const next = new URLSearchParams(params);
-    next.set("theme", themeSelect.value);
     next.set("partners", partnersInput.value);
-    next.set("props", propsInput.checked ? "1" : "0");
     next.set("width", widthInput.value);
     location.search = next.toString();
   };
-  themeSelect.addEventListener("change", reload);
   partnersInput.addEventListener("change", reload);
-  propsInput.addEventListener("change", reload);
   widthInput.addEventListener("change", reload);
 }
 
@@ -114,7 +100,7 @@ async function main() {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera();
-  const world = createWorld(scene, { theme: themeId, props: withProps });
+  const world = createWorld(scene);
   const spots: Spot[] = [world.viewerSpot, ...world.partnerSpots(partnerCount)];
 
   const actors: THREE.Object3D[] = [];
