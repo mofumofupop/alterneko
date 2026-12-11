@@ -33,6 +33,8 @@ export const ContractErrorSchema = z.strictObject({
     "encounter_not_completed",
     /** submit_discoveries を、受け付け済みの出会いにもう一度送った */
     "already_submitted",
+    /** サーバーで想定していない失敗が起きた。原因はサーバーのログに残し、message には書かない */
+    "internal_error",
   ]),
   message: z.string().min(1).max(500),
 });
