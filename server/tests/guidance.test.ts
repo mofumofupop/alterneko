@@ -5,15 +5,24 @@ import {
   CONVERSATION_ERROR_MESSAGES,
   describeDiscoveries,
   describeEncounter,
+  DISCOVERY_EVIDENCE_GUIDE,
+  DISCOVERY_LENGTH_GUIDE,
   ESSENTIALS,
+  RELEVANCE_LENGTH_GUIDE,
+  REPORT_GUIDE,
   SEND_REMINDER,
+  SHOW_DISCOVERIES,
   SUBMITTED,
   type Turn,
 } from "../src/conversation/guidance.ts";
 import { INSTRUCTIONS } from "../src/conversation/instructions.ts";
 import {
+  describeTargetLength,
   DISCOVERY_SUMMARY_MAX_LENGTH,
+  DISCOVERY_SUMMARY_TARGET_LENGTH,
   DISCOVERY_TITLE_MAX_LENGTH,
+  DISCOVERY_TITLE_TARGET_LENGTH,
+  RELEVANCE_TARGET_LENGTH,
   MESSAGE_LIMIT,
   MESSAGE_MAX_LENGTH,
   MESSAGE_MIN_LENGTH,
@@ -245,6 +254,27 @@ describe("INSTRUCTIONS", () => {
     expect(INSTRUCTIONS).not.toMatch(/undefined|null|NaN/);
   });
 
+  it("良い例の title と summary は、長さの目安に収まる (#62)", () => {
+    const example = /良い例: title「(.+?)」、summary「(.+?)」\n/.exec(
+      INSTRUCTIONS,
+    );
+    expect(example).not.toBeNull();
+    const [, title = "", summary = ""] = example ?? [];
+    const within = (text: string, { min, max }: { min: number; max: number }) =>
+      [...text].length >= min && [...text].length <= max;
+    expect(within(title, DISCOVERY_TITLE_TARGET_LENGTH)).toBe(true);
+    expect(within(summary, DISCOVERY_SUMMARY_TARGET_LENGTH)).toBe(true);
+    expect(INSTRUCTIONS).toContain("例の中身は使わない");
+  });
+
+  it("ご主人への報告は、見出しや箇条書きを使わず、1 項目に 1〜2 文で書かせる (#62)", () => {
+    const report = INSTRUCTIONS.slice(
+      INSTRUCTIONS.indexOf("6. ご主人に、猫が持ち帰ったもの"),
+    );
+    expect(report).toContain("見出し、箇条書き、表を使わず");
+    expect(report).toContain("1 項目に 1〜2 文");
+  });
+
   it("ツールの名前は、登録するツールと ADR-009 のツールだけを書く", () => {
     const mentioned = INSTRUCTIONS.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? [];
     expect(mentioned.filter((name) => !toolNames.includes(name))).toEqual([]);
@@ -341,5 +371,53 @@ describe("相手が知らないと答えたことは、操作で聞き直さな�
     expect(INSTRUCTIONS).toContain(
       "相手が「知らない」と答えたことを指すときも、操作はやめずに、相手が話した具体的なことに向けて行う",
     );
+  });
+});
+
+describe("発見の選び方と長さの目安 (#62)", () => {
+  const completedWithMessages = describeEncounter({
+    status: "completed",
+    turnCount: 4,
+    discoveriesSubmitted: false,
+    partnerMessages: [lastMessage],
+  });
+
+  it("目安の数を、limits.ts の値のまま書く", () => {
+    expect(DISCOVERY_LENGTH_GUIDE).toContain(
+      `title が ${describeTargetLength(DISCOVERY_TITLE_TARGET_LENGTH)}`,
+    );
+    expect(DISCOVERY_LENGTH_GUIDE).toContain(
+      `summary が 2〜3 文で ${describeTargetLength(DISCOVERY_SUMMARY_TARGET_LENGTH)}`,
+    );
+    expect(RELEVANCE_LENGTH_GUIDE).toContain(
+      `1〜2 文で ${describeTargetLength(RELEVANCE_TARGET_LENGTH)}`,
+    );
+  });
+
+  it("根拠の数は目安として書き、戻ってきた自分の案を選ばせない", () => {
+    for (const expected of [
+      "相手の猫が会話で出した案でもよい",
+      "いちばん具体的な 1 通を目安にし",
+      "会話全体をまとめない",
+      "最後の発言だからという理由で選ばない",
+      "自分が先に出した案を、相手が言い直しただけの発言は根拠にしない",
+    ]) {
+      expect(DISCOVERY_EVIDENCE_GUIDE).toContain(expected);
+    }
+  });
+
+  it("INSTRUCTIONS を読まないクライアントにも、発見を選ぶ直前と見せる前に届く", () => {
+    for (const text of [INSTRUCTIONS, completedWithMessages]) {
+      expect(text).toContain(DISCOVERY_EVIDENCE_GUIDE);
+      expect(text).toContain(DISCOVERY_LENGTH_GUIDE);
+    }
+    for (const text of [INSTRUCTIONS, SHOW_DISCOVERIES, SUBMITTED]) {
+      expect(text).toContain(RELEVANCE_LENGTH_GUIDE);
+    }
+    for (const text of [SHOW_DISCOVERIES, SUBMITTED]) {
+      expect(text).toContain(REPORT_GUIDE);
+    }
+    expect(REPORT_GUIDE).toContain("見出し、箇条書き、表を使わず");
+    expect(REPORT_GUIDE).toContain("1 項目に 1〜2 文");
   });
 });
