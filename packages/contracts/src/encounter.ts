@@ -28,9 +28,10 @@ const isFinished = (status: EncounterStatus) =>
 /**
  * 出会いの状態と進み具合。start_encounter と get_encounter の結果。
  * 会話の中身は入らない。発見は get_discoveries で取る。
+ * ツールの結果では、content のテキストの 1 行目に JSON で入り、participants の displayName は外れる (ADR-023)。
  *
  * @example
- * const summary = EncounterSummarySchema.parse(result.structuredContent);
+ * const summary = EncounterSummarySchema.parse(row);
  * if (summary.status === "failed") reportFailure(summary.failureReason);
  */
 export const EncounterSummarySchema = z

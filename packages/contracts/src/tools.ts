@@ -94,7 +94,8 @@ export const DISCOVERIES_APP_URI = "ui://alterneko/discoveries";
 const NoArgumentsSchema = z.strictObject({});
 
 /**
- * MCP のツールごとの引数と結果 (`structuredContent`) のスキーマ。
+ * MCP のツールごとの引数と結果のスキーマ。
+ * 結果は show_discoveries だけが `structuredContent` で、ほかのツールは `content` のテキストの 1 行目の JSON (ADR-023)。
  * どのツールもホストの LLM だけが呼ぶ。App は show_discoveries の結果を読むだけで、ツールを呼ばない。
  * 失敗したときは `isError: true` の結果のテキストに ContractError の JSON を入れる。
  *
