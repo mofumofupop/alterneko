@@ -55,9 +55,14 @@ const toGuidance = ({
       };
     case "completed":
       return summary.discoveriesSubmitted === true
-        ? { status: "completed", discoveriesSubmitted: true }
+        ? {
+            status: "completed",
+            turnCount: events.length,
+            discoveriesSubmitted: true,
+          }
         : {
             status: "completed",
+            turnCount: events.length,
             discoveriesSubmitted: false,
             partnerMessages: partnerMessages(viewerSeat, events),
           };
@@ -171,7 +176,13 @@ export const registerEncounterTools = (
         }
         return {
           content: [
-            { type: "text", text: describeSent({ ended: result.ended }) },
+            {
+              type: "text",
+              text: describeSent({
+                ended: result.ended,
+                turnCount: result.conversation.events.length,
+              }),
+            },
           ],
           structuredContent: result.conversation.summary,
         };

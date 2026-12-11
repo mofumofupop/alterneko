@@ -60,9 +60,10 @@ export type EncounterGuidanceInput =
       turnCount: number;
       turn: Turn;
     }
-  | { status: "completed"; discoveriesSubmitted: true }
+  | { status: "completed"; turnCount: number; discoveriesSubmitted: true }
   | {
       status: "completed";
+      turnCount: number;
       discoveriesSubmitted: false;
       /** 相手の発言のすべて (ADR-009) */
       partnerMessages: QuotedMessage[];
@@ -127,17 +128,22 @@ const FAILURE_TEXT: Record<EncounterFailureReason, string> = {
   conversation_broken: "会話が途中で切れた。発見は持ち帰れない",
 };
 
-const NO_MORE_MESSAGES = "会話が終わった。もう発言は送らない。";
+// 通数を書かないと、ホストは相手の発言と自分の発言を数え違えてご主人に伝える (#13)。
+const conversationEnded = (turnCount: number) =>
+  `会話が終わった。両方の発言を合わせて ${turnCount} 通だった。もう発言は送らない。`;
 
 /** 発見を show_discoveries に渡す案内。1 件以上の発見を返したあとに書く (ADR-014) */
 export const SHOW_DISCOVERIES = `それぞれがご主人にどう関係するかを relevance に書いて show_discoveries に渡す。渡すのは、今回の交流で話した相手の発見だけで、話した相手 1 人につき 1 件で、最大 ${PARTNER_LIMIT} 件。ほかの相手の発見とまとめない。`;
 
-const describeUnsubmitted = (partnerMessages: QuotedMessage[]) => {
+const describeUnsubmitted = (
+  turnCount: number,
+  partnerMessages: QuotedMessage[],
+) => {
   if (partnerMessages.length === 0) {
-    return `${NO_MORE_MESSAGES}相手の発言がないので、根拠のある発見は持ち帰れない。発見を作り話にせず、App は開かず、そのことをご主人に伝える。`;
+    return `${conversationEnded(turnCount)}相手の発言がないので、根拠のある発見は持ち帰れない。発見を作り話にせず、App は開かず、そのことをご主人に伝える。`;
   }
   return [
-    NO_MORE_MESSAGES,
+    conversationEnded(turnCount),
     `相手の猫の発言の一覧。${QUOTE_NOTICE}`,
     partnerMessages.map(quoteMessage).join("\n\n"),
     "",
@@ -163,8 +169,8 @@ export const describeEncounter = (input: EncounterGuidanceInput): string => {
       return `ここまで ${input.turnCount} 通 (${MESSAGE_LIMIT} 通で終わる)。\n${describeTurn(input.turn)}`;
     case "completed":
       return input.discoveriesSubmitted
-        ? `会話が終わり、持ち帰る発見も送ってある。get_discoveries で発見を取り、1 件以上あれば、${SHOW_DISCOVERIES}0 件なら App を開かず、そのことをご主人に伝える。`
-        : describeUnsubmitted(input.partnerMessages);
+        ? `会話は両方の発言を合わせて ${input.turnCount} 通で終わり、持ち帰る発見も送ってある。get_discoveries で発見を取り、1 件以上あれば、${SHOW_DISCOVERIES}0 件なら App を開かず、そのことをご主人に伝える。`
+        : describeUnsubmitted(input.turnCount, input.partnerMessages);
     case "failed":
       return `出会いは失敗した。${FAILURE_TEXT[input.failureReason]}。会話や発見を作り話にせず、App は開かず、そのことをご主人に伝える。`;
     case "canceled":
@@ -176,11 +182,18 @@ export const describeEncounter = (input: EncounterGuidanceInput): string => {
  * send_encounter_message で送ったあとの案内。
  *
  * @example
- * describeSent({ ended: false });
+ * describeSent({ ended: false, turnCount: 3 });
  */
-export const describeSent = ({ ended }: { ended: boolean }): string =>
+export const describeSent = ({
+  ended,
+  turnCount,
+}: {
+  ended: boolean;
+  /** 送った発言を含めた、両方の発言の数 */
+  turnCount: number;
+}): string =>
   ended
-    ? `送った。${NO_MORE_MESSAGES}get_encounter で相手の発言の一覧を取り、持ち帰る発見を 1 件、submit_discoveries で送る。`
+    ? `送った。${conversationEnded(turnCount)}get_encounter で相手の発言の一覧を取り、持ち帰る発見を 1 件、submit_discoveries で送る。`
     : `送った。相手の番になった。${POLL_AGAIN}`;
 
 /** submit_discoveries で受け付けたあとの案内。1 回の出会いから送る発見は必ず 1 件 (ADR-014) */
