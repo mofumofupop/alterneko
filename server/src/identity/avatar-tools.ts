@@ -7,6 +7,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { BEFORE_GOING_OUT } from "../conversation/guidance.ts";
 import type { ToolContext } from "../mcp/tool-context.ts";
 import { failWith, modelOnly, textResult } from "../mcp/tool-result.ts";
+import { cacheToolSchema } from "../mcp/tool-schema.ts";
 import { catchUnexpectedFailure } from "../mcp/unexpected-failure.ts";
 import { manifest } from "./avatar-manifest.ts";
 import {
@@ -47,7 +48,7 @@ export const registerAvatarTools = (
       title: "猫の外見の候補を見る",
       description:
         "選べるアバターの外見の一覧を返す。label を読んで、ご主人の希望に合う id を update_avatar に渡す。",
-      inputSchema: toolContracts.get_avatar_options.input,
+      inputSchema: cacheToolSchema(toolContracts.get_avatar_options.input),
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,
@@ -74,7 +75,7 @@ export const registerAvatarTools = (
       title: "自分の猫を見る",
       description:
         "自分のアバターを返す。初めて呼んだときは、デフォルトの外見でアバターを作ってから返す。",
-      inputSchema: toolContracts.get_my_avatar.input,
+      inputSchema: cacheToolSchema(toolContracts.get_my_avatar.input),
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,
@@ -103,7 +104,7 @@ export const registerAvatarTools = (
       title: "猫の外見と名前を変える",
       description:
         "自分のアバターの外見と表示名を変える。変えるものだけを渡す。presetId は get_avatar_options の id、displayName はご主人に聞いた猫の名前 (ほかのユーザーにも見える)、expectedRevision は get_my_avatar で最後に読んだ revision を渡す。",
-      inputSchema: toolContracts.update_avatar.input,
+      inputSchema: cacheToolSchema(toolContracts.update_avatar.input),
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,

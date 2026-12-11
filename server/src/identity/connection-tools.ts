@@ -3,6 +3,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 import type { ToolContext } from "../mcp/tool-context.ts";
 import { failWith, modelOnly, textResult } from "../mcp/tool-result.ts";
+import { cacheToolSchema } from "../mcp/tool-schema.ts";
 import { catchUnexpectedFailure } from "../mcp/unexpected-failure.ts";
 import { listConnections, revokeConnection } from "./connections.ts";
 import { createShareCode, SHARE_CODE_TTL_SECONDS } from "./share-codes.ts";
@@ -71,7 +72,7 @@ export const registerConnectionTools = (
     {
       title: "共有のコードを出す",
       description: `ご主人がほかの端末やホストでも同じ猫を使いたいと頼んだときに、使い捨ての共有のコードを出す。コードは ${SHARE_CODE_TTL_SECONDS / 60} 分で切れ、1 回使うと消える。新しく出すと前のコードは使えなくなる。`,
-      inputSchema: NoArgumentsSchema,
+      inputSchema: cacheToolSchema(NoArgumentsSchema),
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -99,7 +100,7 @@ export const registerConnectionTools = (
       title: "つながっている端末を見る",
       description:
         "ご主人の猫につながっている端末やホストの一覧を返す。ご主人が接続を見たい、取り消したいと頼んだときに呼ぶ。",
-      inputSchema: NoArgumentsSchema,
+      inputSchema: cacheToolSchema(NoArgumentsSchema),
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,
@@ -139,7 +140,7 @@ export const registerConnectionTools = (
       title: "端末の接続を取り消す",
       description:
         "ご主人が選んだ端末やホストの接続を取り消す。connectionId は list_connections の値を渡す。取り消せるのは、いまの接続よりあとにつないだ接続だけ。",
-      inputSchema: RevokeConnectionInputSchema,
+      inputSchema: cacheToolSchema(RevokeConnectionInputSchema),
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,

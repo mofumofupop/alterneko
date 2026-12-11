@@ -21,6 +21,7 @@ import {
 import { getOrCreateAvatar } from "../identity/avatars.ts";
 import type { ToolContext } from "../mcp/tool-context.ts";
 import { failWith, modelOnly, textResult } from "../mcp/tool-result.ts";
+import { cacheToolSchema } from "../mcp/tool-schema.ts";
 import { catchUnexpectedFailure } from "../mcp/unexpected-failure.ts";
 import {
   type DiscoveryListing,
@@ -89,7 +90,7 @@ export const registerDiscoveryTools = (
       title: "発見を持ち帰る",
       description:
         "会話を終えた出会いから、ご主人に持ち帰る発見を 1 件だけ、出会いごとに 1 回だけ送る。新しい発見が見当たらないときは、相手の具体的な経験や、相手から出た問いを 1 件にしてよい。相手の発言にないことは作らない。evidenceEventIds には、根拠にした相手の発言の eventId を入れる。根拠に使った発言は、ほかの発見の根拠には使えない。",
-      inputSchema: SubmitDiscoveriesInputSchema,
+      inputSchema: cacheToolSchema(SubmitDiscoveriesInputSchema),
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -138,7 +139,7 @@ export const registerDiscoveryTools = (
       title: "持ち帰った発見を見る",
       description:
         "出会いで持ち帰った発見を、出会った順に返す。encounterId を省くとすべての出会いから返す。発見があれば、それぞれがご主人にどう関係するかを書いて show_discoveries に渡す。",
-      inputSchema: toolContracts.get_discoveries.input,
+      inputSchema: cacheToolSchema(toolContracts.get_discoveries.input),
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,
@@ -174,8 +175,8 @@ export const registerDiscoveryTools = (
     {
       title: "持ち帰った発見を見せる",
       description: `持ち帰った発見を MCP App で一覧にして見せる。relevance には、その発見がご主人にどう関係するかを ${RELEVANCE_MAX_LENGTH} 文字以内で書く。渡すのは話した相手 1 人につき 1 件で、最大 ${PARTNER_LIMIT} 件。同じ出会いや同じ相手の発見を 2 件渡さず、ほかの相手の発見とまとめない。`,
-      inputSchema: toolContracts.show_discoveries.input,
-      outputSchema: toolContracts.show_discoveries.output,
+      inputSchema: cacheToolSchema(toolContracts.show_discoveries.input),
+      outputSchema: cacheToolSchema(toolContracts.show_discoveries.output),
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,

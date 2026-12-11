@@ -578,12 +578,36 @@ describe("waitForProgress", () => {
   it("待つあいだは会話全体を読み直さず、最初と最後の 2 回だけ読む", async () => {
     const { db, bob, encounterId } = await pairForWait();
     const batch = vi.spyOn(db, "batch");
+    const prepare = vi.spyOn(db, "prepare");
     const sleep = fakeSleep();
 
     await waitForProgress(db, bob, await read(db, bob, encounterId), { sleep });
 
-    expect(sleep.mock.calls.length).toBeGreaterThan(2);
     expect(batch).toHaveBeenCalledTimes(2);
+    const progressReads = prepare.mock.calls.filter(([sql]) =>
+      sql.includes("AS event_count"),
+    );
+    expect(progressReads).toHaveLength(6);
+    expect(sleep.mock.calls[0]).toEqual([2000]);
+  });
+
+  it("返すときの読み直しで待機期限切れを反映する", async () => {
+    const { db, createAvatar } = setup();
+    const alice = await createAvatar("alice");
+    const { encounterId } = await start(db, alice);
+    advanceSeconds(WAITING_TIMEOUT_SECONDS - 5);
+
+    const conversation = await waitForProgress(
+      db,
+      alice,
+      await read(db, alice, encounterId),
+      { sleep: fakeSleep() },
+    );
+
+    expect(conversation.summary).toMatchObject({
+      status: "failed",
+      failureReason: "no_partner",
+    });
   });
 
   it("相手を探しているあいだも待ち、組まれたら返す", async () => {

@@ -180,6 +180,13 @@ curl -si http://localhost:<port>/mcp \
 
 Claude や ChatGPT から試すときは、デプロイした Worker の `/mcp` (本番なら `https://alterneko.mfmf.moe/mcp`) をカスタムコネクタとして追加します。手順は試作の demo-mcp-apps-vroid の `GUIDE.md` が参考になります。
 
+### Workers の CPU 時間
+
+Workers の無料プランでは、HTTP リクエスト 1 回あたりの CPU 時間の上限は 10 ms です。D1 や KV の応答を待つ時間は CPU 時間に含まれません。ローカルで計った応答時間は変更前後の比較に使い、無料プランでの余裕はデプロイ先の Observability の `$workers.cpuTimeMs` で確認します。[Cloudflare Workers の制限](https://developers.cloudflare.com/workers/platform/limits/#cpu-time)
+
+- 運用上の目安は CPU 時間の p95 が 8 ms 以下です。`tools/list` と、出会いの開始・発言・待機・完了を含む `tools/call` を確認し、サンプル数と CPU 上限に達した件数も見ます。
+- リクエスト内で繰り返す処理の回数と、D1 から Worker に返す行数を抑えます。待機中は進捗に必要な列だけを読みます。履歴を読む処理を変更するときは、データが増えたときの読み込みと応答サイズも確認します。
+
 ## 作業の流れ
 
 1. Issue を作るか、既存の Issue を選ぶ。GitHub Projects の mfmf-alterneko (mofumofupop の Project 7) にカードがある。Issue には担当の Task Force のラベル (`task-force: A`、`task-force: B`、`task-force: C`) を付ける (どれにも当たらなければ付けない)
