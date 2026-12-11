@@ -297,3 +297,18 @@ describe("話せることがなければ、出かける前にご主人に聞く"
     );
   });
 });
+
+// #47 で、相手が「知らない」と答えた直後の ask_scene で、知らないことの場面を聞き直し、1 往復が無駄になった。
+describe("相手が知らないと答えたことは、操作で聞き直さない", () => {
+  it.each(MOVES)("%s の返事の案内に書く", (move) => {
+    expect(active({ kind: "reply", lastMessage, move })).toContain(
+      "相手が「知らない」と答えたことは、聞き直さない",
+    );
+  });
+
+  it("INSTRUCTIONS にも書く", () => {
+    expect(INSTRUCTIONS).toContain(
+      "相手が「知らない」と答えたことは、聞き直さない",
+    );
+  });
+});
