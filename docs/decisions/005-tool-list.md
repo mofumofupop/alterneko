@@ -8,7 +8,7 @@
   - B. `show_encounter` と `get_encounter_scene` を 1 本にまとめる
 - 決定: A。ツールごとの引数と結果のスキーマを `packages/contracts/src/tools.ts` の `toolContracts` に置く
 
-| ツール | 呼ぶ側 | 引数 | 結果 (`structuredContent`) |
+| ツール | 呼ぶ側 | 引数 | 結果 ([ADR-023](023-text-only-tool-results.md) からは、`show_discoveries` 以外は `content` の 1 行目の JSON) |
 | --- | --- | --- | --- |
 | `get_avatar_options` | LLM と App | なし | `AvatarOptions` |
 | `get_my_avatar` | LLM と App | なし | `MyAvatar` |
