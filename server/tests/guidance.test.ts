@@ -351,9 +351,10 @@ describe("show_discoveries の結果の文", () => {
     { title: "発見のタイトル", relevance: "ご主人への関係" },
   ]);
 
-  it("表示したとは書かず、App を開けないホストでは文章で伝えさせる", () => {
+  it("表示したとは書かず、ホストが App を開いたかに条件を付けずに文章で伝えさせる", () => {
     expect(text).not.toContain("App で表示した");
     expect(text).toContain("表示したとは言わず");
+    expect(text).not.toContain("ホストでは");
   });
 
   it("文章で伝えられるよう、タイトルとご主人への関係を入れる", () => {

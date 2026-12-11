@@ -215,7 +215,7 @@ export const describeEncounter = (input: EncounterGuidanceInput): string => {
 
 /**
  * show_discoveries の結果の文。App を開くホストでは、structuredContent があるのでモデルに届かないことが多い (ADR-023)。
- * Gemini のカスタムアプリは App を開かずにこの文をモデルに渡すので、表示したと言わせず、文章で伝えさせる (2026-12-12 に確かめた)。
+ * Gemini のカスタムアプリは App を開かずにこの文をモデルに渡す (2026-12-12 に確かめた)。モデルは自分のホストが App を開くかを知らないので、条件を付けずに、表示したと言わせず文章で伝えさせる。
  *
  * @example
  * describeShownDiscoveries([{ title: "…", relevance: "…" }]);
@@ -224,7 +224,7 @@ export const describeShownDiscoveries = (
   discoveries: { title: string; relevance: string }[],
 ) =>
   [
-    `発見を ${discoveries.length} 件、App に渡した。App を開けないホストでは何も表示されないので、表示したとは言わず、次の発見とご主人への関係を文章でご主人に伝える。`,
+    `発見を ${discoveries.length} 件、App に渡した。App が表示されたかは、こちらからは分からない。表示したとは言わず、次の発見とご主人への関係を文章でご主人に伝える。`,
     ...discoveries.map(({ title, relevance }) => `- ${title}: ${relevance}`),
   ].join("\n");
 
