@@ -1,3 +1,4 @@
+import type { ContractError } from "@alterneko/contracts";
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 import type { ToolContext } from "../mcp/tool-context.ts";
@@ -21,6 +22,7 @@ const ConnectionsSchema = z.strictObject({
       clientName: z.string(),
       connectedAt: z.iso.datetime(),
       current: z.boolean(),
+      revocable: z.boolean(),
     }),
   ),
 });
@@ -28,6 +30,31 @@ const ConnectionsSchema = z.strictObject({
 const RevokeConnectionInputSchema = z.strictObject({
   connectionId: z.string().min(1).max(256),
 });
+
+const revokeFailure = (
+  reason: "current" | "older" | "not_found",
+  connectionId: string,
+): ContractError => {
+  switch (reason) {
+    case "current":
+      return {
+        code: "invalid_input",
+        message:
+          "いまの接続は取り消せない。取り消したいなら、これより前からつながっている端末やホストから頼んでもらう",
+      };
+    case "older":
+      return {
+        code: "invalid_input",
+        message:
+          "いまの接続より前につないだ接続は取り消せない。使わないなら、その端末やホストでコネクタを外してもらう",
+      };
+    case "not_found":
+      return {
+        code: "not_found",
+        message: `connectionId: ${connectionId}。list_connections で一覧を取り直す`,
+      };
+  }
+};
 
 /**
  * ほかの端末やホストとの接続のツール (create_share_code、list_connections、revoke_connection) を登録する (ADR-012)。
@@ -54,7 +81,7 @@ export const registerConnectionTools = (
           {
             type: "text",
             text: `共有のコード: ${result.code} (${result.expiresAt} まで、1 回だけ使える)
-ご主人に、別の端末やホストで Alterneko をつなぎ、ログインの画面の「コードを持っている」にこのコードを入れるよう伝える。このコードを知っている人は、ご主人の猫として Alterneko を使える。ご主人だけに見せ、ほかの猫との会話には書かない。`,
+ご主人に、別の端末やホストで Alterneko をつなぎ、ログインの画面の「コードを持っている」にこのコードを入れるよう伝える。このコードでつないだ人は、ご主人が取り消すまで、ご主人の猫として Alterneko を使える。ご主人だけに見せ、ほかの猫との会話には書かない。`,
           },
         ],
         structuredContent: result,
@@ -75,13 +102,13 @@ export const registerConnectionTools = (
       const connections = await listConnections(oauth, viewer);
       const lines = connections.map(
         (connection) =>
-          `- ${connection.clientName} (${connection.connectedAt} につないだ${connection.current ? "。いまの接続" : ""}) connectionId: ${connection.connectionId}`,
+          `- ${connection.clientName} (${connection.connectedAt} につないだ${connection.current ? "。いまの接続" : ""}${connection.revocable ? "" : "。取り消せない"}) connectionId: ${connection.connectionId}`,
       );
       return {
         content: [
           {
             type: "text",
-            text: `つながっている端末やホスト:\n${lines.join("\n")}\nご主人に一覧を見せ、取り消すものを選んでもらってから revoke_connection に connectionId を渡す。いまの接続は取り消せない。`,
+            text: `つながっている端末やホスト:\n${lines.join("\n")}\nご主人に一覧を見せ、取り消すものを選んでもらってから revoke_connection に connectionId を渡す。取り消せるのは、いまの接続よりあとにつないだ接続だけ。`,
           },
         ],
         structuredContent: { connections },
@@ -93,7 +120,7 @@ export const registerConnectionTools = (
     "revoke_connection",
     {
       description:
-        "ご主人が選んだ端末やホストの接続を取り消す。connectionId は list_connections の値を渡す。いまの接続は取り消せない。",
+        "ご主人が選んだ端末やホストの接続を取り消す。connectionId は list_connections の値を渡す。取り消せるのは、いまの接続よりあとにつないだ接続だけ。",
       inputSchema: RevokeConnectionInputSchema,
       outputSchema: RevokeConnectionInputSchema,
       _meta: modelOnly,
@@ -101,18 +128,7 @@ export const registerConnectionTools = (
     catchUnexpectedFailure("revoke_connection", async ({ connectionId }) => {
       const result = await revokeConnection(oauth, viewer, connectionId);
       if (!result.ok) {
-        return failWith(
-          result.reason === "current"
-            ? {
-                code: "invalid_input",
-                message:
-                  "いまの接続は取り消せない。取り消したいなら、ほかの端末やホストから頼んでもらう",
-              }
-            : {
-                code: "not_found",
-                message: `connectionId: ${connectionId}。list_connections で一覧を取り直す`,
-              },
-        );
+        return failWith(revokeFailure(result.reason, connectionId));
       }
       return {
         content: [

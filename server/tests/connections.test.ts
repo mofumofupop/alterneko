@@ -19,7 +19,7 @@ const viewer = {
  * OAUTH_KV の代わりに、グラントを配列で持つ OAuthHelpers。
  * listUserGrants は 1 件ずつページに分けて返し、ページをたどらないと全部を読めないようにする。
  */
-const createGrantStore = async () => {
+const createGrantStore = async ({ sameSecond = false } = {}) => {
   const userId = await grantUserId(viewer.ownerId);
   const grant = (
     id: string,
@@ -35,7 +35,9 @@ const createGrantStore = async () => {
     createdAt,
   });
   const grants = [
-    grant("grant-chatgpt", 1_765_400_200, { clientName: "ChatGPT" }),
+    grant("grant-chatgpt", sameSecond ? 1_765_400_100 : 1_765_400_200, {
+      clientName: "ChatGPT",
+    }),
     grant("grant-claude", 1_765_400_100, { clientName: "Claude" }),
     grant("grant-inspector", 1_765_400_300, {}),
     grant("grant-other-user", 1_765_400_000, {}, "someone-else"),
@@ -68,18 +70,21 @@ describe("listConnections", () => {
         clientName: "Claude",
         connectedAt: new Date(1_765_400_100_000).toISOString(),
         current: true,
+        revocable: false,
       },
       {
         connectionId: "grant-chatgpt",
         clientName: "ChatGPT",
         connectedAt: new Date(1_765_400_200_000).toISOString(),
         current: false,
+        revocable: true,
       },
       {
         connectionId: "grant-inspector",
         clientName: "https://grant-inspector.example/client.json",
         connectedAt: new Date(1_765_400_300_000).toISOString(),
         current: false,
+        revocable: true,
       },
     ]);
   });
@@ -101,6 +106,26 @@ describe("revokeConnection", () => {
       reason: "current",
     });
     expect(grantIds()).toContain("grant-claude");
+  });
+
+  // コードを手に入れた人が、あとからつないだ接続で、持ち主の元の接続を取り消して締め出せないようにする (PR #40 のレビュー)。
+  it("いまの接続より前につないだ接続は取り消さない", async () => {
+    const { oauth, grantIds } = await createGrantStore();
+    const later = { ...viewer, grantId: "grant-chatgpt" };
+    expect(await revokeConnection(oauth, later, "grant-claude")).toEqual({
+      ok: false,
+      reason: "older",
+    });
+    expect(grantIds()).toContain("grant-claude");
+  });
+
+  it("同じ秒につないだ接続は、どちらが先か分からないので取り消さない", async () => {
+    const { oauth, grantIds } = await createGrantStore({ sameSecond: true });
+    expect(await revokeConnection(oauth, viewer, "grant-chatgpt")).toEqual({
+      ok: false,
+      reason: "older",
+    });
+    expect(grantIds()).toContain("grant-chatgpt");
   });
 
   it("ほかのユーザーの接続は、ないものとして取り消さない", async () => {
