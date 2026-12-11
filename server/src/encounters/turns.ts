@@ -19,12 +19,22 @@ const hash = (text: string) =>
   );
 
 /**
- * sequence 番目の発言を送るのが seat 0 と seat 1 のどちらか。先に待っていた seat 0 が 1 通目を送り、交互に話す (ADR-009)。
+/**
+ * 新しい出会いで 1 通目を送る席。あとから入った seat 1 にする (ADR-027)。
+ * 先に待っていた seat 0 は組まれるまでに立ち去っていることがあるが、seat 1 は start_encounter を呼んだばかりで、そこにいる。
+ * 0008 より前に作った出会いは first_speaker_seat が 0 のままで、先に待っていた側から話す。
+ */
+export const FIRST_SPEAKER_SEAT = 1;
+
+/**
+ * sequence 番目の発言を送るのが seat 0 と seat 1 のどちらか。firstSpeakerSeat の席が 1 通目を送り、交互に話す。
  *
  * @example
- * speakerSeat(1); // => 0
+ * speakerSeat(1, 1); // => 1
+ * speakerSeat(2, 1); // => 0
  */
-export const speakerSeat = (sequence: number) => (sequence - 1) % 2;
+export const speakerSeat = (sequence: number, firstSpeakerSeat: number) =>
+  (sequence - 1 + firstSpeakerSeat) % 2;
 
 /**
  * sequence 番目の発言でする操作。1 通目と最後の 1 通には付けず、そのあいだの 5 通に 5 つの操作を 1 回ずつ配る (demo-ai-to-ai#17)。
@@ -55,15 +65,16 @@ const toQuoted = (event: ConversationEvent): QuotedMessage => ({
  * active の出会いで、閲覧者が次に何をするか。events は sequence の順に並べて渡す。
  *
  * @example
- * nextTurn(encounterId, 0, []); // => { kind: "first" }
+ * nextTurn(encounterId, 1, [], 1); // => { kind: "first" }
  */
 export const nextTurn = (
   encounterId: EncounterId,
   viewerSeat: number,
   events: ConversationEvent[],
+  firstSpeakerSeat: number,
 ): Turn => {
   const sequence = events.length + 1;
-  if (speakerSeat(sequence) !== viewerSeat) {
+  if (speakerSeat(sequence, firstSpeakerSeat) !== viewerSeat) {
     return { kind: "partner" };
   }
   const lastEvent = events.at(-1);

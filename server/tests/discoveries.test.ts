@@ -15,6 +15,7 @@ import {
 } from "../src/encounters/encounters.ts";
 import { getOrCreateAvatar } from "../src/identity/avatars.ts";
 import { createInMemoryD1 } from "./support/in-memory-d1.ts";
+import { messageText } from "./support/messages.ts";
 
 const START = new Date("2026-12-11T00:00:00.000Z");
 
@@ -28,21 +29,26 @@ const setup = () => {
     return (await getOrCreateAvatar(db, ownerId)).avatarId;
   };
 
-  // first が seat 0 で、2 人が交互に texts を送る。最後の 1 通を end にして completed にする。
+  // second が先に待ち、あとから入った first から交互に texts を送る (#50)。最後の 1 通を end にして completed にする。
+  // 短い会話でも終えられるよう、通数の下限がない unsafe で終える (ADR-027)。
   const converse = async (
     first: AvatarId,
     second: AvatarId,
     texts: string[],
   ) => {
-    const { encounterId } = (await startEncounter(db, first)).summary;
-    await startEncounter(db, second);
+    const { encounterId } = (await startEncounter(db, second)).summary;
+    await startEncounter(db, first);
     for (const [index, text] of texts.entries()) {
       vi.setSystemTime(new Date(Date.now() + 1000));
       const result = await sendEncounterMessage(
         db,
         index % 2 === 0 ? first : second,
         encounterId,
-        { text, end: index === texts.length - 1 },
+        {
+          text: messageText(text),
+          end: index === texts.length - 1,
+          endReason: "unsafe",
+        },
       );
       expect(result.ok).toBe(true);
     }

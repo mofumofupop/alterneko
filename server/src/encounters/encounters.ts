@@ -4,12 +4,14 @@ import {
   EncounterSummarySchema,
   EventIdSchema,
 } from "@alterneko/contracts";
-import { MESSAGE_LIMIT } from "../conversation/limits.ts";
+import { LONG_POLL_SECONDS, MESSAGE_LIMIT } from "../conversation/limits.ts";
 import {
   type ConversationEvent,
   moveForSequence,
+  FIRST_SPEAKER_SEAT,
   speakerSeat,
 } from "./turns.ts";
+import { type EndReason, findMessageViolation } from "./message-rules.ts";
 
 /** 相手が見つからないまま waiting でいられる秒数。過ぎたら failed (no_partner) にする (ADR-016) */
 export const WAITING_TIMEOUT_SECONDS = 90;
@@ -26,6 +28,7 @@ type EncounterRow = {
   failure_reason: string | null;
   started_at: string;
   ended_at: string | null;
+  first_speaker_seat: number;
 };
 
 type ParticipantRow = {
@@ -102,7 +105,7 @@ const readConversation = async (
     ...expireStale(db, now),
     db
       .prepare(
-        "SELECT encounter_id, status, failure_reason, started_at, ended_at FROM encounters WHERE encounter_id = ?",
+        "SELECT encounter_id, status, failure_reason, started_at, ended_at, first_speaker_seat FROM encounters WHERE encounter_id = ?",
       )
       .bind(encounterId),
     db
@@ -155,10 +158,24 @@ const readConversation = async (
         ? viewer.discoveries_submitted_at !== null
         : undefined,
   });
-  return { summary, viewerSeat: viewer.seat, events };
+  // conversation_broken は、番の人が送らないまま期限を過ぎたときにだけ起きるので、次の番の人が黙った側になる。
+  const silent =
+    summary.failureReason === "conversation_broken"
+      ? speakerSeat(events.length + 1, encounter.first_speaker_seat) ===
+        viewer.seat
+        ? ("self" as const)
+        : ("partner" as const)
+      : undefined;
+  return {
+    summary,
+    viewerSeat: viewer.seat,
+    firstSpeakerSeat: encounter.first_speaker_seat,
+    events,
+    silent,
+  };
 };
 
-/** 出会いの状態と、閲覧者の席、保存した発言。案内を作るのに使う */
+/** 出会いの状態と、閲覧者の席、保存した発言、会話が切れたときに黙った側。案内を作るのに使う */
 export type Conversation = NonNullable<
   Awaited<ReturnType<typeof readConversation>>
 >;
@@ -184,7 +201,7 @@ const readExisting = async (
 /**
  * 閲覧者の出会いを始める。待っている人がいれば組んで active にし、いなければ waiting で作る (ADR-009)。
  * 閲覧者に waiting か active の出会いがすでにあれば、新しく作らずにそれを返す (ADR-016)。
- * 先に待っていた側が seat 0 で、先に発言する。
+ * 先に待っていた側が seat 0、あとから入った側が seat 1 で、新しい出会いでは seat 1 が先に発言する (ADR-027)。
  *
  * @example
  * const { summary } = await startEncounter(env.DB, avatar.avatarId);
@@ -217,10 +234,10 @@ export const startEncounter = async (db: D1Database, avatarId: AvatarId) => {
       .bind(),
     db
       .prepare(
-        `INSERT INTO encounters (encounter_id, status, started_at)
-        SELECT ?, 'waiting', ? WHERE NOT ${VIEWER_IS_ONGOING}`,
+        `INSERT INTO encounters (encounter_id, status, started_at, first_speaker_seat)
+        SELECT ?, 'waiting', ?, ? WHERE NOT ${VIEWER_IS_ONGOING}`,
       )
-      .bind(newEncounterId, nowIso, avatarId),
+      .bind(newEncounterId, nowIso, FIRST_SPEAKER_SEAT, avatarId),
     db
       .prepare(
         `INSERT INTO encounter_participants (encounter_id, avatar_id, seat, joined_at, appearance_preset_id)
@@ -256,19 +273,90 @@ export const getEncounter = (
   encounterId: EncounterId,
 ) => readConversation(db, encounterId, avatarId, new Date());
 
+/** long-poll のあいだ、変化を確かめる間隔 */
+const LONG_POLL_CHECK_MILLISECONDS = 2000;
+
+const realSleep = (milliseconds: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
+
+const isWaitingForOthers = ({
+  summary,
+  viewerSeat,
+  firstSpeakerSeat,
+  events,
+}: Conversation) =>
+  summary.status === "waiting" ||
+  (summary.status === "active" &&
+    speakerSeat(events.length + 1, firstSpeakerSeat) !== viewerSeat);
+
+// 状態と発言の数だけを読む。期限切れの判定 (expireStale) はしないので、最後に readConversation で読み直す。
+const readProgress = (db: D1Database, encounterId: EncounterId) =>
+  db
+    .prepare(
+      `SELECT status, (SELECT count(*) FROM events WHERE encounter_id = ?) AS event_count
+      FROM encounters WHERE encounter_id = ?`,
+    )
+    .bind(encounterId, encounterId)
+    .first<{ status: string; event_count: number }>();
+
 /**
- * 閲覧者の番の発言を 1 通保存する。sequence と createdAt はサーバーが付け、操作は sequence から決める (ADR-009)。
- * 最後の 1 通 (MESSAGE_LIMIT 通目) か、2 通目以降で end が true の発言で出会いを completed にする。1 通目の end は無視する。
+ * 閲覧者が参加している出会いを、相手を探しているあいだと相手の番のあいだは、状態が変わるまで最長 LONG_POLL_SECONDS 秒待ってから返す (ADR-027)。
+ * ない出会いや、ほかの人の出会いなら、待たずに null を返す。sleep はテストで時間を進めるために差し替える。
+ * Workers の無料プランの CPU の上限は呼び出し 1 回ごとにかかるので、会話全体を読むのは最初と最後だけにし、
+ * 待つあいだは状態と発言の数だけを確かめる。
  *
  * @example
- * const result = await sendEncounterMessage(env.DB, avatarId, encounterId, { text: "…", end: false });
+ * const conversation = await waitForEncounter(env.DB, avatar.avatarId, encounterId);
+ */
+export const waitForEncounter = async (
+  db: D1Database,
+  avatarId: AvatarId,
+  encounterId: EncounterId,
+  {
+    sleep = realSleep,
+  }: { sleep?: (milliseconds: number) => Promise<void> } = {},
+) => {
+  const deadline = Date.now() + LONG_POLL_SECONDS * 1000;
+  const first = await getEncounter(db, avatarId, encounterId);
+  if (first === null || !isWaitingForOthers(first)) {
+    return first;
+  }
+  for (;;) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) {
+      break;
+    }
+    await sleep(Math.min(LONG_POLL_CHECK_MILLISECONDS, remaining));
+    const progress = await readProgress(db, encounterId);
+    if (
+      progress === null ||
+      progress.status !== first.summary.status ||
+      progress.event_count !== first.events.length
+    ) {
+      break;
+    }
+  }
+  return getEncounter(db, avatarId, encounterId);
+};
+
+/**
+ * 閲覧者の番の発言を 1 通保存する。sequence と createdAt はサーバーが付け、操作は sequence から決める (ADR-009)。
+ * 最後の 1 通 (MESSAGE_LIMIT 通目) か、end が true の発言で出会いを completed にする。1 通目の end は無視する。
+ * EARLY_END_FROM_SEQUENCE 通目より前の end は、endReason が unsafe でなければ invalid_input にする (ADR-027)。
+ *
+ * @example
+ * const result = await sendEncounterMessage(env.DB, avatarId, encounterId, { text: "…", end: false, endReason: "exhausted" });
  * if (!result.ok) return failWith({ code: result.reason, message: "…" });
  */
 export const sendEncounterMessage = async (
   db: D1Database,
   avatarId: AvatarId,
   encounterId: EncounterId,
-  { text, end }: { text: string; end: boolean },
+  {
+    text,
+    end,
+    endReason = "exhausted",
+  }: { text: string; end: boolean; endReason?: EndReason },
 ) => {
   const now = new Date();
   const before = await readConversation(db, encounterId, avatarId, now);
@@ -279,8 +367,18 @@ export const sendEncounterMessage = async (
     return { ok: false, reason: "encounter_not_active" } as const;
   }
   const sequence = before.events.length + 1;
-  if (speakerSeat(sequence) !== before.viewerSeat) {
+  if (speakerSeat(sequence, before.firstSpeakerSeat) !== before.viewerSeat) {
     return { ok: false, reason: "not_your_turn" } as const;
+  }
+  const violation = findMessageViolation({
+    text,
+    sequence,
+    end,
+    endReason,
+    previousTexts: before.events.map((event) => event.text),
+  });
+  if (violation !== undefined) {
+    return { ok: false, reason: "invalid_input", message: violation } as const;
   }
   const eventId = `evt_${crypto.randomUUID()}`;
   // 1 通目で終えると、送った側には根拠にできる相手の発言が 1 つもなく、発見を送れない (ADR-014)。そのため 1 通目の end は無視する。
