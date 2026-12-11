@@ -92,10 +92,13 @@ export const DISCOVERIES_APP_URI = "ui://alterneko/discoveries";
 
 /**
  * server が App の HTML を返すときに、アセットを配る自分の origin を書き込む `<meta>` の name (ADR-025)。
- * App は `document.querySelector(`meta[name="${ASSET_ORIGIN_META_NAME}"]`)?.content` で origin を読む。
+ * server は `<head>` の直後に `<meta name="alterneko-asset-origin" content="https://alterneko.mfmf.moe">` を入れる。
  *
  * @example
- * <meta name="alterneko-asset-origin" content="https://alterneko.mfmf.moe">
+ * // App で origin を読む
+ * const origin = document.querySelector<HTMLMetaElement>(
+ *   `meta[name="${ASSET_ORIGIN_META_NAME}"]`,
+ * )?.content;
  */
 export const ASSET_ORIGIN_META_NAME = "alterneko-asset-origin";
 

@@ -115,16 +115,40 @@ describe("/avatars/ の配信", () => {
     expect(response.headers.get("Content-Type")).not.toBe("model/gltf-binary");
   });
 
-  it("OPTIONS には静的アセットを読まずに CORS のヘッダーで答える", async () => {
-    const response = await serveAvatarAsset(assetRequest("OPTIONS"), {
+  it("304 には長いキャッシュを付け、Content-Type は付けない", async () => {
+    const response = await serveAvatarAsset(
+      assetRequest(),
+      fakeAssets(new Response(null, { status: 304 })),
+    );
+    expect(response.status).toBe(304);
+    expect(response.headers.get("Cache-Control")).toContain("immutable");
+    expect(response.headers.get("Content-Type")).toBeNull();
+  });
+
+  it("ふつうの応答には Allow-Origin だけを付け、プリフライト用のヘッダーは付けない", async () => {
+    const response = await serveAvatarAsset(
+      assetRequest(),
+      fakeAssets(new Response("glb", { status: 200 })),
+    );
+    expect(response.headers.get("Access-Control-Allow-Methods")).toBeNull();
+  });
+
+  it("OPTIONS には静的アセットを読まずに、プリフライト用のヘッダーで答える", async () => {
+    const request = new Request(`${ORIGIN}/avatars/runtime/test-v1.vrm`, {
+      method: "OPTIONS",
+      headers: { "Access-Control-Request-Headers": "range" },
+    });
+    const response = await serveAvatarAsset(request, {
       fetch: async () => {
         throw new Error("読まない");
       },
     });
     expect(response.status).toBe(204);
+    expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
     expect(response.headers.get("Access-Control-Allow-Methods")).toContain(
       "GET",
     );
+    expect(response.headers.get("Access-Control-Allow-Headers")).toBe("range");
   });
 
   it("GET と HEAD のほかは 405 で断る", async () => {
