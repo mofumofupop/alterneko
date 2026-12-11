@@ -24,6 +24,7 @@
 | [018](018-partner-appearance-at-encounter.md) | show_discoveries の相手の外見は、出会ったときのものにする | Accepted |
 | [020](020-embed-app-html.md) | App の HTML は server のビルドで Worker に埋め込む | Accepted |
 | [021](021-keep-conversation-log.md) | 会話ログは保存期間を決めるまで消さない | Accepted |
+| [022](022-demo-standby-partner.md) | 発表と審査では、チームのメンバーが本物の猫で相手役になる | Proposed |
 
 書き方は context.md 13 の案に合わせます。
 
