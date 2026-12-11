@@ -7,7 +7,8 @@ import { registerEncounterTools } from "../src/encounters/encounter-tools.ts";
 import { registerAvatarTools } from "../src/identity/avatar-tools.ts";
 import { createInMemoryD1 } from "./support/in-memory-d1.ts";
 
-// createAlternekoMcpServer は App の HTML (ビルドしたもの) も読み込むので、ツールだけを登録したサーバーで試す。
+// ツールだけを登録したサーバーで試す。#37 から createAlternekoMcpServer はビルドした App の HTML を読み込み、
+// CI はテストの前に App をビルドしないため。
 const callTool = async (
   db: D1Database,
   name: string,
