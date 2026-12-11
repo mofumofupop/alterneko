@@ -34,7 +34,7 @@ const FORBIDDEN_PATTERNS = [
 const normalize = (text: string) => text.replace(/\s+/g, "");
 
 /**
- * 指示の文だけでは守らせられない発言のルールを、保存する前にサーバーで確かめる (ADR-024)。
+ * 指示の文だけでは守らせられない発言のルールを、保存する前にサーバーで確かめる (ADR-026)。
  * 破っていれば、書き直し方を書いた invalid_input の message を返す。守っていれば undefined を返す。
  *
  * @example

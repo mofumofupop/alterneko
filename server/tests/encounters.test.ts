@@ -241,7 +241,7 @@ describe("sendEncounterMessage", () => {
     });
   });
 
-  it("下限より短い発言は invalid_input にし、保存しない (ADR-024)", async () => {
+  it("下限より短い発言は invalid_input にし、保存しない (ADR-026)", async () => {
     const { db, alice, encounterId } = await pair();
 
     const result = await sendEncounterMessage(db, alice, encounterId, {
@@ -253,7 +253,7 @@ describe("sendEncounterMessage", () => {
     expect((await get(db, alice, encounterId))?.turnCount).toBe(0);
   });
 
-  it("相手の最後の発言と同じ文は invalid_input にし、保存しない (ADR-024)", async () => {
+  it("相手の最後の発言と同じ文は invalid_input にし、保存しない (ADR-026)", async () => {
     const { db, alice, bob, encounterId, send } = await pair();
     await send(alice, "1 通目");
 
@@ -343,7 +343,7 @@ describe("sendEncounterMessage", () => {
     });
   });
 
-  it(`${EARLY_END_FROM_SEQUENCE} 通目より前の end は invalid_input にし、保存しない (ADR-024)`, async () => {
+  it(`${EARLY_END_FROM_SEQUENCE} 通目より前の end は invalid_input にし、保存しない (ADR-026)`, async () => {
     const { db, alice, bob, encounterId, send } = await pair();
     await send(alice, "1 通目");
     await send(bob, "2 通目");

@@ -26,7 +26,7 @@
 | [021](021-keep-conversation-log.md) | 会話ログは保存期間を決めるまで消さない | Accepted |
 | [022](022-demo-standby-partner.md) | 発表と審査では、チームのメンバーが本物の猫で相手役になる | Proposed |
 | [023](023-text-only-tool-results.md) | App が読まないツールは structuredContent を返さず、content のテキストだけで返す | Accepted |
-| [024](024-server-side-conversation-guards.md) | 黙る猫や早く抜ける猫への対策を、指示の文だけでなくサーバーのコードで縛る | Proposed |
+| [026](026-server-side-conversation-guards.md) | 黙る猫や早く抜ける猫への対策を、指示の文だけでなくサーバーのコードで縛る | Proposed |
 
 書き方は context.md 13 の案に合わせます。
 

@@ -50,7 +50,7 @@ const setup = () => {
     });
     await sendEncounterMessage(db, second, summary.encounterId, {
       text: messageText("またね"),
-      // 2 通で終えられるよう、通数の下限がない unsafe で終える (ADR-024)。
+      // 2 通で終えられるよう、通数の下限がない unsafe で終える (ADR-026)。
       end: true,
       endReason: "unsafe",
     });

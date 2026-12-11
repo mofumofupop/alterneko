@@ -19,7 +19,7 @@ const hash = (text: string) =>
   );
 
 /**
- * sequence 番目の発言を送るのが seat 0 と seat 1 のどちらか。あとから入った seat 1 が 1 通目を送り、交互に話す (ADR-024)。
+ * sequence 番目の発言を送るのが seat 0 と seat 1 のどちらか。あとから入った seat 1 が 1 通目を送り、交互に話す (ADR-026)。
  * 先に待っていた seat 0 は組まれるまでに立ち去っていることがあるが、seat 1 は start_encounter を呼んだばかりで、そこにいる。
  *
  * @example
