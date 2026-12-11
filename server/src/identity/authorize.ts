@@ -265,6 +265,9 @@ authorizeApp.post("/authorize", async (c) => {
       metadata,
       scope: approved.request.scope,
       props,
+      // 省くと、DCR で登録したクライアントでは、同じユーザーの同じクライアントの前のグラントが取り消される。
+      // 同じ登録を使い回す端末どうしで共有のコードを使うと、共有ではなく引き継ぎになってしまう。
+      revokeExistingGrants: false,
     });
     approved.headers.set("Location", redirectTo);
     return new Response(null, { status: 302, headers: approved.headers });
