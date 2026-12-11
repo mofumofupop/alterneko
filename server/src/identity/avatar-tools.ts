@@ -60,6 +60,7 @@ export const registerAvatarTools = (
     catchUnexpectedFailure("get_avatar_options", () => {
       const presets = manifest.presets.map(({ id, label }) => ({ id, label }));
       return textResult(
+        toolContracts.get_avatar_options.output,
         { presets },
         presets.map((preset) => `${preset.id}: ${preset.label}`).join("\n"),
       );
@@ -85,7 +86,11 @@ export const registerAvatarTools = (
     },
     catchUnexpectedFailure("get_my_avatar", async () => {
       const avatar = await getOrCreateAvatar(env.DB, viewer.ownerId);
-      return textResult(avatar, describeAvatar(avatar));
+      return textResult(
+        toolContracts.get_my_avatar.output,
+        avatar,
+        describeAvatar(avatar),
+      );
     }),
   );
 
@@ -131,6 +136,7 @@ export const registerAvatarTools = (
           });
         }
         return textResult(
+          toolContracts.update_avatar.output,
           result.avatar,
           `アバターを変えた。${describeAvatar(result.avatar)}`,
         );

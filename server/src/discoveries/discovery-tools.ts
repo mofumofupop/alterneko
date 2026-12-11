@@ -1,5 +1,6 @@
 import {
   DISCOVERIES_APP_URI,
+  DiscoveryReportSchema,
   DiscoverySchema,
   EncounterIdSchema,
   EventIdSchema,
@@ -61,6 +62,7 @@ const notFound = (encounterId: string) =>
 // 相手の表示名は相手が決めた文字列なので、引用の外には出さない (guidance.ts と同じ)。発見の文面は閲覧者のホストの LLM が書いたもの。
 const discoveriesResult = ({ report }: DiscoveryListing, guidance: string) =>
   textResult(
+    DiscoveryReportSchema,
     report,
     [
       ...report.discoveries.map(

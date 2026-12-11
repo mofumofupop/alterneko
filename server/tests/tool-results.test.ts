@@ -2,10 +2,12 @@ import { OwnerIdSchema } from "@alterneko/contracts";
 import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { describe, expect, it } from "vitest";
+import * as z from "zod/v4";
 import { registerDiscoveryTools } from "../src/discoveries/discovery-tools.ts";
 import { registerEncounterTools } from "../src/encounters/encounter-tools.ts";
 import { registerAvatarTools } from "../src/identity/avatar-tools.ts";
 import { registerConnectionTools } from "../src/identity/connection-tools.ts";
+import { textResult } from "../src/mcp/tool-result.ts";
 import { createInMemoryD1 } from "./support/in-memory-d1.ts";
 
 type ToolResult = {
@@ -131,5 +133,15 @@ describe("ツールの結果の返し方", () => {
       expect(Object.keys(participant)).toEqual(["avatarId"]);
     }
     expect(result.guidance).not.toContain("相手が付けた名前");
+  });
+
+  it("値がスキーマに合わなければ、結果を書かずに投げる", () => {
+    expect(() =>
+      textResult(
+        z.strictObject({ connectionId: z.string() }),
+        { connectionId: "c", ownerId: "own_mike" } as never,
+        "接続を取り消した。",
+      ),
+    ).toThrow();
   });
 });

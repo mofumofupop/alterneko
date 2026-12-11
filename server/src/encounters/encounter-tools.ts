@@ -1,4 +1,8 @@
-import { EncounterIdSchema, toolContracts } from "@alterneko/contracts";
+import {
+  EncounterIdSchema,
+  EncounterSummarySchema,
+  toolContracts,
+} from "@alterneko/contracts";
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 import {
@@ -74,20 +78,21 @@ const toGuidance = ({
 };
 
 // 相手の displayName は相手が決めた文なので、引用の外に出さないよう JSON にも入れない (guidance.ts と同じ)。
-const withoutDisplayNames = ({
-  participants,
-  ...summary
-}: Conversation["summary"]) => ({
-  ...summary,
-  participants: participants.map(({ avatarId }) => ({ avatarId })),
-});
+// 名前を外すのは EncounterSummarySchema で確かめたあと。
+const EncounterResultSchema = EncounterSummarySchema.transform(
+  ({ participants, ...summary }) => ({
+    ...summary,
+    participants: participants.map(({ avatarId }) => ({ avatarId })),
+  }),
+);
 
 const encounterResult = (
   conversation: Conversation,
   { withEssentials = false } = {},
 ) =>
   textResult(
-    withoutDisplayNames(conversation.summary),
+    EncounterResultSchema,
+    conversation.summary,
     [
       `encounterId: ${conversation.summary.encounterId}、状態: ${conversation.summary.status}`,
       // 最後の行は次に呼ぶツールにする (ADR-013)。守ることの要点は案内より前に置く。
@@ -200,7 +205,8 @@ export const registerEncounterTools = (
               });
         }
         return textResult(
-          withoutDisplayNames(result.conversation.summary),
+          EncounterResultSchema,
+          result.conversation.summary,
           describeSent({
             ended: result.ended,
             turnCount: result.conversation.events.length,
