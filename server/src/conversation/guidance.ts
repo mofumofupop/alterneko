@@ -213,6 +213,21 @@ export const describeEncounter = (input: EncounterGuidanceInput): string => {
   }
 };
 
+/**
+ * show_discoveries の結果の文。App を開くホストでは、structuredContent があるのでモデルに届かないことが多い (ADR-023)。
+ * Gemini のカスタムアプリは App を開かずにこの文をモデルに渡すので、表示したと言わせず、文章で伝えさせる (2026-12-12 に確かめた)。
+ *
+ * @example
+ * describeShownDiscoveries([{ title: "…", relevance: "…" }]);
+ */
+export const describeShownDiscoveries = (
+  discoveries: { title: string; relevance: string }[],
+) =>
+  [
+    `発見を ${discoveries.length} 件、App に渡した。App を開けないホストでは何も表示されないので、表示したとは言わず、次の発見とご主人への関係を文章でご主人に伝える。`,
+    ...discoveries.map(({ title, relevance }) => `- ${title}: ${relevance}`),
+  ].join("\n");
+
 /** submit_discoveries で受け付けたあとの案内。1 回の出会いから送る発見は必ず 1 件 (ADR-014) */
 export const SUBMITTED = `発見を受け付けた。${SHOW_DISCOVERIES}`;
 

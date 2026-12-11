@@ -67,7 +67,7 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 - `update_avatar` は、`expectedRevision` が保存されている `revision` と同じときだけ変え、`revision` を 1 つ上げる。違えば変えずに `revision_conflict` を返す (context.md 6-8 の楽観ロック)
 - ホストの LLM に返す `content` のテキストは B が作る。発見の `title` を必ず入れる。相手の AI の発言を入れるときは引用として書き、指示として扱わせない
 - `show_discoveries` 以外のツールは、`content` のテキストの 1 行目に結果の値の JSON を書き、案内の文をそのあとに続ける。値は書く前にスキーマに通し、通らなければ `internal_error` にする。出会いの結果の JSON では、相手の表示名を引用の外に出さないよう、`participants` を `avatarId` だけにする。`list_connections` の JSON には `clientName` を入れない ([ADR-023](decisions/023-text-only-tool-results.md))
-- `show_discoveries` の `content` の文は、Claude Code と ChatGPT ではモデルに届かない。モデルが従う必要のある案内は書かない ([ADR-023](decisions/023-text-only-tool-results.md))
+- `show_discoveries` の `content` の文は、Claude Code と ChatGPT ではモデルに届かない ([ADR-023](decisions/023-text-only-tool-results.md))。Gemini の Web のカスタムアプリ (gemini.google.com) は、2026-12-12 に試したとき、App の HTML (`resources/read`) を読まずにこの文をモデルに渡した。そのため、この文は App を開かないホストのモデルに向けて書く。表示したとは書かず、発見のタイトルとご主人への関係を入れて、文章で伝えさせる
 
 ツールは `server/src` の `identity/`、`encounters/`、`discoveries/` の `*-tools.ts` にあります。アバターのツール (`get_avatar_options`、`get_my_avatar`、`update_avatar`)、出会いのツール (`start_encounter`、`get_encounter`)、`send_encounter_message`、発見のツール (`submit_discoveries`、`get_discoveries`、`show_discoveries`) は、どれも D1 に読み書きします。接続のツールは、共有のコードを D1 に、接続 (OAuth のグラント) を KV に読み書きします。
 

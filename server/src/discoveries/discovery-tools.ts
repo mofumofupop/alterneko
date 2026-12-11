@@ -11,6 +11,7 @@ import * as z from "zod/v4";
 import {
   CONVERSATION_ERROR_MESSAGES,
   describeDiscoveries,
+  describeShownDiscoveries,
   SUBMITTED,
 } from "../conversation/guidance.ts";
 import {
@@ -195,15 +196,17 @@ export const registerDiscoveryTools = (
         return failWith({ code: result.reason, message: result.message });
       }
       const { discoveries } = result.collection;
-      // App が読むので structuredContent を返す。そのため、この content は Claude Code と ChatGPT ではモデルに届かない (ADR-023)。
-      // モデルが従う必要のある案内はここに書かない。
+      // App が読むので structuredContent を返す。content は App を開かないホストのモデルに向けて書く (ADR-023)。
       return {
         content: [
           {
             type: "text",
-            text: `発見を ${discoveries.length} 件、App で表示した。\n${discoveries
-              .map((discovery) => `- ${discovery.content.title}`)
-              .join("\n")}`,
+            text: describeShownDiscoveries(
+              discoveries.map((discovery) => ({
+                title: discovery.content.title,
+                relevance: discovery.relevance.summary,
+              })),
+            ),
           },
         ],
         structuredContent: result.collection,

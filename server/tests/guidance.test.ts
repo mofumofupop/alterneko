@@ -4,6 +4,7 @@ import {
   BEFORE_GOING_OUT,
   CONVERSATION_ERROR_MESSAGES,
   describeDiscoveries,
+  describeShownDiscoveries,
   describeEncounter,
   ESSENTIALS,
   SEND_REMINDER,
@@ -341,5 +342,21 @@ describe("相手が知らないと答えたことは、操作で聞き直さな�
     expect(INSTRUCTIONS).toContain(
       "相手が「知らない」と答えたことを指すときも、操作はやめずに、相手が話した具体的なことに向けて行う",
     );
+  });
+});
+
+// Gemini のカスタムアプリは App を開かずに show_discoveries の文をモデルに渡し、モデルが「画面に表示した」と伝えた (2026-12-12)。
+describe("show_discoveries の結果の文", () => {
+  const text = describeShownDiscoveries([
+    { title: "発見のタイトル", relevance: "ご主人への関係" },
+  ]);
+
+  it("表示したとは書かず、App を開けないホストでは文章で伝えさせる", () => {
+    expect(text).not.toContain("App で表示した");
+    expect(text).toContain("表示したとは言わず");
+  });
+
+  it("文章で伝えられるよう、タイトルとご主人への関係を入れる", () => {
+    expect(text).toContain("- 発見のタイトル: ご主人への関係");
   });
 });
