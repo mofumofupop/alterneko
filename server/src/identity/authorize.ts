@@ -41,7 +41,7 @@ const brandImage = (name: string, alt: string) => `<picture>
 const FONT_STYLESHEET_PATH = "/fonts/line-seed-jp/line-seed-jp.css";
 
 // 値は Figma の「UI 決定版」の部品と変数「UI 現状」(Light と Dark) に合わせ、App と見た目を揃える (#75)。
-// Figma にない注意の色は、パレットの Neon Pink を使う。文字を載せると白でも #07333f でも 4.5:1 に届かないので、#041f26 を載せる。
+// Figma にないコードの入力欄のエラーの色は、パレットの Neon Pink を使う。
 const STYLE = `
 :root {
   color-scheme: light dark;
@@ -50,7 +50,7 @@ const STYLE = `
   --label-bg: #07333f; --label-text: #f3fafa;
   --button-primary-bg: #07333f; --button-primary-text: #ffffff;
   --button-secondary-bg: #ffffff; --button-secondary-text: #07333f; --button-secondary-border: #07333f;
-  --field-bg: #ffffff; --attention: #ff2e88; --attention-text: #041f26; --focus: #07333f;
+  --field-bg: #ffffff; --attention: #ff2e88; --focus: #07333f;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -79,20 +79,18 @@ body {
 .symbol { display: block; width: 19.15px; height: 25.383px; }
 .wordmark { display: block; width: 114.086px; height: 18.698px; }
 main { display: flex; flex-direction: column; gap: 12px; padding: 20px 24px; }
-h1 { margin: 0; font-size: 1.875rem; line-height: 1.3; text-wrap: balance; }
+h1 { margin: 0; font-size: 1.875rem; font-weight: 700; line-height: 1.3; text-wrap: balance; }
 p { margin: 0; text-wrap: pretty; overflow-wrap: break-word; }
 .prompt { position: relative; padding-inline-start: 16px; }
 .prompt::before { content: ">" / ""; position: absolute; inset-inline-start: 0; }
 .prompt.error { font-weight: 700; }
-.label { display: flex; align-items: center; gap: 20px; margin-block-start: 12px; }
+.label { display: flex; margin-block-start: 12px; }
 form { display: flex; flex-direction: column; gap: 12px; }
 main > form { margin-block-start: 12px; }
-.label::after { content: ""; flex: none; width: 29px; height: 29px; border-radius: 50%; background: var(--label-bg); }
 .label span {
   padding: 4px 28px 4px 10px; border-radius: 999px; background: var(--label-bg); color: var(--label-text);
   font-size: .875rem; font-weight: 700; line-height: 1.5;
 }
-.label.attention::after, .label.attention span { background: var(--attention); color: var(--attention-text); }
 .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 button {
   min-height: 40px; padding-inline: 18px; border-radius: 8px; font: inherit; font-weight: 700; cursor: pointer;
@@ -142,9 +140,9 @@ const consentPage = (
   const origin = details.clientDomain
     ? `<strong>${escape(details.clientDomain)}</strong> が公開しているアプリです。`
     : "このアプリは自分で登録したもので、名前は確かめられていません。";
-  // 偽のアプリに許可を出させないための注意書きなので、注意の色の見出しを付けて目立たせる (#75)。
+  // 偽のアプリに許可を出させないための注意書きなので、小見出しを付けて目立たせる (#75)。
   const loopback = details.redirectIsLoopback
-    ? `<p class="label attention"><span>注意</span></p>
+    ? `<p class="label"><span>注意</span></p>
 <p class="prompt">このパソコンの中のアプリに許可を送ります。いまそのアプリからログインを始めたときだけ進んでください。</p>`
     : "";
   // エラーはコードが違うときにしか出ないので、コードの欄の説明として読み上げさせる。
