@@ -135,6 +135,7 @@ describe("showDiscoveries", () => {
         {
           id: fromBob,
           content: { title: "disc_bob の題", summary: "disc_bob の要約" },
+          origin: "encounter",
           sourceAvatar: {
             avatarId: bob,
             displayName: "bob",
@@ -145,6 +146,7 @@ describe("showDiscoveries", () => {
         {
           id: fromCarol,
           content: { title: "disc_carol の題", summary: "disc_carol の要約" },
+          origin: "encounter",
           sourceAvatar: {
             avatarId: carol,
             displayName: "carol",
@@ -174,9 +176,14 @@ describe("showDiscoveries", () => {
       { discoveryId, relevance: "先に待っていた相手" },
     ]);
 
-    expect(result.ok && result.collection.discoveries[0]?.sourceAvatar).toEqual(
-      { avatarId: bob, displayName: "bob", appearancePresetId: "pink-ribbon" },
-    );
+    expect(result.ok && result.collection.discoveries[0]).toMatchObject({
+      origin: "encounter",
+      sourceAvatar: {
+        avatarId: bob,
+        displayName: "bob",
+        appearancePresetId: "pink-ribbon",
+      },
+    });
   });
 
   it("relevance を保存し、呼び直すと上書きする", async () => {
