@@ -44,6 +44,7 @@
 | [039](039-inline-discovery-cards.md) | 発見のカードは一覧の中でその場で詳細に開き、3D の舞台をいつも出す | Proposed |
 | [040](040-avatar-palette.md) | 共通モデルの5色を自然言語で選ぶ | Proposed |
 | [041](041-avatar-preview-in-app.md) | 配色のプレビューを `preview_avatar` で App に見せる | Proposed |
+| [042](042-greet-on-open-and-group-photo.md) | カードを開いたら相手の猫が手を振り、猫は集合写真の形に並べる | Proposed |
 
 書き方は context.md 13 の案に合わせます。
 

@@ -10,7 +10,6 @@ import {
 import { Actor } from "./avatar/actor.ts";
 import {
   portraitPaletteOf,
-  SAMPLE_APPEARANCE_PRESET_ID,
   resolveAppearance,
   type ResolvedAppearance,
 } from "./avatar/appearance.ts";
@@ -27,6 +26,7 @@ import { createPortraits } from "./avatar/portrait.ts";
 import { mountLogo } from "./brand/logo.ts";
 import { renderDiscoveryCards, renderError } from "./discovery/view.ts";
 import { consoleChatBridge, fixtureFor } from "./mocks/fixtures.ts";
+import { castOnStage } from "./scene/cast.ts";
 import { canUseWebGL, createStage, type Stage } from "./scene/stage.ts";
 import type { Spot, StageLayout } from "./scene/world.ts";
 import { applyPalette } from "./preview/apply-palette.ts";
@@ -98,6 +98,8 @@ const portraits = canUseWebGL() ? createPortraits() : null;
 
 let stage: Stage | null = null;
 let actors: Actor[] = [];
+/** 発見の id から、その発見を持ち帰った相手の猫を引く */
+let partnerActors = new Map<string, Actor>();
 
 const prefersDark = window.matchMedia("(prefers-color-scheme: dark)");
 const themeOverride =
@@ -162,6 +164,7 @@ const resetStage = (layout: StageLayout) => {
   stage?.dispose();
   stage = null;
   actors = [];
+  partnerActors = new Map();
   stageElement.hidden = false;
   // WebGL がなくても舞台の場所は残し、3D を出せないことを伝える (Figma の UI 決定版の ③)
   if (!canUseWebGL()) {
@@ -191,20 +194,7 @@ const resetStage = (layout: StageLayout) => {
 };
 
 const showStage = (collection: DiscoveryCollection) => {
-  // 出会った相手も掲示板の書き手も見分けず、一覧と同じ順に立たせる。同じ猫は 1 匹にまとめる (#112、ADR-033)
-  // 見本には猫がいないので、App の中だけで初期配色の猫として立たせる。見本どうしも 1 匹にまとめる
-  const cast = new Map<string, string>();
-  for (const discovery of collection.discoveries) {
-    const [key, presetId] =
-      discovery.origin === "sample"
-        ? ["sample", SAMPLE_APPEARANCE_PRESET_ID]
-        : [
-            discovery.sourceAvatar.avatarId,
-            discovery.sourceAvatar.appearancePresetId,
-          ];
-    if (!cast.has(key)) cast.set(key, presetId);
-  }
-  const partners = [...cast.values()];
+  const partners = castOnStage(collection);
   const prepared = resetStage({
     kind: "encounter",
     partnerCount: partners.length,
@@ -219,11 +209,13 @@ const showStage = (collection: DiscoveryCollection) => {
   );
   const viewer = place(new Actor(viewerAppearance.label), world.viewerSpot);
   const partnerSpots = world.partnerSpots(partners.length);
-  const partnerCasts = partners.map((presetId, index) => {
+  const partnerCasts = partners.map(({ presetId, discoveryIds }, index) => {
     const appearance = resolveAppearance(presetId, config);
     const spot = partnerSpots[index];
     if (!spot) throw new Error("相手の猫の場所が足りません");
-    return { actor: place(new Actor(appearance.label), spot), appearance };
+    const actor = place(new Actor(appearance.label), spot);
+    for (const id of discoveryIds) partnerActors.set(id, actor);
+    return { actor, appearance };
   });
 
   // 本人の猫は帰ってきて手を振り、相手の猫は奥で待つ (ADR-015 の「ただいま」)
@@ -262,10 +254,21 @@ const showPreview = (preview: AvatarPreview, chat: ChatBridge | null) => {
   void dress(actor, appearance, "idle", currentStage);
 };
 
+/**
+ * カードを開いたら、その発見を持ち帰った猫が手を振る (ADR-042)。
+ * 会話の再生ではなく、ご主人の操作に応える演出。
+ * VRM や VRMA をまだ読めていないときも、play が何もしないだけで済む
+ */
+const greetFrom = (discovery: DiscoveryCollection["discoveries"][number]) => {
+  if (reducedMotion.matches) return;
+  partnerActors.get(discovery.id)?.play("wave");
+};
+
 const showError = (reason: string) => {
   stage?.dispose();
   stage = null;
   actors = [];
+  partnerActors = new Map();
   stageElement.hidden = true;
   rowsElement.hidden = false;
   renderPreviewActions(previewActionsElement, undefined);
@@ -280,6 +283,7 @@ const showDiscoveries = (
   rowsElement.hidden = false;
   renderPreviewActions(previewActionsElement, undefined);
   renderDiscoveryCards(rowsElement, collection, {
+    onOpen: greetFrom,
     onContinue: chat
       ? (discovery) => sendToChat(chat, toContinuedDiscovery(discovery))
       : undefined,

@@ -7,13 +7,18 @@ import type { ChatBridge } from "../tools/continue-in-chat.ts";
 
 /**
  * ホストの外で開いたときだけ使う、contracts の fixture。
- * `?fixture=single|two|five|board|board-only|invalid|unknown-preset|avatar-preview` で切り替える。省くと single。
+ * `?fixture=single|two|three|four|five|board|board-only|invalid|unknown-preset|avatar-preview` で切り替える。省くと single。
+ * three と four は、five の最初の 3 件と 4 件 (舞台に並ぶ猫の数を確かめるため)。
  * ホストの中ではここを読まない。
  */
 export const fixtureFor = (name: string | null): unknown => {
   switch (name) {
     case "two":
       return two;
+    case "three":
+      return { ...five, discoveries: five.discoveries.slice(0, 3) };
+    case "four":
+      return { ...five, discoveries: five.discoveries.slice(0, 4) };
     case "five":
       return five;
     case "board":
