@@ -238,7 +238,8 @@ export const takeFromBoard = async (
 };
 
 /**
- * 貼り紙を貼る (ADR-033)。貼れるのは、相手が見つからなかった (no_partner) 出会い 1 回につき 1 枚で、まだ貼っていない出会いのうち新しいものに結び付ける。
+ * 貼り紙を貼る (ADR-033)。貼れるのは、閲覧者のいちばん新しい出会いが、掲示板に載せる出会い (on_board) で、相手が見つからずに (no_partner) 終わり、まだ貼っていないときだけ。
+ * 前の no_partner の出会いを使わせると、残っている件数だけ続けて貼れてしまうため。
  * 表示名と外見は貼った時点のものを写す。文字数と、連絡先や内部の ID が入っていないかは、呼ぶ側で確かめてから渡す。
  * 貼れる出会いがなければ null を返す。
  *
@@ -259,9 +260,12 @@ export const postToBoard = async (
       FROM avatars AS a
         JOIN encounter_participants AS p ON p.avatar_id = a.avatar_id
         JOIN encounters AS e ON e.encounter_id = p.encounter_id
-      WHERE a.avatar_id = ?5 AND e.status = 'failed' AND e.failure_reason = 'no_partner'
+      WHERE a.avatar_id = ?5 AND e.status = 'failed' AND e.failure_reason = 'no_partner' AND e.on_board = 1
+        AND p.encounter_id = (
+          SELECT latest.encounter_id FROM encounter_participants AS latest
+          WHERE latest.avatar_id = ?5 ORDER BY latest.joined_at DESC, latest.encounter_id DESC LIMIT 1
+        )
         AND NOT EXISTS (SELECT 1 FROM board_posts AS posted WHERE posted.encounter_id = e.encounter_id)
-      ORDER BY e.ended_at DESC, e.encounter_id LIMIT 1
       ON CONFLICT DO NOTHING RETURNING post_id`,
     )
     .bind(

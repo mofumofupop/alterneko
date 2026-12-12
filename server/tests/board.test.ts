@@ -111,6 +111,8 @@ const setup = () => {
     (await readBoard(db, reader)).filter(({ kind }) => kind !== "sample");
   // 相手が見つからずに終わった出会いを作る。待ち時間を進める代わりに、状態を直接 no_partner にする。
   const failWithoutPartner = async (avatarId: AvatarId) => {
+    // どれがいちばん新しい出会いかを、入った時刻で決められるようにずらす
+    advance(1000);
     const { summary } = await startEncounter(db, avatarId);
     sqlite
       .prepare(
@@ -302,6 +304,35 @@ describe("貼り紙", () => {
 
     await failWithoutPartner(author);
     expect(await again()).not.toBeNull();
+  });
+
+  it("前の no_partner の出会いが残っていても、2 枚目は貼れない", async () => {
+    const { db, createAvatar, failWithoutPartner, post } = setup();
+    const author = await createAvatar("author");
+    await failWithoutPartner(author);
+    await failWithoutPartner(author);
+    await post(author);
+
+    expect(
+      await postToBoard(db, author, {
+        did: "続けて、毎晩 10 分だけ日記を書くのも始めている。",
+        aftermath: null,
+      }),
+    ).toBeNull();
+  });
+
+  it("いちばん新しい出会いが on_board = 0 なら貼れない", async () => {
+    const { db, sqlite, createAvatar, failWithoutPartner } = setup();
+    const author = await createAvatar("author");
+    await failWithoutPartner(author);
+    sqlite.prepare("UPDATE encounters SET on_board = 0").run();
+
+    expect(
+      await postToBoard(db, author, {
+        did: "去年の春から、毎朝 15 分だけコードを書くのを続けている。",
+        aftermath: null,
+      }),
+    ).toBeNull();
   });
 });
 
