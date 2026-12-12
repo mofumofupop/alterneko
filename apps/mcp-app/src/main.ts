@@ -17,6 +17,7 @@ import {
   resolveAssetConfig,
   type MotionRole,
 } from "./config.ts";
+import { createPortraits } from "./avatar/portrait.ts";
 import { mountLogo } from "./brand/logo.ts";
 import {
   renderDiscoveryScreens,
@@ -84,6 +85,9 @@ const sendToChat = singleFlight(
   (chat: ChatBridge, discovery: ContinuedDiscovery) =>
     continueInChat(chat, discovery),
 );
+
+// WebGL が使えなければ、アイコンは色の四角のままにする
+const portraits = canUseWebGL() ? createPortraits() : null;
 
 let stage: Stage | null = null;
 let actors: Actor[] = [];
@@ -218,13 +222,20 @@ const show = (result: CollectionResult, chat: ChatBridge | null = null) => {
     return;
   }
   const { collection } = result;
-  renderDiscoveryScreens(
-    screens,
-    collection,
-    chat
+  renderDiscoveryScreens(screens, collection, {
+    onContinue: chat
       ? (discovery) => sendToChat(chat, toContinuedDiscovery(discovery))
       : undefined,
-  );
+    portraitOf: portraits
+      ? (discovery) => {
+          const { vrmUrl } = resolveAppearance(
+            discovery.sourceAvatar.appearancePresetId,
+            config,
+          );
+          return vrmUrl ? portraits(vrmUrl) : null;
+        }
+      : undefined,
+  });
   showStage(collection);
 };
 

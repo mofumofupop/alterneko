@@ -9,6 +9,11 @@ export type ContinueHandler = (
   discovery: CollectionDiscovery,
 ) => Promise<ContinueResult>;
 
+/** 相手の猫のアイコンの画像の URL。描けない相手には null を返し、色の四角のままにする */
+export type PortraitSource = (
+  discovery: CollectionDiscovery,
+) => Promise<string> | null;
+
 export type ScreenElements = {
   /** 3D の舞台と発見の行を持つ一覧の画面 */
   list: HTMLElement;
@@ -29,10 +34,22 @@ const element = <K extends keyof HTMLElementTagNameMap>(
   return node;
 };
 
-/** 相手の猫のアイコン。画像は #100 で作るので、いまは色の四角だけを置く */
-const partnerIcon = (className: string) => {
+/** 相手の猫のアイコン。描き終わるまでと描けなかったときは、色の四角のままにする */
+const partnerIcon = (className: string, portrait: Promise<string> | null) => {
   const icon = element("span", `partner-icon ${className}`);
+  // 名前を隣に書いているので、アイコンは読み上げない
   icon.setAttribute("aria-hidden", "true");
+  portrait?.then(
+    (src) => {
+      const image = element("img", "partner-portrait");
+      image.alt = "";
+      image.src = src;
+      icon.append(image);
+    },
+    (error: unknown) => {
+      console.warn("相手の猫のアイコンを描けませんでした", error);
+    },
+  );
   return icon;
 };
 
@@ -56,8 +73,9 @@ const quotedText = (tag: "p" | "span", className: string, text: string) => {
 export const renderDiscoveryScreens = (
   elements: ScreenElements,
   collection: DiscoveryCollection,
-  onContinue?: ContinueHandler,
+  options: { onContinue?: ContinueHandler; portraitOf?: PortraitSource } = {},
 ) => {
+  const { onContinue, portraitOf } = options;
   const { discoveries } = collection;
   const read = createReadState(discoveries.map(({ id }) => id));
   // 送り終えた発見は、詳細を開き直しても「話し続ける」を押せないままにする
@@ -83,7 +101,10 @@ export const renderDiscoveryScreens = (
         element("span", "row-name", discovery.sourceAvatar.displayName),
         quotedText("span", "row-title", discovery.content.title),
       );
-      row.append(partnerIcon("row-icon"), text);
+      row.append(
+        partnerIcon("row-icon", portraitOf?.(discovery) ?? null),
+        text,
+      );
       if (isRead) {
         // 既読の行は押せない (Discord の #step-wb のワイヤーフレーム、12/11)。
         // 既読は背景と文字の色だけで分かるので、読み上げにも出す
@@ -112,7 +133,7 @@ export const renderDiscoveryScreens = (
 
     const sender = element("p", "detail-sender");
     sender.append(
-      partnerIcon("detail-icon"),
+      partnerIcon("detail-icon", portraitOf?.(discovery) ?? null),
       element("span", "", `${name} から聞いた発見`),
     );
     const title = element("h2", "detail-title", discovery.content.title);
