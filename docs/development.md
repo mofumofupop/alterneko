@@ -95,6 +95,7 @@ pnpm --filter @alterneko/mcp-app build   # dist/index.html を作る
 | --- | --- |
 | `fixture=single` / `two` / `five` | contracts の fixture (1 件、2 件、5 件)。省くと `single` |
 | `fixture=invalid` / `unknown-preset` | スキーマに合わない入力 / マニフェストにないプリセット |
+| `chat=mock` | 「話し続ける」のボタンを出す。押すと、ホストに送る中身をブラウザーのコンソールに出す |
 | `vrm=<URL>` | すべての猫に使う VRM。gitignore した `apps/mcp-app/.local/` に置いたファイルは `/.local/...` で読める |
 | `motions=<URL>` / `motions=none` | VRMA (`idle.vrma`、`wave.vrma`、`bow.vrma`) を探すフォルダ / VRMA を読まない |
 

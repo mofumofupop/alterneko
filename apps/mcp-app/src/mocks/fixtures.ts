@@ -1,6 +1,7 @@
 import single from "@alterneko/contracts/fixtures/discovery-collection-single.json";
 import two from "@alterneko/contracts/fixtures/discovery-collection.json";
 import five from "@alterneko/contracts/fixtures/discovery-collection-five.json";
+import type { ChatBridge } from "../tools/continue-in-chat.ts";
 
 /**
  * ホストの外で開いたときだけ使う、contracts の fixture。
@@ -29,4 +30,20 @@ export const fixtureFor = (name: string | null): unknown => {
     default:
       return single;
   }
+};
+
+/** ホストの外で「話し続ける」を試すための偽物。送る中身をコンソールに出すだけ */
+export const consoleChatBridge: ChatBridge = {
+  getHostCapabilities: () => ({
+    updateModelContext: { text: {} },
+    message: { text: {} },
+  }),
+  updateModelContext: async (params) => {
+    console.info("updateModelContext", params);
+    return {};
+  },
+  sendMessage: async (params) => {
+    console.info("sendMessage", params);
+    return {};
+  },
 };

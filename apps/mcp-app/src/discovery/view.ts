@@ -1,4 +1,12 @@
 import type { DiscoveryCollection } from "@alterneko/contracts";
+import type { ContinueResult } from "../tools/continue-in-chat.ts";
+
+type CollectionDiscovery = DiscoveryCollection["discoveries"][number];
+
+/** 「話し続ける」を押したときの処理。ホストが対応していなければ渡さず、ボタンを出さない */
+export type ContinueHandler = (
+  discovery: CollectionDiscovery,
+) => Promise<ContinueResult>;
 
 const element = <K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -31,6 +39,7 @@ export const renderDiscoveries = (
   container: HTMLElement,
   collection: DiscoveryCollection,
   labelFor: (presetId: string) => string,
+  onContinue?: ContinueHandler,
 ) => {
   const items = collection.discoveries.map((discovery) => {
     const article = element("article", "discovery");
@@ -45,9 +54,36 @@ export const renderDiscoveries = (
       element("h3", "discovery-heading", "あなたにとって"),
       element("p", "discovery-body", discovery.relevance.summary),
     );
+    if (onContinue) article.append(continueControl(discovery, onContinue));
     return article;
   });
   container.replaceChildren(...items);
+};
+
+/** 「話し続ける」のボタンと、押したあとの一言 */
+const continueControl = (
+  discovery: CollectionDiscovery,
+  onContinue: ContinueHandler,
+) => {
+  const wrapper = element("div", "discovery-actions");
+  const button = element("button", "continue-button", "話し続ける");
+  button.type = "button";
+  const status = element("p", "continue-status");
+  status.setAttribute("aria-live", "polite");
+  button.addEventListener("click", () => {
+    button.disabled = true;
+    status.textContent = "";
+    void onContinue(discovery).then((result) => {
+      if (result.ok) {
+        status.textContent = "チャットで続きを話そう";
+        return;
+      }
+      status.textContent = result.reason;
+      button.disabled = false;
+    });
+  });
+  wrapper.append(button, status);
+  return wrapper;
 };
 
 export const renderError = (container: HTMLElement, reason: string) => {

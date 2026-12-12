@@ -36,6 +36,7 @@
 | [031](031-access-token-ttl.md) | OAuth のアクセストークンの有効期限を 24 時間にする | Proposed |
 | [032](032-no-discovery-after-unsafe-end.md) | unsafe で終わった出会いでは、発見を必須にしない | Proposed |
 | [034](034-up-to-five-partners.md) | 猫はご主人に聞かずに最大 5 人と続けて話し、人数はまだ見せていない発見で数える | Proposed |
+| [031](031-continue-discovery-in-chat.md) | App の「話し続ける」は、発見をホストの LLM に渡してから定型文をチャットに送る | Proposed |
 
 書き方は context.md 13 の案に合わせます。
 
