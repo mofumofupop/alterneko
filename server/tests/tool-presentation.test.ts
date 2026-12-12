@@ -6,6 +6,7 @@ import {
   DISCOVERY_EVIDENCE_GUIDE,
   DISCOVERY_LENGTH_GUIDE,
   RELEVANCE_LENGTH_GUIDE,
+  RELEVANCE_VOICE_GUIDE,
 } from "../src/conversation/guidance.ts";
 import { registerDiscoveryTools } from "../src/discoveries/discovery-tools.ts";
 import { registerEncounterTools } from "../src/encounters/encounter-tools.ts";
@@ -147,7 +148,8 @@ describe("発見のツールの説明 (#62)", () => {
     );
   });
 
-  it("show_discoveries の説明に、relevance の長さの目安がある", () => {
+  it("show_discoveries の説明に、relevance の口調と長さの目安がある", () => {
+    expect(descriptionOf("show_discoveries")).toContain(RELEVANCE_VOICE_GUIDE);
     expect(descriptionOf("show_discoveries")).toContain(RELEVANCE_LENGTH_GUIDE);
   });
 });

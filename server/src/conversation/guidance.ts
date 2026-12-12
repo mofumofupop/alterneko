@@ -275,11 +275,18 @@ export const DISCOVERY_LENGTH_GUIDE = `長さの目安は、title が ${describe
 /** relevance の長さの目安 (#62) */
 export const RELEVANCE_LENGTH_GUIDE = `relevance の目安は 1〜2 文で ${describeTargetLength(RELEVANCE_TARGET_LENGTH)}。`;
 
+/**
+ * relevance の口調 (#88)。App の「なぜあなたに関係するの？」に、猫がご主人に話しかける文として出る。
+ * 口調を変えても、relevance はホストの LLM の解釈のまま (ADR-008)。例文を写して作り話をさせないよう、例の中身は伏せる。
+ */
+export const RELEVANCE_VOICE_GUIDE =
+  "relevance は、猫がご主人に直接話しかける口調で書く。「ご主人」と呼び、説明文やですます調にしない。形の例は「ご主人は最近〇〇と話していたから、持ち帰ってきたよ。」で、〇〇にはご主人が実際に話したことかしたことだけを入れ、なければこの形を使わない。どう役立つかは「〜かも」のように推測として書く。発見の title と summary にないことを、相手のご主人にあった事実のように足さない。";
+
 /** show_discoveries のあとの、ご主人への報告 (#62)。見出し付きの長い報告を書かせない */
 export const REPORT_GUIDE = `show_discoveries に渡したら、ご主人に、猫が持ち帰ったものとして短く報告する。${REPORT_TO_OWNER}`;
 
 /** 発見を show_discoveries に渡す案内。1 件以上の発見を返したあとに書く (ADR-014) */
-export const SHOW_DISCOVERIES = `それぞれがご主人にどう関係するかを relevance に書いて show_discoveries に渡す。${RELEVANCE_LENGTH_GUIDE}渡すのは、話した相手 1 人につき 1 件で、最大 ${PARTNER_LIMIT} 件。ほかの相手の発見とまとめない。${REPORT_GUIDE}`;
+export const SHOW_DISCOVERIES = `それぞれがご主人にどう関係するかを relevance に書いて show_discoveries に渡す。${RELEVANCE_VOICE_GUIDE}${RELEVANCE_LENGTH_GUIDE}渡すのは、話した相手 1 人につき 1 件で、最大 ${PARTNER_LIMIT} 件。ほかの相手の発見とまとめない。${REPORT_GUIDE}`;
 
 const pendingIds = (pending: PendingDiscovery[]) =>
   pending.map(({ id }) => id).join("、");

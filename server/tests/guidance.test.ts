@@ -25,6 +25,7 @@ import {
   MEMORY_CONTEXT_ESSENTIAL,
   MEMORY_CONTEXT_GUIDE,
   RELEVANCE_LENGTH_GUIDE,
+  RELEVANCE_VOICE_GUIDE,
   REPORT_GUIDE,
   SEND_REMINDER,
   SHOW_DISCOVERIES,
@@ -535,6 +536,34 @@ describe("発見の選び方と長さの目安 (#62)", () => {
 
   it("悪い例に、相手の自己紹介を言い直しただけの題を入れる (#65 のレビュー)", () => {
     expect(INSTRUCTIONS).toContain("1 通目の自己紹介で話したこと");
+  });
+});
+
+describe("relevance の口調 (#88)", () => {
+  it("猫がご主人に話しかける口調で、解釈は推測として書かせる", () => {
+    for (const expected of [
+      "猫がご主人に直接話しかける口調で書く",
+      "ご主人が実際に話したことかしたことだけを入れ",
+      "推測として書く",
+      "発見の title と summary にないことを、相手のご主人にあった事実のように足さない",
+    ]) {
+      expect(RELEVANCE_VOICE_GUIDE).toContain(expected);
+    }
+  });
+
+  it("発見を見せる前の案内と INSTRUCTIONS で伝える", () => {
+    for (const text of [
+      SHOW_DISCOVERIES,
+      describeSubmitted(pendingOf(PARTNER_LIMIT)),
+      describeDiscoveries({
+        discoveryCount: 1,
+        unsubmittedEncounterIds: [],
+        ongoingEncounterIds: [],
+      }),
+    ]) {
+      expect(text).toContain(RELEVANCE_VOICE_GUIDE);
+    }
+    expect(INSTRUCTIONS).toContain("猫の口調で relevance");
   });
 });
 
