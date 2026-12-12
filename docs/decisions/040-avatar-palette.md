@@ -15,3 +15,5 @@
 D1 のマイグレーション `0012_avatar_palette.sql` が必要。本人、出会いの参加者、掲示板の貼り紙の旧3種を、従来実際に表示された白髪とミントの5色に統一する。自由配色と revision は変えない。移行後の値から旧3種を区別できないため、旧版へ戻す場合には移行前の記録が必要になる。
 
 Workers Builds は通常、デプロイ前にプレビューでは `pnpm db:migrate:preview`、本番では `pnpm db:migrate:remote` を実行する。共有プレビューで旧アプリは新形式を表示できない場合がある。旧 Worker が移行後に書いた旧値も新アプリには初期色で渡す。
+
+保存する前の配色は、`preview_avatar` で App に見せる ([ADR-041](041-avatar-preview-in-app.md))。

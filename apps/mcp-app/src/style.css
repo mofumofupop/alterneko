@@ -104,7 +104,8 @@ body {
 
 .row[hidden],
 .detail[hidden],
-.stage[hidden] {
+.stage[hidden],
+.preview-actions[hidden] {
   display: none;
 }
 
@@ -357,6 +358,15 @@ body {
 
 .error {
   padding: 16px 24px;
+}
+
+/* 配色のプレビューで、舞台の下に「この色にする」だけを置く (#119) */
+.preview-actions {
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+  padding: 16px 24px;
+  border-block-start: 0.5px solid var(--app-line);
 }
 
 .row:focus-visible,

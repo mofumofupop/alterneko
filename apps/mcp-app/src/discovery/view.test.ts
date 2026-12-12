@@ -132,16 +132,19 @@ describe("発見のカードの開閉", () => {
     );
   });
 
-  it("見本の発見には、概要にも詳細にも、実在の人の話ではないと添える", () => {
+  it("見本の発見も、ほかの掲示板の発見と同じ形で見せる", () => {
     const collection = collectionOf("board");
     const index = collection.discoveries.findIndex(
       ({ origin }) => origin === "sample",
     );
     const { row, detail } = at(render(collection), index);
-    expect(row.textContent).toContain("実在の人の話ではありません");
+    expect(row.textContent).toContain("掲示板");
     row.click();
     expect(detail.hidden).toBe(false);
-    expect(detail.textContent).toContain("実在の人の話ではありません");
+    expect(detail.textContent).toContain("掲示板の貼り紙で読んだ発見");
+    for (const { textContent } of [row, detail]) {
+      expect(textContent).not.toMatch(/見本|実在の人/);
+    }
   });
 
   it("発見の文章を HTML として解釈しない", () => {

@@ -1,10 +1,12 @@
-import { OwnerIdSchema } from "@alterneko/contracts";
+import { OwnerIdSchema, paletteId } from "@alterneko/contracts";
 import { describe, expect, it } from "vitest";
 import {
   getOrCreateAvatar,
   INITIAL_DISPLAY_NAME,
+  previewPalette,
   updateAvatar,
 } from "../src/identity/avatars.ts";
+import { initialPalette } from "../src/identity/avatar-manifest.ts";
 import { createInMemoryD1 } from "./support/in-memory-d1.ts";
 
 const ownerId = OwnerIdSchema.parse("own_mike");
@@ -71,5 +73,29 @@ describe("updateAvatar", () => {
       currentRevision: 1,
     });
     expect((await getOrCreateAvatar(db, ownerId)).displayName).toBe("みけ");
+  });
+});
+
+describe("previewPalette", () => {
+  it("指定した色だけを、保存されている配色に重ねる", async () => {
+    const { db, created } = await setup();
+    await updateAvatar(db, ownerId, { parts: { skirt: "#224488" } }, 0);
+    expect(await previewPalette(db, ownerId, { hair: "#dd88aa" })).toBe(
+      paletteId({ ...created.parts, skirt: "#224488", hair: "#DD88AA" }),
+    );
+  });
+
+  it("色を省くと、保存されている配色を返す", async () => {
+    const { db, created } = await setup();
+    await updateAvatar(db, ownerId, { parts: { skirt: "#224488" } }, 0);
+    expect(await previewPalette(db, ownerId)).toBe(
+      paletteId({ ...created.parts, skirt: "#224488" }),
+    );
+  });
+
+  it("アバターがまだなければ、作らずに初期配色を返す", async () => {
+    const { db, sqlite } = createInMemoryD1();
+    expect(await previewPalette(db, ownerId)).toBe(initialPalette);
+    expect(sqlite.prepare("SELECT * FROM avatars").all()).toEqual([]);
   });
 });

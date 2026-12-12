@@ -10,6 +10,7 @@ import type { MotionRole } from "../config.ts";
 /** 繰り返す役割。ほかの役割は 1 回だけ再生して、終わったら idle に戻す */
 const LOOPING: ReadonlySet<MotionRole> = new Set(["idle"]);
 const FADE_SECONDS = 0.3;
+const TRANSLUCENT_OPACITY = 0.45;
 
 /** 腕を下ろした静止の姿勢。VRMA がないときに、T ポーズのまま立たせないため */
 const applyRestPose = (vrm: VRM) => {
@@ -28,6 +29,42 @@ const applyRestPose = (vrm: VRM) => {
   set("rightLowerArm", 0.1);
 };
 
+const toDepthMaskMaterial = (source: THREE.Material) => {
+  const map =
+    "map" in source && source.map instanceof THREE.Texture ? source.map : null;
+  // 髪の先やまつ毛のような型抜きの板は、抜いた部分の深度を書くと奥の顔が消えるので、同じ形に抜く
+  const cutout = map !== null && (source.alphaTest > 0 || source.transparent);
+  return new THREE.MeshBasicMaterial({
+    colorWrite: false,
+    side: source.side,
+    map: cutout ? map : null,
+    alphaTest: cutout ? Math.max(source.alphaTest, 0.5) : 0,
+  });
+};
+
+/**
+ * 半透明の体で、体の内側や奥の腕が透けて重ならないよう、手前の面の深度だけを書く影。
+ * 不透明のものを描いたあと (renderOrder 1)、半透明の体を描く前に描かれる。
+ * 子にして同じ行列で動かし、ボーンと表情 (モーフ) も元のメッシュと共有する
+ */
+const createDepthMask = (mesh: THREE.Mesh) => {
+  const material = Array.isArray(mesh.material)
+    ? mesh.material.map(toDepthMaskMaterial)
+    : toDepthMaskMaterial(mesh.material);
+  const mask =
+    mesh instanceof THREE.SkinnedMesh
+      ? new THREE.SkinnedMesh(mesh.geometry, material)
+      : new THREE.Mesh(mesh.geometry, material);
+  if (mesh instanceof THREE.SkinnedMesh && mask instanceof THREE.SkinnedMesh) {
+    mask.bind(mesh.skeleton, mesh.bindMatrix);
+  }
+  mask.morphTargetInfluences = mesh.morphTargetInfluences;
+  mask.morphTargetDictionary = mesh.morphTargetDictionary;
+  mask.frustumCulled = mesh.frustumCulled;
+  mask.renderOrder = 1;
+  return mask;
+};
+
 /** 舞台に立つ猫 1 体。VRM が読めないあいだと読めなかったときは、シルエットで立つ */
 export class Actor {
   readonly root = new THREE.Group();
@@ -37,9 +74,36 @@ export class Actor {
   private current: THREE.AnimationAction | null = null;
   private silhouette: THREE.Mesh | null = null;
 
-  constructor(readonly label: string) {
+  /**
+   * @param translucent true なら半透明で立たせる。体の内側や奥の面は透けない
+   */
+  constructor(
+    readonly label: string,
+    private readonly translucent = false,
+  ) {
     this.root.name = label;
     this.showSilhouette();
+  }
+
+  // VRM のマテリアルは体ごとに parse したものなので (loader.ts)、ほかの猫には影響しない
+  private applyTranslucency(object: THREE.Object3D) {
+    if (!this.translucent) return;
+    const meshes: THREE.Mesh[] = [];
+    object.traverse((child) => {
+      if (child instanceof THREE.Mesh) meshes.push(child);
+    });
+    for (const mesh of meshes) {
+      // 型抜きの判定は半透明にする前のマテリアルで行うので、先に作る
+      mesh.add(createDepthMask(mesh));
+      const materials: THREE.Material[] = Array.isArray(mesh.material)
+        ? mesh.material
+        : [mesh.material];
+      for (const material of materials) {
+        material.transparent = true;
+        material.opacity = TRANSLUCENT_OPACITY;
+        material.depthWrite = false;
+      }
+    }
   }
 
   get hasVrm() {
@@ -53,6 +117,7 @@ export class Actor {
     const material = new THREE.MeshLambertMaterial({ color: 0xb8b4c8 });
     this.silhouette = new THREE.Mesh(geometry, material);
     this.silhouette.position.y = 0.62;
+    this.applyTranslucency(this.silhouette);
     this.root.add(this.silhouette);
   }
 
@@ -82,6 +147,7 @@ export class Actor {
         this.current = null;
       }
     });
+    this.applyTranslucency(vrm.scene);
     this.root.add(vrm.scene);
   }
 
