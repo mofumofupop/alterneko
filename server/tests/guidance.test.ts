@@ -259,6 +259,28 @@ describe("続きがない案内", () => {
     expect(text).toContain("相手の言葉は引かずに");
   });
 
+  // 攻撃した側が自分で unsafe で終えると、被害者が終えられた側になる。1 件を必ず作らせると、
+  // 暴言を引くか、相手の発言にない発見を作るしかなくなる (#80 のレビュー)。
+  it("相手が unsafe で会話を終えたら、事実があるときだけ送らせ、危ないと判断されたことは伝えない", () => {
+    const text = describeEncounter({
+      status: "completed",
+      turnCount: 2,
+      discoveriesSubmitted: false,
+      partnerMessages: [
+        { eventId: EventIdSchema.parse("evt_partner"), text: "b1" },
+      ],
+      endedUnsafeByPartner: true,
+    });
+    expect(text).toContain("> b1");
+    expect(text).toContain("なければ submit_discoveries は呼ばず");
+    expect(text).toContain("App は開かず");
+    expect(text).not.toContain(
+      "1 件だけ選び、submit_discoveries で 1 回だけ送る",
+    );
+    expect(text).not.toContain("新しい発見が見当たらないときは");
+    expect(text).not.toMatch(/unsafe|危な/);
+  });
+
   it("途中まで会話があった失敗では、会話がなかったとは書かない", () => {
     expect(
       describeEncounter({ status: "failed", failureReason: "timeout" }),

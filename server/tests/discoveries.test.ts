@@ -374,7 +374,12 @@ describe("listDiscoveries", () => {
     const bob = await createAvatar("bob");
     const carol = await createAvatar("carol");
     const withBob = await converse(alice, bob, ["a1", "b1"]);
-    const withCarol = await converse(alice, carol, ["a1", "c1"]);
+    const withCarol = await converse(
+      alice,
+      carol,
+      ["a1", "c1", "a2", "c2"],
+      "exhausted",
+    );
     await submitDiscovery(
       db,
       alice,
@@ -464,17 +469,18 @@ describe("unsafe で終えた会話", () => {
     expect(byPartner.ok).toBe(true);
   });
 
-  it("unsafe で終えた側の、発見を送っていない出会いには数えない", async () => {
+  // 攻撃した側が自分で unsafe で終えることもあるので、終えられた側にも送らせない (#80 のレビュー)。
+  it("unsafe で終わった出会いは、どちらの側でも発見を送っていない出会いに数えない", async () => {
     const { db, createAvatar, converse } = setup();
     const alice = await createAvatar("alice");
     const bob = await createAvatar("bob");
-    const encounterId = await converse(alice, bob, ["a1", "b1"]);
+    await converse(alice, bob, ["a1", "b1"]);
 
     expect((await listDiscoveries(db, bob))!.unsubmittedEncounterIds).toEqual(
       [],
     );
     expect((await listDiscoveries(db, alice))!.unsubmittedEncounterIds).toEqual(
-      [encounterId],
+      [],
     );
   });
 

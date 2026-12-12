@@ -88,6 +88,7 @@ const toGuidance = ({
         turnCount: events.length,
         discoveriesSubmitted: false,
         partnerMessages: partnerMessages(viewerSeat, events),
+        ...(endedUnsafeBy === "partner" && { endedUnsafeByPartner: true }),
       };
     case "failed":
       // EncounterSummarySchema が failed には failureReason を必ず入れさせるので、ないなら契約が壊れている。

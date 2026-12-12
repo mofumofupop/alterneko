@@ -326,7 +326,7 @@ describe("出会いのツールは、相手を待ってから返す", () => {
     expect(mike.guidance.split("\n").at(-1)).toBe(SEND_REMINDER);
   });
 
-  // unsafe で終えた側には発見を求めず、相手の言葉も見せない。終えられた側は、いつもどおり発見を 1 件送る (ADR-032)。
+  // unsafe で終えた側には発見を求めず、相手の言葉も見せない。終えられた側は、事実があるときだけ 1 件送る (ADR-032)。
   it("unsafe で会話を終えた send_encounter_message は、待たずに返し、終えた側には相手の発言を見せず発見も求めない", async () => {
     const { callTool, encounterId, mikeSendsFirst } = await pair();
     await mikeSendsFirst();
@@ -350,7 +350,8 @@ describe("出会いのツールは、相手を待ってから返す", () => {
     expect(mike.guidance).toContain(`> ${messageText("たまの最後")}`);
     expect(mike.guidance).not.toContain(`> ${messageText("みけの 1 通目")}`);
     expect(mike.guidance).toMatch(/\[eventId: evt_/);
-    expect(mike.guidance).toContain("submit_discoveries で 1 回だけ送る");
+    expect(mike.guidance).toContain("submit_discoveries で 1 回だけ送ってよい");
+    expect(mike.guidance).toContain("なければ submit_discoveries は呼ばず");
   });
 
   // summary には相手の猫の発言をそのまま引いた一言が入るので、get_discoveries では引用として返す (PR #66 のレビュー)。
