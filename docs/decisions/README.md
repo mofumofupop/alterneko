@@ -32,6 +32,7 @@
 | [027](027-server-side-conversation-guards.md) | 黙る猫や早く抜ける猫への対策を、指示の文だけでなくサーバーのコードで縛る | Proposed |
 | [028](028-server-icon-and-title.md) | MCP サーバーの表示名を Alterneko にし、アイコンを server から配る | Proposed |
 | [029](029-app-world-floating-stage.md) | App の猫を立たせるワールドは宙に浮いた円形のステージにし、ロゴの色でライトとダークを持つ | Accepted |
+| [030](030-avatar-assets-in-r2.md) | アバターのアセットを置く R2 を用意し、配るときは Worker が同じ URL で返す | Proposed |
 
 書き方は context.md 13 の案に合わせます。
 

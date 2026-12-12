@@ -27,6 +27,8 @@ export default defineConfig(({ isPreview }) => {
         DB: bindings.d1({ id: resources.d1DatabaseId }),
         // KV のバインディングには名前を書けない。deploy のたびに新しく作られないよう、作っておいた KV の id を書く。
         OAUTH_KV: bindings.kv({ id: resources.oauthKvId }),
+        // アバターの .vrm と .vrma を置く R2。まだ配信には使わず、/avatars/ は静的アセットから配る (#68、ADR-030)。
+        AVATARS: bindings.r2({ name: resources.avatarBucketName }),
       },
     },
   };
