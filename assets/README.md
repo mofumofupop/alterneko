@@ -23,6 +23,7 @@
 - 入れないもの: `.vroid`、購入したモデルとそれを変換したもの (研究と検証のためにローカルの `apps/mcp-app/.local/` だけで扱う)、編集元の `.blend` と Tripo から書き出した `.fbx` (`.gitignore` で除外している。リポジトリに入れるのは実行用の `.vrm` と `.vrma` だけ)
 - 1 ファイルは数 MB を目安に軽くします。Cloudflare Workers の静的アセットは 1 ファイル 25 MiB まで、GitHub は 100 MB までです。試作で使った VRoid のサンプルは約 18.9 MB でした。Git LFS は使いません
 - ファイル名に版を付けます (例: `test-v1.vrm`)。中身を変えたら名前の版を上げます。server は長いキャッシュを付けて配るので、同じ名前のまま中身を変えると古いものが残ります
+- `.vrm` と `.vrma` を足したり替えたりしたら、権限のある人が `pnpm avatars:upload:remote` と `pnpm avatars:upload:preview` で R2 にも上げます ([ADR-030](../docs/decisions/030-avatar-assets-in-r2.md))
 
 ## 検証用の VRM と VRMA
 
