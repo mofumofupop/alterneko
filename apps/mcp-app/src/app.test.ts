@@ -167,7 +167,7 @@ describe("resolveAppearance", () => {
     expect(appearance.known).toBe(true);
     expect(appearance.label).toBe("ピンクの毛並みとリボン");
     expect(appearance.vrmUrl?.href).toBe(
-      "https://alterneko.example.com/avatars/runtime/test-v1.vrm",
+      "https://alterneko.example.com/avatars/runtime/mint-v47.vrm",
     );
   });
 
