@@ -1,6 +1,7 @@
 import type { DiscoveryCollection } from "@alterneko/contracts";
 import type { ContinueResult } from "../tools/continue-in-chat.ts";
 import { createReadState } from "./read-state.ts";
+import { describeSource } from "./source.ts";
 
 type CollectionDiscovery = DiscoveryCollection["discoveries"][number];
 
@@ -97,8 +98,13 @@ export const renderDiscoveryScreens = (
       row.type = "button";
       row.dataset.discoveryId = discovery.id;
       const text = element("span", "row-text");
+      const source = describeSource(discovery);
+      const name = element("span", "row-name", source.name);
+      if (source.origin !== null) {
+        name.append(element("span", "row-origin", source.origin));
+      }
       text.append(
-        element("span", "row-name", discovery.sourceAvatar.displayName),
+        name,
         quotedText("span", "row-title", discovery.content.title),
       );
       row.append(
@@ -129,12 +135,10 @@ export const renderDiscoveryScreens = (
   const showDetail = (discovery: CollectionDiscovery) => {
     read.markRead(discovery.id);
     shownContinue = null;
-    const name = discovery.sourceAvatar.displayName;
-
     const sender = element("p", "detail-sender");
     sender.append(
       partnerIcon("detail-icon", portraitOf?.(discovery) ?? null),
-      element("span", "", `${name} から聞いた発見`),
+      element("span", "", describeSource(discovery).sender),
     );
     const title = element("h2", "detail-title", discovery.content.title);
     // 画面が切り替わったことを、キーボードと読み上げに伝える
