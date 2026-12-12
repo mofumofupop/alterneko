@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { createWorld, type StageLayout, type World } from "./world.ts";
 import type { WorldTheme } from "./world-look.ts";
+import { createViewpoint } from "./viewpoint.ts";
 
 export type Stage = {
   scene: THREE.Scene;
@@ -23,8 +24,8 @@ export const canUseWebGL = () => {
 };
 
 /**
- * 3D の舞台を container に作る。カメラは固定し、自由には回せない (handoff の案)。
- * カメラの位置と画角はワールドが、layout の猫がすべて収まるように決める。
+ * 3D の舞台を container に作る。カメラの位置と画角はワールドが、layout の猫がすべて収まるように決める。
+ * ご主人はカメラをドラッグで回し、ホイールとピンチで寄せたり引いたりし、ダブルクリックでワールドが決めた視点に戻せる。
  * 舞台が画面の外にあるか、タブが隠れているあいだは描画を止める。
  */
 export const createStage = (
@@ -43,14 +44,19 @@ export const createStage = (
   scene.add(camera);
 
   const world = createWorld(scene, theme);
+  const reducedMotion =
+    typeof matchMedia === "function"
+      ? matchMedia("(prefers-reduced-motion: reduce)")
+      : null;
+  const viewpoint = createViewpoint(renderer.domElement, camera, reducedMotion);
 
   const resize = () => {
     const { clientWidth: width, clientHeight: height } = container;
     if (width === 0 || height === 0) return;
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
-    // 幅が狭いときは、ワールドがカメラを下げて猫が切れないようにする
-    world.frame(camera, layout);
+    // 幅が狭いときは、ワールドがカメラを下げて猫が切れないようにする。ご主人が動かした視点は戻す
+    viewpoint.setHome(world.frame(camera, layout));
   };
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(container);
@@ -66,6 +72,8 @@ export const createStage = (
     timer.update(time);
     // 止まっていたあいだの時間を一度に進めない
     const delta = Math.min(timer.getDelta(), 0.1);
+    viewpoint.update(delta);
+    world.followCamera(camera);
     world.update(delta);
     for (const callback of callbacks) callback(delta);
     renderer.render(scene, camera);
@@ -99,6 +107,7 @@ export const createStage = (
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
       document.removeEventListener("visibilitychange", updateRunning);
+      viewpoint.dispose();
       world.dispose();
       renderer.dispose();
       renderer.domElement.remove();
