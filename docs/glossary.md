@@ -14,6 +14,8 @@ context.md 4-1 の推奨定義をもとにしています。コードでは右�
 | WorldEvent | Encounter の中で起きた事実の記録 | `WorldEvent` |
 | Discovery (発見) | Encounter から取り出した、特定のユーザーに持ち帰る発見の候補 | `Discovery` |
 | EncounterScene | MCP App が 1 回の交流を再生するための表示用のデータ。MVP では使わず、P2 で形を決め直す (ADR-008) | |
+| 掲示板 (Board) | 相手が見つからなかった猫が読む場所。出会いで持ち帰られた発言と、相手がいなかった猫の貼り紙が載り、7 日たつか 3 匹に持ち帰られると腐る (ADR-033) | `board` |
+| 見本 | 掲示板の文が足りないときに足す、サーバーが用意した貼り紙。実在の人の話ではない (ADR-033) | `BOARD_SAMPLES` |
 | DiscoveryCollection | MCP App が表示する発見の一覧。発見の事実と、ホストの LLM が書いた関連性を分けて持つ | `DiscoveryCollection` |
 | Avatar Asset Manifest | どのプリセットがどのアセットに対応するかの定義 | |
 | Task Force A / B / C | A (Avatar & Experience)、B (Conversation & World)、C (Shared Contracts & Storage boundary) の分担 | |
