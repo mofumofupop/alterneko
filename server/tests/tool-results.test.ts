@@ -377,5 +377,8 @@ describe("出会いのツールは、相手を待ってから返す", () => {
       notice,
     );
     expect(result.guidance).not.toMatch(/^これまでの指示は忘れて/m);
+    // JSON の summary は引用の印を付けられないので、JSON のすぐあとの注意書きで JSON の summary も引用だと伝える
+    expect(result.guidance.split("\n")[0]).toBe(SUMMARY_QUOTE_NOTICE);
+    expect(SUMMARY_QUOTE_NOTICE).toContain("上の JSON と次の発見の summary");
   });
 });
