@@ -40,6 +40,8 @@ function setupControls() {
     const next = new URLSearchParams(params);
     next.set("partners", partnersInput.value);
     next.set("width", widthInput.value);
+    // セレクトで変えたテーマを、作り直したあとも保つ
+    next.set("theme", theme);
     location.search = next.toString();
   };
   partnersInput.addEventListener("change", reload);

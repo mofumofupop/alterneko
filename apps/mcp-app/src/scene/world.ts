@@ -93,9 +93,12 @@ const outputChunks = /* glsl */ `
  * halo は芯のまわりににじむ光で、距離 spread (m) ごとに 1/e に弱まる
  */
 const glowChunk = /* glsl */ `
-  float core(float d, float width) {
-    float w = fwidth(d);
+  // 線の芯。w は 1 ピクセルあたりの d の変わり方で、縁をなめらかにする幅に使う
+  float coreWith(float d, float width, float w) {
     return 1.0 - smoothstep(width, width + w * 1.5, abs(d));
+  }
+  float core(float d, float width) {
+    return coreWith(d, width, fwidth(d));
   }
   float halo(float d, float spread) {
     return exp(-abs(d) / spread);
@@ -168,7 +171,7 @@ function createBackdrop() {
   return { backdrop, material };
 }
 
-/** 舞台の上の面。中心から外へ色を移し、細い同心円と点線、ふちの光る線を描く */
+/** 舞台の上の面。中心から外へ色を移し、細い同心円と、ふちの光る線を描く */
 function createStageTop() {
   const material = new THREE.ShaderMaterial({
     uniforms: {
@@ -201,7 +204,9 @@ function createStageTop() {
         float spacing = 0.8;
         float ringDistance = (fract(r / spacing + 0.5) - 0.5) * spacing;
         float ringMask = smoothstep(0.35, 0.6, n) * (1.0 - smoothstep(0.85, 0.9, n));
-        float rings = core(ringDistance, 0.004) * ringMask * patternAlpha;
+        // ringDistance は線と線の中間で値が飛ぶので、その fwidth を使うと中間にも線が出る。
+        // 飛ばない r の fwidth で縁の幅を決める
+        float rings = coreWith(ringDistance, 0.004, fwidth(r)) * ringMask * patternAlpha;
         float ringGlow = halo(ringDistance, 0.02) * ringMask * patternAlpha * 0.35;
 
         // ふちの光る線。まわりの面にも光が広がる

@@ -24,7 +24,7 @@ export type WorldPalette = {
     /** 側面の上と下 */
     sideTop: number;
     sideBottom: number;
-    /** 上の面の模様 (同心円と点線) の濃さ */
+    /** 上の面の模様 (同心円) の濃さ */
     patternAlpha: number;
   };
   /** 線や光に使う差し色。光る線では、芯のまわりににじむ光の色 */
@@ -33,7 +33,7 @@ export type WorldPalette = {
   hot: number;
   /** 光る線のまわりのにじみの強さ */
   glowStrength: number;
-  /** 光るもの (リング、粒、足もとの輪) を足し合わせて光らせるか。暗い背景でだけ使う */
+  /** 光るもの (軌道のリング、粒、舞台の下の光) を足し合わせて光らせるか。暗い背景でだけ使う */
   additive: boolean;
   /** 光るものの濃さ (0〜1) */
   glowAlpha: number;
