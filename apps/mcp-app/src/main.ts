@@ -122,7 +122,7 @@ const dress = async (
 ) => {
   if (!appearance.vrmUrl) return;
   try {
-    const vrm = await loadVrm(appearance.vrmUrl);
+    const vrm = await loadVrm(appearance.vrmUrl, appearance.parts);
     // 読み込みのあいだに別の結果が届いて舞台が作り直されていたら、何もしない
     if (stage !== currentStage) return;
     actor.setVrm(vrm, currentStage.camera);
@@ -235,11 +235,11 @@ const show = (result: CollectionResult, chat: ChatBridge | null = null) => {
       ? (discovery) => {
           // 見本には猫がいないので、アイコンは置き場所の色だけにする
           if (discovery.origin === "sample") return null;
-          const { vrmUrl } = resolveAppearance(
+          const { vrmUrl, parts } = resolveAppearance(
             discovery.sourceAvatar.appearancePresetId,
             config,
           );
-          return vrmUrl ? portraits(vrmUrl) : null;
+          return vrmUrl ? portraits(vrmUrl, parts) : null;
         }
       : undefined,
   });

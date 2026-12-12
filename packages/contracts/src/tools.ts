@@ -1,3 +1,4 @@
+import { AvatarPartsSchema } from "./manifest.ts";
 import * as z from "zod/v4";
 import {
   AvatarPresetIdSchema,
@@ -10,14 +11,22 @@ import { AvatarIdSchema, DiscoveryIdSchema, EncounterIdSchema } from "./ids.ts";
 
 /** get_avatar_options の結果。ホストの LLM が label を読んで外見を選ぶ */
 export const AvatarOptionsSchema = z.strictObject({
+  parts: z.record(AvatarPartsSchema.keyof(), z.string()),
+  format: z.literal("#RRGGBB"),
   presets: z.array(
-    z.strictObject({ id: AvatarPresetIdSchema, label: z.string().min(1) }),
+    z.strictObject({
+      id: AvatarPresetIdSchema,
+      parts: AvatarPartsSchema,
+      label: z.string().min(1),
+    }),
   ),
 });
 export type AvatarOptions = z.infer<typeof AvatarOptionsSchema>;
 
 /** 閲覧者本人のアバター。ownerId は入らない */
-export const MyAvatarSchema = PublicAvatarSchema;
+export const MyAvatarSchema = PublicAvatarSchema.extend({
+  parts: AvatarPartsSchema.optional(),
+});
 export type MyAvatar = z.infer<typeof MyAvatarSchema>;
 
 /** get_discoveries の結果。閲覧者に持ち帰った発見だけが入る。掲示板から持ち帰った発見は boardDiscoveries に分ける (ADR-033) */
@@ -172,13 +181,24 @@ export const toolContracts = {
     output: AvatarOptionsSchema,
   },
   get_my_avatar: {
-    input: NoArgumentsSchema,
+    input: z.strictObject({
+      appearanceOnly: z
+        .boolean()
+        .optional()
+        .describe("配色の相談・変更なら true。外出の案内を省く"),
+    }),
     output: MyAvatarSchema,
   },
   update_avatar: {
     input: z
       .strictObject({
         presetId: AvatarPresetIdSchema.optional(),
+        parts: AvatarPartsSchema.partial()
+          .refine((p) => Object.values(p).some((v) => v !== undefined))
+          .optional()
+          .describe(
+            "希望された部位だけを任意の #RRGGBB で指定する。presetId との併用不可",
+          ),
         /** 表示名はログインに使わないので、チャットでご主人に聞いて決める (ADR-012) */
         displayName: DisplayNameSchema.optional(),
         /** 最後に読んだ revision。保存されている revision と違えば revision_conflict を返す */
@@ -186,8 +206,13 @@ export const toolContracts = {
       })
       .refine(
         (input) =>
-          input.presetId !== undefined || input.displayName !== undefined,
-        { message: "presetId か displayName のどちらかを渡す" },
+          [input.parts, input.presetId, input.displayName].some(
+            (v) => v !== undefined,
+          ) && !(input.parts && input.presetId !== undefined),
+        {
+          message:
+            "parts、presetId、displayName のいずれかが必要。parts と presetId は併用できない",
+        },
       ),
     output: MyAvatarSchema,
   },

@@ -1,10 +1,16 @@
 import {
+  type AvatarParts,
+  paletteId,
+  readPalette,
   type MyAvatar,
   MyAvatarSchema,
   type OwnerId,
 } from "@alterneko/contracts";
 import { manifest } from "./avatar-manifest.ts";
 
+const presetIds = new Map(
+  manifest.presets.map((p) => [paletteId(p.parts), p.id]),
+);
 type AvatarRow = {
   avatar_id: string;
   display_name: string;
@@ -22,6 +28,9 @@ const toMyAvatar = (row: AvatarRow) =>
     avatarId: row.avatar_id,
     displayName: row.display_name,
     presetId: row.preset_id,
+    parts:
+      readPalette(row.preset_id) ??
+      manifest.presets.find((p) => p.id === row.preset_id)?.parts,
     publicBio: row.public_bio,
     revision: row.revision,
   });
@@ -73,7 +82,11 @@ export const getOrCreateAvatar = async (
 };
 
 /** update_avatar で変えるもの。渡さなかった項目は今の値のまま */
-export type AvatarChanges = { presetId?: string; displayName?: string };
+export type AvatarChanges = {
+  parts?: Partial<AvatarParts>;
+  presetId?: string;
+  displayName?: string;
+};
 
 export type UpdateAvatarResult =
   | { ok: true; avatar: MyAvatar }
@@ -102,13 +115,23 @@ export const updateAvatar = async (
       currentRevision: current.revision,
     };
   }
+  // 読み取った版の外見に指定分だけを重ねる。出会いの記録にも従来通り ID を保存する。
+  let presetId = changes.presetId;
+  if (changes.parts) {
+    const parts = {
+      ...(current.parts ?? manifest.presets[0].parts),
+      ...changes.parts,
+    };
+    const id = paletteId(parts);
+    presetId = presetIds.get(id) ?? id;
+  }
   const updated = await db
     .prepare(
       `UPDATE avatars SET preset_id = COALESCE(?, preset_id), display_name = COALESCE(?, display_name), revision = revision + 1, updated_at = ? WHERE owner_id = ? AND revision = ? RETURNING ${AVATAR_COLUMNS}`,
     )
     // D1 の bind は undefined を受け付けないので、渡さなかった項目は null にして COALESCE で今の値を残す。
     .bind(
-      changes.presetId ?? null,
+      presetId ?? null,
       changes.displayName ?? null,
       new Date().toISOString(),
       ownerId,

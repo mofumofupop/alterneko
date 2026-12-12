@@ -161,6 +161,16 @@ describe("ツールの引数", () => {
   });
 
   it.each([
+    { name: "瞳だけ", args: { parts: { iris: "#aAbB01" } }, success: true },
+    { name: "透過色", args: { parts: { skirt: "#12345678" } }, success: false },
+    { name: "空の指定", args: { parts: {} }, success: false },
+    { name: "未知の色", args: { parts: { hair: "red" } }, success: false },
+    { name: "未対応の部位", args: { parts: { ears: "blue" } }, success: false },
+    {
+      name: "プリセットと色の併用",
+      args: { presetId: "white-plain", parts: { hair: "#123456" } },
+      success: false,
+    },
     { name: "外見だけ", args: { presetId: "pink-ribbon" }, success: true },
     { name: "表示名だけ", args: { displayName: "みけ" }, success: true },
     {

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { AvatarManifestSchema, createPresetIdSchema } from "../src/index.ts";
+import {
+  paletteId,
+  readPalette,
+  AvatarManifestSchema,
+  createPresetIdSchema,
+} from "../src/index.ts";
 import manifestJson from "../../../assets/avatars/manifest.json";
 import discoveryCollectionBoard from "../fixtures/discovery-collection-board.json";
 import discoveryCollection from "../fixtures/discovery-collection.json";
@@ -45,4 +50,17 @@ describe("マニフェスト", () => {
     };
     expect(AvatarManifestSchema.safeParse(duplicated).success).toBe(false);
   });
+});
+
+it("配色を出会いの記録に収まるIDにし、5色を復元する", () => {
+  const parts = {
+    ...manifest.presets[0].parts,
+    iris: "#0AB3FF",
+    accent: "#119988",
+  };
+  const id = paletteId(parts);
+  expect(id.length).toBeLessThanOrEqual(64);
+  expect(readPalette(id)).toEqual(parts);
+  expect(readPalette(id + "0")).toBeUndefined();
+  expect(readPalette("mint1-" + "Z".repeat(30))).toBeUndefined();
 });

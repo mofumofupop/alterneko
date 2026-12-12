@@ -165,12 +165,30 @@ describe("resolveAppearance", () => {
   it("マニフェストのプリセットから名前と VRM の URL を引く", () => {
     const appearance = resolveAppearance("pink-ribbon", config);
     expect(appearance.known).toBe(true);
-    expect(appearance.label).toBe("ピンクの毛並みとリボン");
+    expect(appearance.parts).toMatchObject({
+      hair: "#FFB4CC",
+      hoodie: "#EE96AB",
+    });
+    expect(appearance.label).toBe("桜色の髪とローズピンクのパーカー");
     expect(appearance.vrmUrl?.href).toBe(
       "https://alterneko.example.com/avatars/runtime/mint-v47.vrm",
     );
   });
 
+  it("自由配色のIDから、舞台とアイコン用の5色を同じ順序で復元する", () => {
+    const look = resolveAppearance(
+      "mint1-0102030405060708090A0B0C0D0E0F",
+      config,
+    );
+    expect(look.parts).toEqual({
+      hair: "#010203",
+      iris: "#040506",
+      hoodie: "#070809",
+      skirt: "#0A0B0C",
+      accent: "#0D0E0F",
+    });
+    expect(look.vrmUrl?.pathname).toBe("/avatars/runtime/mint-v47.vrm");
+  });
   it("マニフェストにないプリセットは、VRM を読まずに「まだ知らない姿」と呼ぶ", () => {
     const appearance = resolveAppearance("not-in-manifest", config);
     expect(appearance).toEqual({

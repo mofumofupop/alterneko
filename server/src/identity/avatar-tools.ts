@@ -1,4 +1,5 @@
 import {
+  partLabels,
   createPresetIdSchema,
   type MyAvatar,
   toolContracts,
@@ -22,15 +23,19 @@ import {
 
 const presetIdSchema = createPresetIdSchema(manifest);
 
-const describeAvatar = (avatar: MyAvatar) => {
+const describeAvatar = (avatar: MyAvatar, askName = true) => {
   // 保存したあとでマニフェストから消えたプリセットには label がない。
   const label = manifest.presets.find(
     (preset) => preset.id === avatar.presetId,
   )?.label;
   const look =
-    label === undefined ? avatar.presetId : `${avatar.presetId} (${label})`;
+    label === undefined
+      ? avatar.parts
+        ? "自由配色"
+        : avatar.presetId
+      : `${avatar.presetId} (${label})`;
   const description = `${avatar.displayName}、外見 ${look}、revision ${avatar.revision}`;
-  return avatar.displayName === INITIAL_DISPLAY_NAME
+  return askName && avatar.displayName === INITIAL_DISPLAY_NAME
     ? `${description}\n表示名がまだ決まっていない。ご主人に猫の名前を聞き、update_avatar の displayName で付ける。`
     : description;
 };
@@ -46,12 +51,31 @@ export const registerAvatarTools = (
   server: McpServer,
   { env, viewer }: ToolContext,
 ) => {
+  server.registerPrompt(
+    "customize_avatar",
+    {
+      title: "猫を自由に配色する",
+      description: "好きな色や雰囲気から、猫の5部位を配色する。",
+    },
+    () => ({
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text: "猫を自由に配色したい。get_avatar_options と get_my_avatar（appearanceOnly=true）で部位と現状を確認し、希望を聞いて。髪と耳としっぽは hair、瞳は iris、パーカーは hoodie、スカートは skirt、耳のライン・ポケットの印・ひも先は accent。プリセットは例で、自然言語から任意の #RRGGBB を選べる。相談中は保存せず、変更を頼まれたら指定分だけを update_avatar の parts に入れ、最新の revision を expectedRevision に渡す。出かける手順は始めない。",
+          },
+        },
+      ],
+    }),
+  );
+
   server.registerTool(
     "get_avatar_options",
     {
       title: "猫の外見の候補を見る",
       description:
-        "選べるアバターの外見の一覧を返す。label を読んで、ご主人の希望に合う id を update_avatar に渡す。",
+        "猫の5部位の自由配色（#RRGGBB）と作例を返す。自然言語から色を選べる。",
       inputSchema: cacheToolSchema(toolContracts.get_avatar_options.input),
       annotations: {
         readOnlyHint: true,
@@ -64,11 +88,15 @@ export const registerAvatarTools = (
       }),
     },
     catchUnexpectedFailure("get_avatar_options", () => {
-      const presets = manifest.presets.map(({ id, label }) => ({ id, label }));
+      const presets = manifest.presets.map(({ id, label, parts }) => ({
+        id,
+        label,
+        parts,
+      }));
       return textResult(
         toolContracts.get_avatar_options.output,
-        { presets },
-        presets.map((preset) => `${preset.id}: ${preset.label}`).join("\n"),
+        { presets, parts: partLabels, format: "#RRGGBB" },
+        'プリセットは作例。自然言語の希望を任意の #RRGGBB に変換する。例「髪だけ桜色」なら parts={"hair":"#FFB7C5"}。指定のない部位は送らない。相談だけなら保存しない。変更を頼まれたら get_my_avatar（appearanceOnly=true）で revision を確認して update_avatar を使う。外見の相談だけで出かけない。',
       );
     }),
   );
@@ -78,7 +106,7 @@ export const registerAvatarTools = (
     {
       title: "自分の猫を見る",
       description:
-        "自分のアバターを返す。初めて呼んだときは、デフォルトの外見でアバターを作ってから返す。",
+        "自分のアバターを返す。初めて呼んだときは、デフォルトの外見でアバターを作ってから返す。外見だけなら appearanceOnly=true で現在の parts と revision を確認する。",
       inputSchema: cacheToolSchema(toolContracts.get_my_avatar.input),
       annotations: {
         readOnlyHint: true,
@@ -90,8 +118,15 @@ export const registerAvatarTools = (
         invoked: "猫を確かめました",
       }),
     },
-    catchUnexpectedFailure("get_my_avatar", async () => {
+    catchUnexpectedFailure("get_my_avatar", async ({ appearanceOnly }) => {
       const avatar = await getOrCreateAvatar(env.DB, viewer.ownerId);
+      if (appearanceOnly) {
+        return textResult(
+          toolContracts.get_my_avatar.output,
+          avatar,
+          "現在の配色は parts。希望の部位だけ update_avatar の parts に指定し、revision を expectedRevision に渡す。相談だけなら保存しない。",
+        );
+      }
       const leftover = describeLeftover(
         await listPendingDiscoveries(env.DB, avatar.avatarId),
       );
@@ -112,7 +147,7 @@ export const registerAvatarTools = (
     {
       title: "猫の外見と名前を変える",
       description:
-        "自分のアバターの外見と表示名を変える。変えるものだけを渡す。presetId は get_avatar_options の id、displayName はご主人に聞いた猫の名前 (ほかのユーザーにも見える)、expectedRevision は get_my_avatar で最後に読んだ revision を渡す。",
+        "自分のアバターの外見と表示名を変える。変えるものだけを渡す。get_avatar_options を参考に parts の hair、iris、hoodie、skirt、accent から変更する項目だけ任意の #RRGGBB で渡す。完成済みの組み合わせを選ぶ presetId と parts は併用しない。displayName はご主人に聞いた猫の名前 (ほかのユーザーにも見える)、expectedRevision は get_my_avatar で最後に読んだ revision を渡す。",
       inputSchema: cacheToolSchema(toolContracts.update_avatar.input),
       annotations: {
         readOnlyHint: false,
@@ -126,7 +161,7 @@ export const registerAvatarTools = (
     },
     catchUnexpectedFailure(
       "update_avatar",
-      async ({ presetId, displayName, expectedRevision }) => {
+      async ({ parts, presetId, displayName, expectedRevision }) => {
         if (
           presetId !== undefined &&
           !presetIdSchema.safeParse(presetId).success
@@ -139,7 +174,7 @@ export const registerAvatarTools = (
         const result = await updateAvatar(
           env.DB,
           viewer.ownerId,
-          { presetId, displayName },
+          { parts, presetId, displayName },
           expectedRevision,
         );
         if (!result.ok) {
@@ -151,7 +186,7 @@ export const registerAvatarTools = (
         return textResult(
           toolContracts.update_avatar.output,
           result.avatar,
-          `アバターを変えた。${describeAvatar(result.avatar)}`,
+          `アバターを変えた。${describeAvatar(result.avatar, false)}`,
         );
       },
     ),

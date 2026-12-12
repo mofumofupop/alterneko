@@ -64,13 +64,13 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 - どのツールも `ownerId` を引数に取らない。閲覧者はサーバーが認証の文脈から決める
 - 失敗したときは `isError: true` の結果のテキストに `ContractError` の JSON を入れる。引数がスキーマに合わないときだけは、MCP の SDK が自分の形式でエラーを返す
 - 想定していない例外 (D1 のエラーなど) は `internal_error` にする。原因はサーバーのログ (`console.error`) にだけ残し、`message` には書かない (#14)
-- `update_avatar` は外見 (`presetId`) と表示名 (`displayName`) を変える。どちらか 1 つだけでも、両方でも渡せる。表示名はログインでは決めず、ホストの LLM がチャットでご主人に聞いて決める ([ADR-012](decisions/012-zero-input-login.md))
+- `update_avatar` は外見 (`parts` または `presetId`) と表示名 (`displayName`) を変える。どちらか 1 つだけでも、両方でも渡せる。表示名はログインでは決めず、ホストの LLM がチャットでご主人に聞いて決める ([ADR-012](decisions/012-zero-input-login.md))
 - `update_avatar` は、`expectedRevision` が保存されている `revision` と同じときだけ変え、`revision` を 1 つ上げる。違えば変えずに `revision_conflict` を返す (context.md 6-8 の楽観ロック)
 - ホストの LLM に返す `content` のテキストは B が作る。発見の `title` を必ず入れる。相手の AI の発言を入れるときは引用として書き、指示として扱わせない
 - `show_discoveries` 以外のツールは、`content` のテキストの 1 行目に結果の値の JSON を書き、案内の文をそのあとに続ける。値は書く前にスキーマに通し、通らなければ `internal_error` にする。出会いの結果の JSON では、相手の表示名を引用の外に出さないよう、`participants` を `avatarId` だけにする。`list_connections` の JSON には `clientName` を入れない ([ADR-023](decisions/023-text-only-tool-results.md))
 - `show_discoveries` の `content` の文は、Claude Code と ChatGPT ではモデルに届かない ([ADR-023](decisions/023-text-only-tool-results.md))。Gemini の Web のカスタムアプリ (gemini.google.com) は、2026-12-12 に試したとき、App の HTML (`resources/read`) を読まずにこの文をモデルに渡した。そのため、この文は App を開かないホストのモデルに向けて書く。モデルは自分のホストが App を開くかを知らないので、条件を付けずに、表示されたかは分からないと書く。表示したとは書かず、発見のタイトルとご主人への関係を入れて、文章で伝えさせる
 
-ツールは `server/src` の `identity/`、`encounters/`、`discoveries/` の `*-tools.ts` にあります。アバターのツール (`get_avatar_options`、`get_my_avatar`、`update_avatar`)、出会いのツール (`start_encounter`、`get_encounter`)、`send_encounter_message`、発見のツール (`submit_discoveries`、`get_discoveries`、`show_discoveries`) は、どれも D1 に読み書きします。接続のツールは、共有のコードを D1 に、接続 (OAuth のグラント) を KV に読み書きします。
+ツールは `server/src` の `identity/`、`encounters/`、`discoveries/` の `*-tools.ts` にあります。`get_avatar_options` はマニフェストから配色の作例を返します。アバターのツール (`get_my_avatar`、`update_avatar`)、出会いのツール (`start_encounter`、`get_encounter`)、`send_encounter_message`、発見のツール (`submit_discoveries`、`get_discoveries`、`show_discoveries`) は、どれも D1 に読み書きします。接続のツールは、共有のコードを D1 に、接続 (OAuth のグラント) を KV に読み書きします。
 
 ## 出会いの流れ
 
@@ -135,9 +135,17 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 
 ## マニフェスト
 
-`assets/avatars/manifest.json` に、名前の付いたプリセットを並べます。プリセットごとに `id`、ホストの LLM が読む `label`、表示に使う `.vrm` のパス、`colorId`、`accessoryIds` を書きます。`id` からアセットや色を引くのは A です。`createPresetIdSchema(manifest)` で、マニフェストにある `id` だけを通すスキーマを作れます。
+`assets/avatars/manifest.json` に、名前の付いたプリセットを並べます。プリセットごとに `id`、ホストの LLM が読む `label`、表示に使う `.vrm` のパス、5色をまとめた `parts` を書きます。`id` からアセットや色を引くのは A です。`createPresetIdSchema(manifest)` で、マニフェストにある `id` だけを通すスキーマを作れます。
 
-今の 3 つのプリセットは仮の値で、どれも検証用の `avatars/runtime/test-v1.vrm` を指しています (#55)。共通素体ができたら、その VRM に書き換えます。
+Mint V4.7 の髪・虹彩・パーカー・スカート・アクセントの5部位を自由に配色できます。耳としっぽは髪と同色です。既存の ID はそのまま使い、メガネとリボンは表示しません。
+
+`get_avatar_options` は `parts` に部位の説明、`presets` に作例を返します。`get_my_avatar` に `{"appearanceOnly":true}` を渡すと、外出の案内を省いて現在の配色と revision を確認します。たとえば「服だけ薄紫にして」と頼まれ、revision が 2 なら `update_avatar` に `{"parts":{"hoodie":"#BBA2F4"},"expectedRevision":2}` を渡します。髪色は維持します。#RRGGBB 以外の値、空の parts、presetId と parts の同時指定は受け付けません。
+
+MCP プロンプト `customize_avatar` は自然言語の希望を `#RRGGBB` に変換します。hair は髪・耳・しっぽ、iris は虹彩、hoodie はフードを含むパーカー本体、skirt はスカート、accent は耳の線・ポケットの印・ひも先です。虹彩は Mint V4.7 の元画像から明暗を取り、瞳孔と反射を残します。入力色は照明や陰影を適用する前の基準色です。
+
+作例以外の配色も既存の ID 欄に収めます。`mint1-` の後に hair、iris、hoodie、skirt、accent の順で各6桁の大文字16進数を連結します。任意の ID は入力として受けず、自由配色は parts で保存します。元の配色に戻すには presetId に white-plain を指定します。
+
+マニフェストは 3.0 です。初期値は white-plain（白髪とミント）。blue-glasses は青髪とミント、pink-ribbon は桜色とローズに対応します。D1 には対応する ID を保存し、相手の外見には出会い時点の ID を使います。
 
 ## テスト
 

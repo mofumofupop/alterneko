@@ -102,6 +102,24 @@ const setup = () => {
 };
 
 describe("showDiscoveries", () => {
+  it("自由配色でも相手は出会った時、本人は表示時の配色を使う", async () => {
+    const { db, createAvatar, setPreset, meet, addDiscovery } = setup();
+    const then = "mint1-0102030405060708090A0B0C0D0E0F";
+    const now = "mint1-ABCDEF123456123456ABCDEFABCDEF";
+    const a = await createAvatar("alice", "white-plain"),
+      b = await createAvatar("bob", then);
+    const id = addDiscovery("disc_colors", await meet(a, b), a, b);
+    setPreset(b, "white-plain");
+    setPreset(a, now);
+    const result = await showDiscoveries(db, a, [
+      { discoveryId: id, relevance: "色の確認" },
+    ]);
+    expect(result.ok && result.collection).toMatchObject({
+      viewerAvatar: { appearancePresetId: now },
+      discoveries: [{ sourceAvatar: { appearancePresetId: then } }],
+    });
+  });
+
   it("出会った順に並べ、相手の表示名と外見は出会ったとき、本人の外見は呼んだ時点のものにする", async () => {
     const { db, createAvatar, setPreset, setName, meet, addDiscovery } =
       setup();

@@ -1,5 +1,7 @@
 import {
   AvatarManifestSchema,
+  readPalette,
+  type AvatarParts,
   type AvatarManifest,
 } from "@alterneko/contracts";
 import manifestJson from "../../../../assets/avatars/manifest.json";
@@ -14,8 +16,9 @@ export type ResolvedAppearance = {
   label: string;
   /** 読む VRM。null ならシルエットで出す */
   vrmUrl: URL | null;
-  /** マニフェストにあるプリセットか */
+  /** 表示できる外見か */
   known: boolean;
+  parts?: AvatarParts;
 };
 
 export const UNKNOWN_LABEL = "まだ知らない姿";
@@ -26,12 +29,18 @@ export const resolveAppearance = (
   config: AssetConfig,
   avatarManifest: AvatarManifest = manifest,
 ): ResolvedAppearance => {
-  const preset = avatarManifest.presets.find(
-    (candidate) => candidate.id === presetId,
-  );
+  const custom = readPalette(presetId);
+  const preset = custom
+    ? { ...avatarManifest.presets[0], label: "自由配色", parts: custom }
+    : avatarManifest.presets.find((candidate) => candidate.id === presetId);
   if (!preset) return { label: UNKNOWN_LABEL, vrmUrl: null, known: false };
   const vrmUrl =
     config.vrmOverride ??
     (config.baseUrl ? new URL(preset.asset, config.baseUrl) : null);
-  return { label: preset.label, vrmUrl, known: true };
+  return {
+    label: preset.label,
+    vrmUrl,
+    known: true,
+    parts: config.vrmOverride ? undefined : preset.parts,
+  };
 };
