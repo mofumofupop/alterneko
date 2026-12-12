@@ -86,7 +86,9 @@ describe("resolveAssetConfig", () => {
     });
     expect(config.baseUrl).toBeNull();
     expect(motionUrl(config, "idle")).toBeNull();
-    expect(resolveAppearance("pink-ribbon", config).vrmUrl).toBeNull();
+    expect(
+      resolveAppearance("mint1-FFB4CC75DAD0EE96AB17495822D5CA", config).vrmUrl,
+    ).toBeNull();
   });
 
   it("開発サーバーでは自分の origin から取り、直接開いたときだけ URL パラメーターで上書きできる", () => {
@@ -162,14 +164,17 @@ describe("resolveAppearance", () => {
     location: location(),
   });
 
-  it("マニフェストのプリセットから名前と VRM の URL を引く", () => {
-    const appearance = resolveAppearance("pink-ribbon", config);
+  it("配色から共通 VRM の URL を引く", () => {
+    const appearance = resolveAppearance(
+      "mint1-FFB4CC75DAD0EE96AB17495822D5CA",
+      config,
+    );
     expect(appearance.known).toBe(true);
     expect(appearance.parts).toMatchObject({
       hair: "#FFB4CC",
       hoodie: "#EE96AB",
     });
-    expect(appearance.label).toBe("桜色の髪とローズピンクのパーカー");
+    expect(appearance.label).toBe("Alterneko");
     expect(appearance.vrmUrl?.href).toBe(
       "https://alterneko.example.com/avatars/runtime/mint-v47.vrm",
     );
@@ -189,7 +194,7 @@ describe("resolveAppearance", () => {
     });
     expect(look.vrmUrl?.pathname).toBe("/avatars/runtime/mint-v47.vrm");
   });
-  it("マニフェストにないプリセットは、VRM を読まずに「まだ知らない姿」と呼ぶ", () => {
+  it("未知の配色は、VRM を読まずに「まだ知らない姿」と呼ぶ", () => {
     const appearance = resolveAppearance("not-in-manifest", config);
     expect(appearance).toEqual({
       label: UNKNOWN_LABEL,

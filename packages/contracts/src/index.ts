@@ -41,7 +41,7 @@ export {
   readPalette,
 } from "./manifest.ts";
 export type { AvatarParts, AvatarManifest } from "./manifest.ts";
-export { AvatarManifestSchema, createPresetIdSchema } from "./manifest.ts";
+export { AvatarManifestSchema } from "./manifest.ts";
 export type {
   AvatarOptions,
   DiscoveryCollection,

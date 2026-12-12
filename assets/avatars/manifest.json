@@ -1,41 +1,11 @@
 {
   "schemaVersion": "3.0",
-  "presets": [
-    {
-      "id": "white-plain",
-      "label": "真珠色の白髪とミントのパーカー",
-      "asset": "avatars/runtime/mint-v47.vrm",
-      "parts": {
-        "hair": "#FAF6FA",
-        "iris": "#75DAD0",
-        "hoodie": "#DAEBF1",
-        "skirt": "#174958",
-        "accent": "#22D5CA"
-      }
-    },
-    {
-      "id": "pink-ribbon",
-      "label": "桜色の髪とローズピンクのパーカー",
-      "asset": "avatars/runtime/mint-v47.vrm",
-      "parts": {
-        "hair": "#FFB4CC",
-        "iris": "#75DAD0",
-        "hoodie": "#EE96AB",
-        "skirt": "#174958",
-        "accent": "#22D5CA"
-      }
-    },
-    {
-      "id": "blue-glasses",
-      "label": "くすみブルーの髪とミントのパーカー",
-      "asset": "avatars/runtime/mint-v47.vrm",
-      "parts": {
-        "hair": "#93B8EF",
-        "iris": "#75DAD0",
-        "hoodie": "#DAEBF1",
-        "skirt": "#174958",
-        "accent": "#22D5CA"
-      }
-    }
-  ]
+  "asset": "avatars/runtime/mint-v47.vrm",
+  "defaults": {
+    "hair": "#FAF6FA",
+    "iris": "#75DAD0",
+    "hoodie": "#DAEBF1",
+    "skirt": "#174958",
+    "accent": "#22D5CA"
+  }
 }

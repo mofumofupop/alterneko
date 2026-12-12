@@ -175,6 +175,8 @@ it("MCPで任意色を部分更新し、競合時には上書きしない", asyn
   });
   expect(first.guidance).not.toContain(BEFORE_GOING_OUT);
   expect(first.guidance).not.toContain("猫の名前を聞き");
+  expect(first.value).not.toHaveProperty("presetId");
+  expect(options.value).not.toHaveProperty("presets");
   expect(first.value.parts).toMatchObject({
     hair: "#FAF6FA",
     hoodie: "#DAEBF1",
@@ -213,7 +215,7 @@ it("MCPで任意色を部分更新し、競合時には上書きしない", asyn
     revision: 2,
   });
   const reset = await callTool(owner, "update_avatar", {
-    presetId: "white-plain",
+    parts: options.value.defaults,
     expectedRevision: 2,
   });
   expect(reset.value.parts).toEqual(first.value.parts);

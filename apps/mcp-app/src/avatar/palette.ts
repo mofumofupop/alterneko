@@ -103,7 +103,7 @@ function recolor(
 }
 
 export function tint(vrm: VRM, parts: AvatarParts) {
-  const defaults = manifest.presets[0].parts;
+  const defaults = manifest.defaults;
   for (const m of vrm.materials ?? []) {
     if (!(m instanceof MToonMaterial) || m.isOutline) continue;
     switch (m.name) {

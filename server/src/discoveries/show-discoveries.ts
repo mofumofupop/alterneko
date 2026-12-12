@@ -4,6 +4,7 @@ import {
   type DiscoveryId,
 } from "@alterneko/contracts";
 
+import { displayPalette } from "../identity/avatar-manifest.ts";
 type ShownRow = {
   discovery_id: string;
   encounter_id: string;
@@ -121,7 +122,7 @@ export const showDiscoveries = async (
   const viewer = (viewerResult.results as { preset_id: string }[])[0];
   // relevance は見せた印にもなるので (ADR-034)、結果を組み立てられたときだけ保存する。
   const collection = DiscoveryCollectionSchema.parse({
-    viewerAvatar: { appearancePresetId: viewer?.preset_id },
+    viewerAvatar: { appearancePresetId: displayPalette(viewer?.preset_id) },
     discoveries: [
       ...rows.map((row) => ({
         id: row.discovery_id,
@@ -129,7 +130,7 @@ export const showDiscoveries = async (
         sourceAvatar: {
           avatarId: row.source_avatar_id,
           displayName: row.source_display_name,
-          appearancePresetId: row.source_preset_id,
+          appearancePresetId: displayPalette(row.source_preset_id),
         },
         origin: "encounter",
         relevance: { summary: relevanceById.get(row.discovery_id) },
@@ -145,7 +146,7 @@ export const showDiscoveries = async (
               sourceAvatar: {
                 avatarId: row.source_avatar_id,
                 displayName: row.source_display_name,
-                appearancePresetId: row.source_preset_id,
+                appearancePresetId: displayPalette(row.source_preset_id),
               },
             }),
       })),

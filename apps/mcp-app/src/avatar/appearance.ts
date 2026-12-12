@@ -23,24 +23,21 @@ export type ResolvedAppearance = {
 
 export const UNKNOWN_LABEL = "まだ知らない姿";
 
-/** 外見のプリセットの ID から、名前と VRM の URL を引く */
+/** 保存された配色から、名前と VRM の URL を引く */
 export const resolveAppearance = (
-  presetId: string,
+  palette: string,
   config: AssetConfig,
   avatarManifest: AvatarManifest = manifest,
 ): ResolvedAppearance => {
-  const custom = readPalette(presetId);
-  const preset = custom
-    ? { ...avatarManifest.presets[0], label: "自由配色", parts: custom }
-    : avatarManifest.presets.find((candidate) => candidate.id === presetId);
-  if (!preset) return { label: UNKNOWN_LABEL, vrmUrl: null, known: false };
+  const parts = readPalette(palette);
+  if (!parts) return { label: UNKNOWN_LABEL, vrmUrl: null, known: false };
   const vrmUrl =
     config.vrmOverride ??
-    (config.baseUrl ? new URL(preset.asset, config.baseUrl) : null);
+    (config.baseUrl ? new URL(avatarManifest.asset, config.baseUrl) : null);
   return {
-    label: preset.label,
+    label: "Alterneko",
     vrmUrl,
     known: true,
-    parts: config.vrmOverride ? undefined : preset.parts,
+    parts: config.vrmOverride ? undefined : parts,
   };
 };

@@ -102,7 +102,7 @@ describe("ツールで想定していない例外が出たとき", () => {
   // D1 か OAUTH_KV を使うツールすべて。get_avatar_options はマニフェストしか読まない。
   it.each([
     ["get_my_avatar", {}],
-    ["update_avatar", { presetId: "blue-glasses", expectedRevision: 0 }],
+    ["update_avatar", { parts: { hair: "#112233" }, expectedRevision: 0 }],
     ["start_encounter", {}],
     ["get_encounter", { encounterId: ENCOUNTER_ID }],
     [

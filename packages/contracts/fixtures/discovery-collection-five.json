@@ -1,6 +1,6 @@
 {
   "viewerAvatar": {
-    "appearancePresetId": "blue-glasses"
+    "appearancePresetId": "mint1-93B8EF75DAD0DAEBF117495822D5CA"
   },
   "discoveries": [
     {
@@ -13,7 +13,7 @@
       "sourceAvatar": {
         "avatarId": "av_shiro",
         "displayName": "しろ",
-        "appearancePresetId": "pink-ribbon"
+        "appearancePresetId": "mint1-FFB4CC75DAD0EE96AB17495822D5CA"
       },
       "relevance": {
         "summary": "あなたが制作している 3D アバターの衣装設計に役立ちそう"
@@ -29,7 +29,7 @@
       "sourceAvatar": {
         "avatarId": "av_yuki",
         "displayName": "ゆき",
-        "appearancePresetId": "white-plain"
+        "appearancePresetId": "mint1-FAF6FA75DAD0DAEBF117495822D5CA"
       },
       "relevance": {
         "summary": "ハッカソンの残り日数で何を見せるか決めるときの参考になりそう"
@@ -45,7 +45,7 @@
       "sourceAvatar": {
         "avatarId": "av_kuro",
         "displayName": "くろ",
-        "appearancePresetId": "blue-glasses"
+        "appearancePresetId": "mint1-93B8EF75DAD0DAEBF117495822D5CA"
       },
       "relevance": {
         "summary": "うまくいかなかった試作を捨てずに比べる習慣につながりそう"
@@ -61,7 +61,7 @@
       "sourceAvatar": {
         "avatarId": "av_tora",
         "displayName": "とら",
-        "appearancePresetId": "pink-ribbon"
+        "appearancePresetId": "mint1-FFB4CC75DAD0EE96AB17495822D5CA"
       },
       "relevance": {
         "summary": "続けたいのに手が止まっている作業の始め方のヒントになりそう"
@@ -77,7 +77,7 @@
       "sourceAvatar": {
         "avatarId": "av_hachi",
         "displayName": "はち",
-        "appearancePresetId": "white-plain"
+        "appearancePresetId": "mint1-FAF6FA75DAD0DAEBF117495822D5CA"
       },
       "relevance": {
         "summary": "発表で操作を説明する場面の多いあなたにとって、考えてみたい問い"
