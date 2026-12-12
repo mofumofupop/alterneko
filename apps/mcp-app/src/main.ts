@@ -22,8 +22,10 @@ import { canUseWebGL, createStage, type Stage } from "./scene/stage.ts";
 import type { Spot } from "./scene/world.ts";
 import {
   continueInChat,
+  singleFlight,
   toContinuedDiscovery,
   type ChatBridge,
+  type ContinuedDiscovery,
 } from "./tools/continue-in-chat.ts";
 import {
   connectToHost,
@@ -51,6 +53,12 @@ const config = resolveAssetConfig({
   location: window.location,
 });
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+// 一覧を描き直しても、チャットに送るのは同時に 1 件だけにする (updateModelContext は前の文脈を上書きする)
+const sendToChat = singleFlight(
+  (chat: ChatBridge, discovery: ContinuedDiscovery) =>
+    continueInChat(chat, discovery),
+);
 
 let stage: Stage | null = null;
 let actors: Actor[] = [];
@@ -159,7 +167,7 @@ const show = (result: CollectionResult, chat: ChatBridge | null = null) => {
     labelFor,
     chat
       ? (discovery) =>
-          continueInChat(
+          sendToChat(
             chat,
             toContinuedDiscovery(
               discovery,

@@ -98,3 +98,27 @@ export const continueInChat = async (
     return { ok: false, reason: "チャットに送れませんでした" };
   }
 };
+
+export const BUSY_REASON = "ほかの発見をチャットに送っているところです";
+
+/**
+ * 送り終えるまで、次の「話し続ける」を受け付けない。
+ * 一覧のボタンは view で押せなくするが、新しいツールの結果で一覧を描き直したときも、送っている途中の 1 件と重ならないようにする。
+ *
+ * @example
+ * const send = singleFlight((discovery) => continueInChat(app, discovery));
+ */
+export const singleFlight = <Args extends unknown[]>(
+  task: (...args: Args) => Promise<ContinueResult>,
+) => {
+  let running = false;
+  return async (...args: Args): Promise<ContinueResult> => {
+    if (running) return { ok: false, reason: BUSY_REASON };
+    running = true;
+    try {
+      return await task(...args);
+    } finally {
+      running = false;
+    }
+  };
+};

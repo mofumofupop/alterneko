@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  BUSY_REASON,
   buildModelContext,
   canContinueInChat,
   CONTINUE_MESSAGE,
   continueInChat,
   type ChatBridge,
   type ContinuedDiscovery,
+  type ContinueResult,
+  singleFlight,
 } from "./continue-in-chat.ts";
 
 type Capabilities = ReturnType<ChatBridge["getHostCapabilities"]>;
@@ -104,5 +107,66 @@ describe("continueInChat", () => {
     expect((await continueInChat(fake, discovery)).ok).toBe(false);
     expect(fake.sendMessage).not.toHaveBeenCalled();
     warn.mockRestore();
+  });
+});
+
+describe("singleFlight", () => {
+  it("送り終えるまで次を受け付けず、送り終えたら受け付ける", async () => {
+    let finish: (result: ContinueResult) => void = () => {};
+    const task = vi.fn(
+      (_name: string) =>
+        new Promise<ContinueResult>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const send = singleFlight(task);
+
+    const first = send("A");
+    expect(await send("B")).toEqual({ ok: false, reason: BUSY_REASON });
+    expect(task).toHaveBeenCalledTimes(1);
+    expect(task).toHaveBeenCalledWith("A");
+
+    finish({ ok: true });
+    expect(await first).toEqual({ ok: true });
+
+    const third = send("C");
+    finish({ ok: true });
+    expect(await third).toEqual({ ok: true });
+    expect(task).toHaveBeenLastCalledWith("C");
+  });
+
+  it("A を送っている途中で B を押しても、A の文に B の文脈が付かない", async () => {
+    const contexts: string[] = [];
+    const sentWith: string[] = [];
+    let current = "";
+    let releaseA: () => void = () => {};
+    const bridge = {
+      updateModelContext: vi.fn(async ({ content }) => {
+        const [block] = content ?? [];
+        current = block?.type === "text" ? block.text : "";
+        contexts.push(current);
+        if (contexts.length === 1) {
+          await new Promise<void>((resolve) => {
+            releaseA = resolve;
+          });
+        }
+        return {};
+      }),
+      sendMessage: vi.fn(async () => {
+        sentWith.push(current);
+        return {};
+      }),
+    } satisfies Parameters<typeof continueInChat>[0];
+    const send = singleFlight((d: ContinuedDiscovery) =>
+      continueInChat(bridge, d),
+    );
+    const a = { ...discovery, title: "A の発見" };
+    const b = { ...discovery, title: "B の発見" };
+
+    const first = send(a);
+    expect((await send(b)).ok).toBe(false);
+    releaseA();
+    expect(await first).toEqual({ ok: true });
+    expect(sentWith).toEqual([buildModelContext(a)]);
   });
 });
