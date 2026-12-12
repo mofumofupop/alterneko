@@ -46,16 +46,16 @@ const FONT_STYLESHEET_PATH = "/fonts/line-seed-jp/line-seed-jp.css";
 
 // 値は Figma の「UI 決定版」の部品と変数「UI 現状」(Light と Dark) に合わせ、App と見た目を揃える (#75)。
 // ダークの枠だけのボタン (許可しない、コードではじめる) は、Figma の変数と違って枠の線を付けない。線の幅は残してライトと寸法を揃える。
-// Figma にない共有のコードの欄の赤と緑は、ライトでもダークでも、欄とカードの地に 4.5:1 以上あるものを選んだ。
+// 共有のコードの欄は、8 文字以外をパレットの Pink、8 文字を Mint にする。ライトとダークで同じ値を使う。
 const STYLE = `
 :root {
   color-scheme: light dark;
-  --page-bg: #f3fafa; --app-bg: #f3fafa; --app-frame: #07333f; --app-line: #07333f4d;
+  --page-bg: #f9f9f7; --app-bg: #f3fafa; --app-frame: #07333f; --app-line: #07333f4d;
   --text-primary: #07333f; --text-secondary: #395c65;
   --label-bg: #07333f; --label-text: #f3fafa;
-  --button-primary-bg: #07333f; --button-primary-text: #ffffff;
-  --button-secondary-bg: #ffffff; --button-secondary-text: #07333f; --button-secondary-border: #07333f;
-  --field-bg: #ffffff; --code-invalid: #d1242f; --code-valid: #1a7f37; --focus: #07333f;
+  --button-primary-bg: #07333f; --button-primary-text: #f3fafa;
+  --button-secondary-bg: #f3fafa; --button-secondary-text: #07333f; --button-secondary-border: #07333f;
+  --field-bg: #ffffff; --code-invalid: #ff2e88; --code-valid: #01dfca; --focus: #07333f;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -63,8 +63,8 @@ const STYLE = `
     --text-primary: #f3fafa; --text-secondary: #cdd6d9;
     --label-bg: #01dfca; --label-text: #07333f;
     --button-primary-bg: #f3fafa; --button-primary-text: #07333f;
-    --button-secondary-bg: #30302e; --button-secondary-text: #f3fafa; --button-secondary-border: transparent;
-    --field-bg: #041f26; --code-invalid: #ff7b72; --code-valid: #3fb950; --focus: #01dfca;
+    --button-secondary-bg: #517079; --button-secondary-text: #f3fafa; --button-secondary-border: transparent;
+    --field-bg: #041f26; --focus: #01dfca;
   }
 }
 * { box-sizing: border-box; }
