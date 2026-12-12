@@ -95,6 +95,7 @@ pnpm --filter @alterneko/mcp-app build   # dist/index.html を作る
 | --- | --- |
 | `fixture=single` / `two` / `five` | contracts の fixture (1 件、2 件、5 件)。省くと `single` |
 | `fixture=invalid` / `unknown-preset` | スキーマに合わない入力 / マニフェストにないプリセット |
+| `chat=mock` | 「話し続ける」のボタンを出す。押すと、ホストに送る中身をブラウザーのコンソールに出す |
 | `vrm=<URL>` | すべての猫に使う VRM。gitignore した `apps/mcp-app/.local/` に置いたファイルは `/.local/...` で読める |
 | `motions=<URL>` / `motions=none` | VRMA (`idle.vrma`、`wave.vrma`、`bow.vrma`) を探すフォルダ / VRMA を読まない |
 
@@ -107,7 +108,7 @@ App は VRM と VRMA を次の順で決めた取得元から読みます (ADR-02
 
 VRM は `<取得元>/<manifest.json の asset>`、VRMA は `<取得元>/avatars/motions/<役割>.vrma` です。
 
-文字の LINE Seed JP も、同じ取得元の `/fonts/line-seed-jp.css` から読みます (ADR-032)。開発サーバー (5174) は `/fonts/` を配らないので、直接開くと端末の書体で出ます。LINE Seed JP で見たいときは、`pnpm dev` の server を起動したうえで `VITE_AVATAR_URL=http://localhost:5173` を付けて開発サーバーを起動します。フォントの版は server の devDependencies の `@fontsource/line-seed-jp` で決まり、上げると woff2 を置くフォルダの名前も変わります。
+文字の LINE Seed JP も、同じ取得元の `/fonts/line-seed-jp.css` から読みます (ADR-036)。開発サーバー (5174) は `/fonts/` を配らないので、直接開くと端末の書体で出ます。LINE Seed JP で見たいときは、`pnpm dev` の server を起動したうえで `VITE_AVATAR_URL=http://localhost:5173` を付けて開発サーバーを起動します。フォントの版は server の devDependencies の `@fontsource/line-seed-jp` で決まり、上げると woff2 を置くフォルダの名前も変わります。
 
 猫を立たせるワールド (`apps/mcp-app/src/scene/world.ts`、#51) は、`pnpm --filter @alterneko/mcp-app dev` で開いた Vite の `/world-preview.html` で確かめられます。このページは開発用で、`pnpm build:app` の HTML には入りません。クエリで相手の猫の数 (`partners=0〜5`)、舞台の幅 (`width`)、テーマ (`theme=light` か `theme=dark`) を変えられます。テーマはページのセレクトでも、作り直さずに切り替えられます。本番の App はいまライトだけを出します (ADR-029)。`vrm=/.local/sample-vrm1.vrm` のように VRM の URL を渡すと、人形の代わりに VRM を立たせます。ローカルのサンプルの VRM は `apps/mcp-app/.local/` などに置き、コミットしません。
 

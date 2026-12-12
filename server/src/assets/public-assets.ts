@@ -11,7 +11,7 @@ const GLTF_BINARY_MIME_TYPE = "model/gltf-binary";
 const IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable";
 
 /**
- * /fonts/line-seed-jp.css は版で変えないパスなので、使うたびに server に確かめさせる (ADR-032)。
+ * /fonts/line-seed-jp.css は版で変えないパスなので、使うたびに server に確かめさせる (ADR-036)。
  * 静的アセットには、いまの版のフォルダの woff2 しかない。期限付きで覚えさせると、版を上げたあとも
  * 古い CSS が消えた版の woff2 を指し、そのあいだは LINE Seed JP で出ない (PR #93 のレビュー)。
  * 中身が変わっていなければ ETag で 304 が返るので、確かめる通信は小さい。
@@ -52,7 +52,7 @@ export type PublicAssetKind = {
 /**
  * パスが、server が CORS を付けて配るアセットのどれに当たるか。当たらなければ null。
  * - /avatars/ の下: .vrm と .vrma (ADR-025)
- * - /fonts/ の下: LINE Seed JP の CSS と、版を付けたフォルダの woff2 と LICENSE (ADR-032)
+ * - /fonts/ の下: LINE Seed JP の CSS と、版を付けたフォルダの woff2 と LICENSE (ADR-036)
  *
  * @example
  * publicAssetKind("/avatars/runtime/test-v1.vrm"); // => { contentType: "model/gltf-binary", cacheControl: "public, max-age=31536000, immutable" }
@@ -76,7 +76,7 @@ export const publicAssetKind = (pathname: string): PublicAssetKind | null => {
 
 /**
  * /avatars/ と /fonts/ の下のリクエストに、Worker の静的アセットから答える。
- * CORS のヘッダーを付け、見つかったファイルには種類ごとのキャッシュを付ける (ADR-025、ADR-032)。
+ * CORS のヘッダーを付け、見つかったファイルには種類ごとのキャッシュを付ける (ADR-025、ADR-036)。
  * フォントは別の origin から読むと CORS で取得するので、Allow-Origin がないと App で使えない。
  *
  * @example

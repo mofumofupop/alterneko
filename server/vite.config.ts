@@ -56,7 +56,7 @@ const avatarAssets = (): Plugin => ({
 });
 
 /**
- * LINE Seed JP を /fonts/ の下で配る (#90、ADR-032)。
+ * LINE Seed JP を /fonts/ の下で配る (#90、ADR-036)。
  * /fonts/line-seed-jp.css は版で変えないパスに置き、woff2 と LICENSE は /fonts/line-seed-jp/<版>/ に置く。
  * 古い版のフォルダは、アバターと同じく写し先を丸ごと消さずに、いまの版のほかだけを消す。
  */
@@ -87,10 +87,8 @@ const fontAssets = (): Plugin => ({
   },
 });
 
-const ICON_FILE = join(
-  import.meta.dirname,
-  "../assets/brand/alterneko-icon.png",
-);
+const BRAND_DIR = join(import.meta.dirname, "../assets/brand");
+const ICON_FILE = join(BRAND_DIR, "alterneko-icon.png");
 
 /**
  * PNG を 1 枚だけ入れた ICO を作る。ICO の中身は PNG のままでよい (Windows Vista 以降の形式)。
@@ -118,12 +116,18 @@ const pngToIco = (png: Buffer) => {
  * assets/brand/ のアイコンを /icon.png と /favicon.ico で配る。
  * /icon.png は MCP の initialize で返すサーバーのアイコン (server/src/mcp/server-info.ts)。
  * /favicon.ico は、ドメインのファビコンを表示に使うクライアントやブラウザのため。
+ * ロゴの .svg は /brand/ の下で配り、/authorize の画面のヘッダーで使う (server/src/identity/authorize.ts)。
  */
 const brandAssets = (): Plugin => ({
   name: "alterneko-brand-assets",
   config: () => {
-    mkdirSync(STAGED_ASSETS_DIR, { recursive: true });
+    mkdirSync(join(STAGED_ASSETS_DIR, "brand"), { recursive: true });
     cpSync(ICON_FILE, join(STAGED_ASSETS_DIR, "icon.png"));
+    for (const file of readdirSync(BRAND_DIR).filter((name) =>
+      name.endsWith(".svg"),
+    )) {
+      cpSync(join(BRAND_DIR, file), join(STAGED_ASSETS_DIR, "brand", file));
+    }
     writeFileSync(
       join(STAGED_ASSETS_DIR, "favicon.ico"),
       pngToIco(readFileSync(ICON_FILE)),
@@ -132,5 +136,5 @@ const brandAssets = (): Plugin => ({
 });
 
 export default defineConfig({
-  plugins: [avatarAssets(), fontAssets(), brandAssets(), cloudflare()],
+  plugins: [avatarAssets(), brandAssets(), fontAssets(), cloudflare()],
 });

@@ -20,7 +20,7 @@ export default defineConfig(({ isPreview }) => {
       previewUrls: true,
       // assets/avatars/ の .vrm と .vrma を /avatars/ の下で、LINE Seed JP を /fonts/ の下で、
       // assets/brand/ のアイコンを /icon.png と /favicon.ico で配る。
-      // どのファイルを配るかは vite.config.ts で決める (ADR-025、ADR-032)。
+      // どのファイルを配るかは vite.config.ts で決める (ADR-025、ADR-036)。
       // CORS とキャッシュのヘッダーを付けるため、/avatars/ と /fonts/ の下は Worker が先に受ける。
       assets: { runWorkerFirst: ["/avatars/*", "/fonts/*"] },
       env: {

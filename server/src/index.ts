@@ -135,7 +135,7 @@ const providerFor = (origin: string): OAuthProvider<AuthorizeEnv> => {
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-/** Worker が受け取る env。ASSETS は /avatars/ の .vrm と .vrma と、/fonts/ のフォントを配る静的アセット (ADR-025、ADR-032) */
+/** Worker が受け取る env。ASSETS は /avatars/ の .vrm と .vrma と、/fonts/ のフォントを配る静的アセット (ADR-025、ADR-036) */
 type WorkerEnv = AuthorizeEnv & { ASSETS: Fetcher };
 
 export default {

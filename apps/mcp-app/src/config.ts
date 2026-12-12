@@ -104,7 +104,7 @@ export const motionUrl = (
 };
 
 /**
- * LINE Seed JP の `@font-face` をまとめた CSS の URL。`<取得元>/fonts/line-seed-jp.css` (ADR-032)。
+ * LINE Seed JP の `@font-face` をまとめた CSS の URL。`<取得元>/fonts/line-seed-jp.css` (ADR-036)。
  * 取得元がなければ null で、端末のふだんの書体で出す。
  */
 export const fontStylesheetUrl = (config: AssetConfig): URL | null =>

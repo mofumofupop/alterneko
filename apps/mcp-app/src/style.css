@@ -1,6 +1,6 @@
 :root {
   color-scheme: light dark;
-  /* LINE Seed JP は server から読む (ADR-032)。読めなければ後ろの書体で出す */
+  /* LINE Seed JP は server から読む (ADR-036)。読めなければ後ろの書体で出す */
   font-family: "LINE Seed JP", system-ui, sans-serif;
   line-height: 1.7;
 }
@@ -66,4 +66,37 @@ body {
 
 .error {
   margin: 0;
+}
+
+.discovery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+
+.continue-button {
+  padding: 6px 16px;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.continue-button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.continue-status {
+  margin: 0;
+  font-size: 0.85rem;
+  opacity: 0.7;
+}
+
+.continue-status:empty {
+  display: none;
 }

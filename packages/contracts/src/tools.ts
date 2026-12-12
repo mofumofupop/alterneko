@@ -109,13 +109,13 @@ export const ASSET_ORIGIN_META_NAME = "alterneko-asset-origin";
 export const AVATAR_ASSET_PATH_PREFIX = "/avatars/";
 
 /**
- * server がフォントを配るパスの接頭辞 (ADR-032)。
+ * server がフォントを配るパスの接頭辞 (ADR-036)。
  * App の CSP の `resourceDomains` に server の origin が入るので、App はここから CSS とフォントを読める。
  */
 export const FONT_ASSET_PATH_PREFIX = "/fonts/";
 
 /**
- * App の文字に使う LINE Seed JP の `@font-face` をまとめた CSS (ADR-032)。
+ * App の文字に使う LINE Seed JP の `@font-face` をまとめた CSS (ADR-036)。
  * App は `${origin}/fonts/line-seed-jp.css` を `<link rel="stylesheet">` で読み、`font-family: "LINE Seed JP"` で使う。
  * CSS のパスは版で変えない。CSS の中から、版を付けたフォルダの woff2 を指す。
  */
