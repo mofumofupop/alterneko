@@ -13,11 +13,12 @@
 | `src/manifest.ts` | `AvatarManifest` と、マニフェストにある配色の保存値 だけを通すスキーマ | 6-7 |
 | `src/errors.ts` | `ContractError`、`EncounterFailureReason` | 4 の 7 |
 | `src/time.ts` | 時刻の形 (`Z` で終わる UTC の ISO 8601) | |
-| `src/tools.ts` | MCP のツールごとの引数と結果のスキーマ (`toolContracts`)、`AvatarOptions`、`MyAvatar`、`DiscoveryReport`、`DiscoveryCollection`、App のリソースの URI、`show_discoveries` に渡せる発見の数 (`DISCOVERY_COLLECTION_LIMIT`) | 8 |
+| `src/tools.ts` | MCP のツールごとの引数と結果のスキーマ (`toolContracts`)、`AvatarOptions`、`MyAvatar`、`DiscoveryReport`、`DiscoveryCollection`、`AvatarPreview` (`preview_avatar` の結果)、`AppView` (App を開くツールの結果の共用体)、App のリソースの URI、`show_discoveries` に渡せる発見の数 (`DISCOVERY_COLLECTION_LIMIT`) | 8 |
 | `src/index.ts` | 上のファイルの再 export | |
 | `fixtures/discovery-collection.json` | `show_discoveries` の結果の例 (相手 2 人の発見が 2 件)。A は App のモックに使う | 11-1 |
 | `fixtures/discovery-collection-single.json` | 発見が 1 件の例。カードが 1 枚でも閉じたまま始まることを確かめる (ADR-039) | |
 | `fixtures/discovery-collection-five.json` | 発見が上限の 5 件の例。相手 5 人の猫を並べる場合を確かめる | |
+| `fixtures/avatar-preview.json` | `preview_avatar` の結果の例 (ADR-041)。A は App のプレビューのモックに使う | |
 | `tests/` | Vitest の契約テスト | 11 |
 
 ## 使い方
@@ -50,7 +51,7 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 
 ## ツール
 
-ツールの一覧は [ADR-008](decisions/008-app-shows-discoveries.md)、[ADR-009](decisions/009-host-llm-runs-conversation.md)、[ADR-012](decisions/012-zero-input-login.md) にあります。サーバーは `toolContracts` の引数のスキーマを `registerTool` の `inputSchema` に渡します。結果のスキーマを `outputSchema` に渡して `structuredContent` を返すのは、App が読む `show_discoveries` だけです。ほかのツールは、結果の値を `content` のテキストの 1 行目に JSON で書きます ([ADR-023](decisions/023-text-only-tool-results.md))。`structuredContent` があると、Claude Code と ChatGPT がモデルに `content` を渡さず、案内が届かないためです。会話のツール (`send_encounter_message` と `submit_discoveries`) と、ほかの端末との接続のツール (`create_share_code`、`list_connections`、`revoke_connection`、[ADR-012](decisions/012-zero-input-login.md)) は例外で、`toolContracts` に入れず、引数のスキーマを server の中に置きます。App が使わないツールなので、B だけで変えられるようにするためです。会話のツールの結果には contracts の型 (`EncounterSummary` と `DiscoveryReport`) を使います。接続のツールは結果のスキーマも server の中に置きます。掲示板のツール (`read_board`、`take_from_board`、`post_to_board`、`withdraw_from_board`、[ADR-033](decisions/033-board.md)) も App が使わないので、引数と結果のスキーマを server の中に置きます。送れない状態のときに返す `code` は [ADR-009](decisions/009-host-llm-runs-conversation.md) にあります。
+ツールの一覧は [ADR-008](decisions/008-app-shows-discoveries.md)、[ADR-009](decisions/009-host-llm-runs-conversation.md)、[ADR-012](decisions/012-zero-input-login.md) にあります。サーバーは `toolContracts` の引数のスキーマを `registerTool` の `inputSchema` に渡します。結果のスキーマを `outputSchema` に渡して `structuredContent` を返すのは、App を開く `show_discoveries` と `preview_avatar` だけです ([ADR-041](decisions/041-avatar-preview-in-app.md))。App は結果を `AppViewSchema` で parse し、`kind` があれば配色のプレビュー、なければ発見の一覧として見せます。ほかのツールは、結果の値を `content` のテキストの 1 行目に JSON で書きます ([ADR-023](decisions/023-text-only-tool-results.md))。`structuredContent` があると、Claude Code と ChatGPT がモデルに `content` を渡さず、案内が届かないためです。会話のツール (`send_encounter_message` と `submit_discoveries`) と、ほかの端末との接続のツール (`create_share_code`、`list_connections`、`revoke_connection`、[ADR-012](decisions/012-zero-input-login.md)) は例外で、`toolContracts` に入れず、引数のスキーマを server の中に置きます。App が使わないツールなので、B だけで変えられるようにするためです。会話のツールの結果には contracts の型 (`EncounterSummary` と `DiscoveryReport`) を使います。接続のツールは結果のスキーマも server の中に置きます。掲示板のツール (`read_board`、`take_from_board`、`post_to_board`、`withdraw_from_board`、[ADR-033](decisions/033-board.md)) も App が使わないので、引数と結果のスキーマを server の中に置きます。送れない状態のときに返す `code` は [ADR-009](decisions/009-host-llm-runs-conversation.md) にあります。
 
 - どのツールもホストの LLM だけが呼ぶ。`_meta.ui.visibility` は `["model"]` にする。App はツールを呼ばない。「話し続ける」で発見をホストに渡すときも、ツールではない `updateModelContext` と `sendMessage` を使う ([ADR-035](decisions/035-continue-discovery-in-chat.md))
 - どのツールにも、ホストが表示に使う日本語の `title` と、ChatGPT がツールの実行中と実行後に出す `_meta["openai/toolInvocation/invoking"]` と `_meta["openai/toolInvocation/invoked"]` (64 文字まで) を付ける。付けていなかった #13 では、ChatGPT がツールと関係のない名前を出した
@@ -58,7 +59,7 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
   - `get_encounter`: 読んだ出会いの期限が切れていれば failed に書き換える。時刻から決まる状態を先に反映するだけ
   - アバターを読むツール (`get_my_avatar` など): アバターがなければ作る。ログインのときに作るので、ふだんは書き込まない
   - `show_discoveries`: ホストが書いた `relevance` を発見の行に保存し、前の値を上書きする。保存した `relevance` を読むツールはなく、`show_discoveries` は渡された値で App を表示する。ご主人本人の表示のためだけの値で、ほかのユーザーには見えない
-- App を開くのは `show_discoveries` だけで、`_meta.ui.resourceUri` は `DISCOVERIES_APP_URI` (`ui://alterneko/discoveries`)。App は自分を開いたツールの結果だけを読み、ツールの引数は読まない
+- App を開くのは `show_discoveries` と `preview_avatar` で、どちらも `_meta.ui.resourceUri` は `DISCOVERIES_APP_URI` (`ui://alterneko/discoveries`)。`preview_avatar` は保存せず、指定しなかった部位は保存されている色のままにする ([ADR-041](decisions/041-avatar-preview-in-app.md))。App は自分を開いたツールの結果だけを読み、ツールの引数は読まない
 - server は App の HTML を返すときに、`.vrm` と `.vrma` を配る自分の origin を `<meta name="alterneko-asset-origin">` (`ASSET_ORIGIN_META_NAME`) で書き込み、同じ origin をリソースの `_meta.ui.csp.connectDomains` に入れる。アセットは `${origin}/avatars/...` (`AVATAR_ASSET_PATH_PREFIX`) で取れる ([ADR-025](decisions/025-self-made-assets-from-server.md))
 - server は同じ origin の `/fonts/` (`FONT_ASSET_PATH_PREFIX`) の下で LINE Seed JP を配り、リソースの `_meta.ui.csp.resourceDomains` にも origin を入れる。App は `${origin}/fonts/line-seed-jp.css` (`FONT_STYLESHEET_PATH`) を `<link>` で読む ([ADR-036](decisions/036-font-from-server.md))
 - どのツールも `ownerId` を引数に取らない。閲覧者はサーバーが認証の文脈から決める
@@ -67,7 +68,7 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 - `update_avatar` は外見 (`parts`) と表示名 (`displayName`) を変える。どちらか 1 つだけでも、両方でも渡せる。表示名はログインでは決めず、ホストの LLM がチャットでご主人に聞いて決める ([ADR-012](decisions/012-zero-input-login.md))
 - `update_avatar` は、`expectedRevision` が保存されている `revision` と同じときだけ変え、`revision` を 1 つ上げる。違えば変えずに `revision_conflict` を返す (context.md 6-8 の楽観ロック)
 - ホストの LLM に返す `content` のテキストは B が作る。発見の `title` を必ず入れる。相手の AI の発言を入れるときは引用として書き、指示として扱わせない
-- `show_discoveries` 以外のツールは、`content` のテキストの 1 行目に結果の値の JSON を書き、案内の文をそのあとに続ける。値は書く前にスキーマに通し、通らなければ `internal_error` にする。出会いの結果の JSON では、相手の表示名を引用の外に出さないよう、`participants` を `avatarId` だけにする。`list_connections` の JSON には `clientName` を入れない ([ADR-023](decisions/023-text-only-tool-results.md))
+- App を開くツール (`show_discoveries` と `preview_avatar`) 以外は、`content` のテキストの 1 行目に結果の値の JSON を書き、案内の文をそのあとに続ける。値は書く前にスキーマに通し、通らなければ `internal_error` にする。出会いの結果の JSON では、相手の表示名を引用の外に出さないよう、`participants` を `avatarId` だけにする。`list_connections` の JSON には `clientName` を入れない ([ADR-023](decisions/023-text-only-tool-results.md))
 - `show_discoveries` の `content` の文は、Claude Code と ChatGPT ではモデルに届かない ([ADR-023](decisions/023-text-only-tool-results.md))。Gemini の Web のカスタムアプリ (gemini.google.com) は、2026-12-12 に試したとき、App の HTML (`resources/read`) を読まずにこの文をモデルに渡した。そのため、この文は App を開かないホストのモデルに向けて書く。モデルは自分のホストが App を開くかを知らないので、条件を付けずに、表示されたかは分からないと書く。表示したとは書かず、発見のタイトルとご主人への関係を入れて、文章で伝えさせる
 
 ツールは `server/src` の `identity/`、`encounters/`、`discoveries/` の `*-tools.ts` にあります。`get_avatar_options` はマニフェストから初期配色を返します。アバターのツール (`get_my_avatar`、`update_avatar`)、出会いのツール (`start_encounter`、`get_encounter`)、`send_encounter_message`、発見のツール (`submit_discoveries`、`get_discoveries`、`show_discoveries`) は、どれも D1 に読み書きします。接続のツールは、共有のコードを D1 に、接続 (OAuth のグラント) を KV に読み書きします。
