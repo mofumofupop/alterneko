@@ -9,6 +9,7 @@ import {
 } from "@modelcontextprotocol/ext-apps";
 import { Actor } from "./avatar/actor.ts";
 import {
+  portraitPaletteOf,
   SAMPLE_APPEARANCE_PRESET_ID,
   resolveAppearance,
   type ResolvedAppearance,
@@ -284,10 +285,8 @@ const showDiscoveries = (
       : undefined,
     portraitOf: portraits
       ? (discovery) => {
-          // 見本には猫がいないので、アイコンは置き場所の色だけにする
-          if (discovery.origin === "sample") return null;
           const { vrmUrl, parts } = resolveAppearance(
-            discovery.sourceAvatar.appearancePresetId,
+            portraitPaletteOf(discovery),
             config,
           );
           return vrmUrl ? portraits(vrmUrl, parts) : null;
