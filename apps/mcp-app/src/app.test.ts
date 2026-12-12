@@ -8,7 +8,7 @@ import {
   resolveAssetConfig,
 } from "./config.ts";
 import { fixtureFor } from "./mocks/fixtures.ts";
-import { parseCollection } from "./tools/host.ts";
+import { parseCollection, parseToolResult } from "./tools/host.ts";
 
 const location = (search = "") => ({
   href: `http://localhost:5174/${search}`,
@@ -216,6 +216,33 @@ describe("parseCollection", () => {
     expect(parseCollection(fixtureFor("invalid"))).toEqual({
       ok: false,
       reason: "発見のデータを読めませんでした",
+    });
+  });
+});
+
+describe("parseToolResult", () => {
+  it("kind が avatar-preview なら、配色のプレビューとして読む", () => {
+    const result = parseToolResult(fixtureFor("avatar-preview"));
+    expect(result.view).toBe("avatar-preview");
+    expect(result.ok).toBe(true);
+  });
+
+  it("kind がなければ、発見の一覧として読む", () => {
+    const result = parseToolResult(fixtureFor("single"));
+    expect(result).toMatchObject({ view: "discoveries", ok: true });
+  });
+
+  it("プレビューの形に合わなければ、理由だけを返す", () => {
+    expect(
+      parseToolResult({
+        kind: "avatar-preview",
+        appearancePresetId: "mint1-FFFFFF",
+        ownerId: "owner_x",
+      }),
+    ).toEqual({
+      view: "avatar-preview",
+      ok: false,
+      reason: "猫の配色を読めませんでした",
     });
   });
 });
