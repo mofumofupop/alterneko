@@ -159,7 +159,7 @@ const consentPage = (
 <p class="prompt">Alterneko は、あなたの分身の猫をほかのユーザーの猫と話させて、あなたが一人では出会わなかった発見を持ち帰らせます。</p>
 <p class="prompt">はじめると、${name} が Alterneko のツールを使えるようになります。猫の外見と名前を決める、猫を出かけさせる、持ち帰った発見を見る、といったことをチャットから頼めます。</p>
 <p class="label"><span>許可を送る先</span></p>
-<p class="prompt">${origin} 許可は <strong>${escape(details.redirectHost)}</strong> に送られます。</p>
+<p class="prompt">${origin}許可は <strong>${escape(details.redirectHost)}</strong> に送られます。</p>
 ${loopback}
 <form method="post">
   <input type="hidden" name="handle" value="${escape(handle)}">
