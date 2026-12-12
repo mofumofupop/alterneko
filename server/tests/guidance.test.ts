@@ -255,7 +255,6 @@ describe("INSTRUCTIONS", () => {
     for (const expected of [
       `${MESSAGE_LIMIT} 通で終わる`,
       `${MESSAGE_MIN_LENGTH} 文字以上、${MESSAGE_MAX_LENGTH} 文字まで`,
-      `最大 ${PARTNER_LIMIT} 件`,
       `title (${DISCOVERY_TITLE_MAX_LENGTH} 文字まで)`,
       `summary (${DISCOVERY_SUMMARY_MAX_LENGTH} 文字まで)`,
       `relevance (${RELEVANCE_MAX_LENGTH} 文字まで)`,
@@ -279,12 +278,9 @@ describe("INSTRUCTIONS", () => {
     expect(INSTRUCTIONS).toContain("例の中身は使わない");
   });
 
-  it("ご主人への報告は、見出しや箇条書きを使わず、1 項目に 1〜2 文で書かせる (#62)", () => {
-    const report = INSTRUCTIONS.slice(
-      INSTRUCTIONS.indexOf("6. ご主人に、猫が持ち帰ったもの"),
-    );
-    expect(report).toContain("見出し、箇条書き、表を使わず");
-    expect(report).toContain("1 項目に 1〜2 文");
+  // Claude Code は instructions を約 4,096 文字で切るので、後ろの「作り話をしない」まで届くよう余裕を持たせる。
+  it("4,000 文字に収める", () => {
+    expect([...INSTRUCTIONS].length).toBeLessThanOrEqual(4000);
   });
 
   it("用件を言わずに呼ばれたら、初回は名前を付けてから、2 回目からはすぐ出かける (#60)", () => {
@@ -452,11 +448,11 @@ describe("発見の選び方と長さの目安 (#62)", () => {
   });
 
   it("INSTRUCTIONS を読まないクライアントにも、発見を選ぶ直前と見せる前に届く", () => {
-    for (const text of [INSTRUCTIONS, completedWithMessages]) {
+    for (const text of [completedWithMessages]) {
       expect(text).toContain(DISCOVERY_EVIDENCE_GUIDE);
       expect(text).toContain(DISCOVERY_LENGTH_GUIDE);
     }
-    for (const text of [INSTRUCTIONS, SHOW_DISCOVERIES, SUBMITTED]) {
+    for (const text of [SHOW_DISCOVERIES, SUBMITTED]) {
       expect(text).toContain(RELEVANCE_LENGTH_GUIDE);
     }
     for (const text of [SHOW_DISCOVERIES, SUBMITTED]) {
@@ -469,12 +465,9 @@ describe("発見の選び方と長さの目安 (#62)", () => {
   it("報告の全体の長さの目安を、limits.ts の値のまま書く (#65 のレビュー)", () => {
     const expected = `全体で ${describeTargetLength(REPORT_TARGET_LENGTH)}ほど`;
     expect(REPORT_GUIDE).toContain(expected);
-    expect(INSTRUCTIONS).toContain(expected);
-    for (const text of [REPORT_GUIDE, INSTRUCTIONS]) {
-      expect(text).toContain(
-        "話した中身を並べ直さず、何の話をしたかを 1 文で書く",
-      );
-    }
+    expect(REPORT_GUIDE).toContain(
+      "話した中身を並べ直さず、何の話をしたかを 1 文で書く",
+    );
   });
 
   it("悪い例に、相手の自己紹介を言い直しただけの題を入れる (#65 のレビュー)", () => {
@@ -500,7 +493,7 @@ describe("show_discoveries の結果の文", () => {
 });
 
 // #62 のプレイテストでは、猫どうしが案を出し合い、持ち帰った発見の多くが、ふつうの AI でも出せる案だった (ADR-013)。
-// instructions を見ないクライアントにも届くよう、ツールの結果の案内にも同じ文を入れる。
+// instructions を見ないクライアントにも届くよう、ツールの結果の案内に全文を入れる。INSTRUCTIONS は長さを抑えるため短く書く。
 describe("相手のご主人に実際にあったことを聞き、持ち帰る", () => {
   it("1 通目は、ご主人の自慢から始めて、相手のご主人が実際にしたことを聞く", () => {
     expect(FIRST_MESSAGE).toContain("「うちのご主人は…」で始め");
@@ -530,7 +523,9 @@ describe("相手のご主人に実際にあったことを聞き、持ち帰る"
   );
 
   it("INSTRUCTIONS でも、聞くことを相手のご主人の事実に向けさせる", () => {
-    expect(INSTRUCTIONS).toContain(ASK_FOR_FACTS);
+    expect(INSTRUCTIONS).toContain(
+      "相手のご主人が実際にしたことを、実際にあった 1 回として聞く",
+    );
   });
 
   it("ふだんのやり方でなく、実際にあった 1 回を聞かせる", () => {
@@ -569,7 +564,10 @@ describe("相手のご主人に実際にあったことを聞き、持ち帰る"
       discoveriesSubmitted: false,
       partnerMessages: [lastMessage],
     });
-    for (const text of [completed, INSTRUCTIONS]) {
+    expect(INSTRUCTIONS).toContain(
+      "相手のご主人に実際にあったことを最優先にして",
+    );
+    for (const text of [completed]) {
       expect(text).toContain(DISCOVERY_FROM_FACTS);
       expect(text).toContain(SUMMARY_SHOWS_PERSON);
     }
@@ -591,7 +589,6 @@ describe("ご主人への報告", () => {
       "show_discoveries",
       describeShownDiscoveries([{ title: "発見", relevance: "関係" }]),
     ],
-    ["INSTRUCTIONS", INSTRUCTIONS],
   ])(
     "%s は、発見を 1 件ずつ、相手の一言を引いて話すように報告させる",
     (_, text) => {

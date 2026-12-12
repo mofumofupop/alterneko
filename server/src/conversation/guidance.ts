@@ -216,7 +216,7 @@ const conversationEnded = (turnCount: number) =>
 
 /**
  * 発見の根拠の選び方 (#62)。INSTRUCTIONS を読まないクライアントにも届くよう、
- * INSTRUCTIONS、会話が終わったときの案内、submit_discoveries の説明で同じ文を使う。
+ * 会話が終わったときの案内と submit_discoveries の説明で同じ文を使う。INSTRUCTIONS には長さの上限があるので入れない。
  * 事実と案のどちらを選ぶかは DISCOVERY_FROM_FACTS で決める (ADR-013)。
  */
 export const DISCOVERY_EVIDENCE_GUIDE =
