@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AvatarManifestSchema, createPresetIdSchema } from "../src/index.ts";
 import manifestJson from "../../../assets/avatars/manifest.json";
+import discoveryCollectionBoard from "../fixtures/discovery-collection-board.json";
 import discoveryCollection from "../fixtures/discovery-collection.json";
 import discoveryCollectionFive from "../fixtures/discovery-collection-five.json";
 import discoveryCollectionSingle from "../fixtures/discovery-collection-single.json";
@@ -16,11 +17,16 @@ describe("マニフェスト", () => {
       collection: discoveryCollectionSingle,
     },
     { name: "discovery-collection-five", collection: discoveryCollectionFive },
+    {
+      name: "discovery-collection-board",
+      collection: discoveryCollectionBoard,
+    },
   ])("$name の本人と相手の外見はすべてマニフェストにある", ({ collection }) => {
+    // 見本には猫がいないので、外見もない (ADR-033)。
     const presetIds = [
       collection.viewerAvatar.appearancePresetId,
-      ...collection.discoveries.map(
-        ({ sourceAvatar }) => sourceAvatar.appearancePresetId,
+      ...collection.discoveries.flatMap(({ sourceAvatar }) =>
+        sourceAvatar === undefined ? [] : [sourceAvatar.appearancePresetId],
       ),
     ];
     for (const presetId of presetIds) {

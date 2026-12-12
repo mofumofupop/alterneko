@@ -5,6 +5,7 @@ import {
   EncounterSummarySchema,
   toolContracts,
 } from "../src/index.ts";
+import discoveryCollectionBoard from "../fixtures/discovery-collection-board.json";
 import discoveryCollection from "../fixtures/discovery-collection.json";
 import discoveryCollectionFive from "../fixtures/discovery-collection-five.json";
 import discoveryCollectionSingle from "../fixtures/discovery-collection-single.json";
@@ -213,10 +214,20 @@ describe("DiscoveryReport", () => {
     createdAt: "2026-12-10T10:00:04Z",
   };
 
+  const boardDiscovery = {
+    id: "disc_101",
+    forAvatarId: "av_mike",
+    title: "朝の 15 分だけ毎日コードを書いた",
+    summary: "出勤前の 15 分だけ毎日コードを書き、半年でアプリを 1 本出した",
+    origin: "board",
+    createdAt: "2026-12-10T11:00:00Z",
+  };
+
   it("閲覧者に持ち帰った発見だけなら通る", () => {
     const result = DiscoveryReportSchema.safeParse({
       viewerAvatarId: "av_mike",
       discoveries: [discovery],
+      boardDiscoveries: [boardDiscovery],
     });
     expect(result.success).toBe(true);
   });
@@ -225,6 +236,25 @@ describe("DiscoveryReport", () => {
     const result = DiscoveryReportSchema.safeParse({
       viewerAvatarId: "av_shiro",
       discoveries: [discovery],
+      boardDiscoveries: [],
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("掲示板の発見に、ほかの人に持ち帰ったものが混ざると拒否される", () => {
+    const result = DiscoveryReportSchema.safeParse({
+      viewerAvatarId: "av_shiro",
+      discoveries: [],
+      boardDiscoveries: [boardDiscovery],
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("掲示板の発見の origin に encounter は入れられない", () => {
+    const result = DiscoveryReportSchema.safeParse({
+      viewerAvatarId: "av_mike",
+      discoveries: [],
+      boardDiscoveries: [{ ...boardDiscovery, origin: "encounter" }],
     });
     expect(result.success).toBe(false);
   });
@@ -241,8 +271,62 @@ describe("DiscoveryCollection", () => {
       collection: discoveryCollectionSingle,
     },
     { name: "discovery-collection-five", collection: discoveryCollectionFive },
+    {
+      name: "discovery-collection-board",
+      collection: discoveryCollectionBoard,
+    },
   ])("$name は通る", ({ collection }) => {
     expect(DiscoveryCollectionSchema.safeParse(collection).success).toBe(true);
+  });
+
+  describe("掲示板の発見 (ADR-033)", () => {
+    const [encountered, board, sample] = discoveryCollectionBoard.discoveries;
+
+    it("出会った相手と同じ猫の、掲示板の発見は一緒に入れられる", () => {
+      const result = DiscoveryCollectionSchema.safeParse({
+        viewerAvatar,
+        discoveries: [
+          encountered,
+          { ...board, sourceAvatar: encountered!.sourceAvatar },
+        ],
+      });
+      expect(result.success).toBe(true);
+    });
+
+    it("同じ猫の掲示板の発見は 2 件入れられる", () => {
+      const result = DiscoveryCollectionSchema.safeParse({
+        viewerAvatar,
+        discoveries: [board, { ...board, id: "disc_103" }],
+      });
+      expect(result.success).toBe(true);
+    });
+
+    it("掲示板の発見に書いた猫がないと拒否される", () => {
+      const { sourceAvatar: _, ...withoutSource } = board!;
+      const result = DiscoveryCollectionSchema.safeParse({
+        viewerAvatar,
+        discoveries: [withoutSource],
+      });
+      expect(result.success).toBe(false);
+    });
+
+    // 見本は実在の人の話ではないので、猫を付けると実在する猫の話に見える。
+    it("見本に猫を付けると拒否される", () => {
+      const result = DiscoveryCollectionSchema.safeParse({
+        viewerAvatar,
+        discoveries: [{ ...sample, sourceAvatar: board!.sourceAvatar }],
+      });
+      expect(result.success).toBe(false);
+    });
+
+    it("origin がないと拒否される", () => {
+      const { origin: _, ...withoutOrigin } = encountered!;
+      const result = DiscoveryCollectionSchema.safeParse({
+        viewerAvatar,
+        discoveries: [withoutOrigin],
+      });
+      expect(result.success).toBe(false);
+    });
   });
 
   it("同じ発見が 2 回入ると拒否される", () => {

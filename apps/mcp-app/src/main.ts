@@ -1,4 +1,8 @@
 import type { DiscoveryCollection } from "@alterneko/contracts";
+import {
+  applyDocumentTheme,
+  type McpUiTheme,
+} from "@modelcontextprotocol/ext-apps";
 import { Actor } from "./avatar/actor.ts";
 import {
   resolveAppearance,
@@ -13,14 +17,17 @@ import {
   resolveAssetConfig,
   type MotionRole,
 } from "./config.ts";
+import { createPortraits } from "./avatar/portrait.ts";
+import { mountLogo } from "./brand/logo.ts";
 import {
-  renderDiscoveries,
+  renderDiscoveryScreens,
   renderError,
-  renderGreeting,
+  type ScreenElements,
 } from "./discovery/view.ts";
 import { consoleChatBridge, fixtureFor } from "./mocks/fixtures.ts";
 import { canUseWebGL, createStage, type Stage } from "./scene/stage.ts";
 import type { Spot } from "./scene/world.ts";
+import { parseThemeParam, resolveTheme } from "./theme.ts";
 import {
   continueInChat,
   singleFlight,
@@ -41,8 +48,12 @@ const query = <T extends HTMLElement>(selector: string) => {
   return node;
 };
 const stageElement = query("#stage");
-const greetingElement = query("#greeting");
-const discoveriesElement = query("#discoveries");
+const screens: ScreenElements = {
+  list: query("#list"),
+  rows: query("#rows"),
+  detail: query("#detail"),
+};
+mountLogo(query("#logo"));
 
 // iframe の外 (開発サーバーを直接開いたとき) だけ、fixture と URL パラメーターを使う
 const isStandalone = window.parent === window;
@@ -75,8 +86,32 @@ const sendToChat = singleFlight(
     continueInChat(chat, discovery),
 );
 
+// WebGL が使えなければ、アイコンは色の四角のままにする
+const portraits = canUseWebGL() ? createPortraits() : null;
+
 let stage: Stage | null = null;
 let actors: Actor[] = [];
+
+const prefersDark = window.matchMedia("(prefers-color-scheme: dark)");
+const themeOverride =
+  import.meta.env.DEV && isStandalone
+    ? parseThemeParam(new URLSearchParams(window.location.search).get("theme"))
+    : undefined;
+let hostTheme: McpUiTheme | undefined;
+const currentTheme = () =>
+  resolveTheme({
+    override: themeOverride,
+    host: hostTheme,
+    prefersDark: prefersDark.matches,
+  });
+/** 画面の色と 3D の舞台をいまのテーマに合わせる。舞台は作り直さず、色だけを変える */
+const applyTheme = () => {
+  const theme = currentTheme();
+  applyDocumentTheme(theme);
+  stage?.world.setTheme(theme);
+};
+applyTheme();
+prefersDark.addEventListener("change", applyTheme);
 
 /** VRM と VRMA を読み、最初のモーションを始める。失敗してもシルエットか静止の姿勢で残す */
 const dress = async (
@@ -110,24 +145,40 @@ const dress = async (
   if (!actor.play(firstRole)) actor.play("idle");
 };
 
+const STAGE_UNSUPPORTED_TEXT = "この環境では 3D を表示できません";
+
 const showStage = (collection: DiscoveryCollection) => {
   stage?.dispose();
   stage = null;
   actors = [];
+  stageElement.hidden = false;
+  // WebGL がなくても舞台の場所は残し、3D を出せないことを伝える (Figma の UI 決定版の ③)
   if (!canUseWebGL()) {
-    stageElement.hidden = true;
+    stageElement.classList.add("is-unsupported");
+    stageElement.removeAttribute("aria-hidden");
+    stageElement.textContent = STAGE_UNSUPPORTED_TEXT;
     return;
   }
-  stageElement.hidden = false;
+  stageElement.classList.remove("is-unsupported");
+  stageElement.setAttribute("aria-hidden", "true");
+  stageElement.replaceChildren();
 
   const viewerAppearance = resolveAppearance(
     collection.viewerAvatar.appearancePresetId,
     config,
   );
   // いまは最初の相手 1 体だけを描く (#46)。2 体目以降は一覧の場面で扱う
-  const partners = collection.discoveries.slice(0, 1);
-  // ライトとダークの切り替えは、App の画面のテーマと合わせて別の作業でする。いまはライトだけを出す
-  const currentStage = createStage(stageElement, partners.length, "light");
+  // 掲示板で読んだ猫には会っていないので、ワールドには出会った相手だけを立たせる (ADR-033)
+  const partners = collection.discoveries
+    .flatMap((discovery) =>
+      discovery.origin === "encounter" ? [discovery] : [],
+    )
+    .slice(0, 1);
+  const currentStage = createStage(
+    stageElement,
+    partners.length,
+    currentTheme(),
+  );
   stage = currentStage;
   const { world } = currentStage;
 
@@ -163,34 +214,35 @@ const showStage = (collection: DiscoveryCollection) => {
   }
 };
 
+const showError = (reason: string) => {
+  stage?.dispose();
+  stage = null;
+  stageElement.hidden = true;
+  renderError(screens, reason);
+};
+
 const show = (result: CollectionResult, chat: ChatBridge | null = null) => {
   if (!result.ok) {
-    stage?.dispose();
-    stage = null;
-    stageElement.hidden = true;
-    greetingElement.replaceChildren();
-    renderError(discoveriesElement, result.reason);
+    showError(result.reason);
     return;
   }
   const { collection } = result;
-  renderGreeting(greetingElement, collection.discoveries.length);
-  const labelFor = (presetId: string) =>
-    resolveAppearance(presetId, config).label;
-  renderDiscoveries(
-    discoveriesElement,
-    collection,
-    labelFor,
-    chat
-      ? (discovery) =>
-          sendToChat(
-            chat,
-            toContinuedDiscovery(
-              discovery,
-              labelFor(discovery.sourceAvatar.appearancePresetId),
-            ),
-          )
+  renderDiscoveryScreens(screens, collection, {
+    onContinue: chat
+      ? (discovery) => sendToChat(chat, toContinuedDiscovery(discovery))
       : undefined,
-  );
+    portraitOf: portraits
+      ? (discovery) => {
+          // 見本には猫がいないので、アイコンは置き場所の色だけにする
+          if (discovery.origin === "sample") return null;
+          const { vrmUrl } = resolveAppearance(
+            discovery.sourceAvatar.appearancePresetId,
+            config,
+          );
+          return vrmUrl ? portraits(vrmUrl) : null;
+        }
+      : undefined,
+  });
   showStage(collection);
 };
 
@@ -212,11 +264,14 @@ if (isStandalone) {
     );
   } else {
     // 親のウィンドウがないので、ホストと初期化できない
-    renderError(discoveriesElement, "AI チャットの中で開いてください");
+    showError("AI チャットの中で開いてください");
   }
 } else {
-  connectToHost(show).catch((error: unknown) => {
+  connectToHost(show, (theme) => {
+    hostTheme = theme;
+    applyTheme();
+  }).catch((error: unknown) => {
     console.error("ホストとの初期化に失敗しました", error);
-    renderError(discoveriesElement, "発見を表示できませんでした");
+    showError("発見を表示できませんでした");
   });
 }

@@ -95,6 +95,7 @@ pnpm --filter @alterneko/mcp-app build   # dist/index.html を作る
 | --- | --- |
 | `fixture=single` / `two` / `five` | contracts の fixture (1 件、2 件、5 件)。省くと `single` |
 | `fixture=invalid` / `unknown-preset` | スキーマに合わない入力 / マニフェストにないプリセット |
+| `theme=light` / `dark` | App の色と 3D の舞台のテーマ。省くと端末の設定 (`prefers-color-scheme`) に従う |
 | `chat=mock` | 「話し続ける」のボタンを出す。押すと、ホストに送る中身をブラウザーのコンソールに出す |
 | `vrm=<URL>` | すべての猫に使う VRM。gitignore した `apps/mcp-app/.local/` に置いたファイルは `/.local/...` で読める |
 | `motions=<URL>` / `motions=none` | VRMA (`idle.vrma`、`wave.vrma`、`bow.vrma`) を探すフォルダ / VRMA を読まない |
@@ -110,7 +111,7 @@ VRM は `<取得元>/<manifest.json の asset>`、VRMA は `<取得元>/avatars/
 
 文字の LINE Seed JP も、同じ取得元の `/fonts/line-seed-jp.css` から読みます (ADR-036)。開発サーバー (5174) は `/fonts/` を配らないので、直接開くと端末の書体で出ます。LINE Seed JP で見たいときは、`pnpm dev` の server を起動したうえで `VITE_AVATAR_URL=http://localhost:5173` を付けて開発サーバーを起動します。フォントの版は server の devDependencies の `@fontsource/line-seed-jp` で決まり、上げると woff2 を置くフォルダの名前も変わります。
 
-猫を立たせるワールド (`apps/mcp-app/src/scene/world.ts`、#51) は、`pnpm --filter @alterneko/mcp-app dev` で開いた Vite の `/world-preview.html` で確かめられます。このページは開発用で、`pnpm build:app` の HTML には入りません。クエリで相手の猫の数 (`partners=0〜5`)、舞台の幅 (`width`)、テーマ (`theme=light` か `theme=dark`) を変えられます。テーマはページのセレクトでも、作り直さずに切り替えられます。本番の App はいまライトだけを出します (ADR-029)。`vrm=/.local/sample-vrm1.vrm` のように VRM の URL を渡すと、人形の代わりに VRM を立たせます。ローカルのサンプルの VRM は `apps/mcp-app/.local/` などに置き、コミットしません。
+猫を立たせるワールド (`apps/mcp-app/src/scene/world.ts`、#51) は、`pnpm --filter @alterneko/mcp-app dev` で開いた Vite の `/world-preview.html` で確かめられます。このページは開発用で、`pnpm build:app` の HTML には入りません。クエリで相手の猫の数 (`partners=0〜5`)、舞台の幅 (`width`)、テーマ (`theme=light` か `theme=dark`) を変えられます。テーマはページのセレクトでも、作り直さずに切り替えられます。本番の App は、ホストのテーマに合わせて切り替えます (ADR-038)。`vrm=/.local/sample-vrm1.vrm` のように VRM の URL を渡すと、人形の代わりに VRM を立たせます。ローカルのサンプルの VRM は `apps/mcp-app/.local/` などに置き、コミットしません。
 
 設定は `.oxlintrc.json` と `.oxfmtrc.json` にあります。Markdown は oxfmt の対象から外しています。
 
@@ -218,7 +219,7 @@ Workers の無料プランでは、HTTP リクエスト 1 回あたりの CPU �
 4. `pnpm typecheck`、`pnpm test`、`pnpm lint`、`pnpm format:check` を通してから PR を出す。CI でも同じものを確認する
 5. レビューはおんねないに頼む。`packages/contracts` を変えたときは A と B の両方の担当者にも頼む
 
-2 と 5 は 2026-12-08 に step-mcp で決まった手順です。1 のラベルは 2026-12-10 に追加しました。A は `apps/mcp-app`、B は `server`、C は `packages/contracts` の作業に付けます。複数の Task Force にまたがる Issue には、関係するラベルをすべて付けます。デザインや発表のように、どの Task Force にも当たらない Issue には付けません。`bug` や `enhancement` などの元からあるラベルは、どの Issue にも追加で付けて構いません。審査されるのは pre-04 の main ブランチだけなので、main には PR を通して入れます。
+2 と 5 は 2026-12-08 に step-mcp で決まった手順です。1 のラベルは 2026-12-10 に追加しました。A は `apps/mcp-app`、B は `server`、C は `packages/contracts` の作業に付けます。複数の Task Force にまたがる Issue には、関係するラベルをすべて付けます。デザインや発表のように、どの Task Force にも当たらない Issue には付けません。`bug` や `enhancement` などの元からあるラベルは、どの Issue にも追加で付けて構いません。調査、実験、確認だけで実装を含まない Issue には `investigation` を付け、`enhancement` と `bug` は付けません (2026-12-12 に追加。使い分けは AGENTS.md にあります)。審査されるのは pre-04 の main ブランチだけなので、main には PR を通して入れます。
 
 ## 書くときのルール
 

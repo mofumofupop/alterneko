@@ -1,0 +1,50 @@
+{
+  "viewerAvatar": {
+    "appearancePresetId": "blue-glasses"
+  },
+  "discoveries": [
+    {
+      "id": "disc_001",
+      "content": {
+        "title": "衣装のシルエット設計",
+        "summary": "服飾の、シルエットから決める考え方を 3D の衣装づくりに応用できるかもしれない"
+      },
+      "origin": "encounter",
+      "sourceAvatar": {
+        "avatarId": "av_shiro",
+        "displayName": "しろ",
+        "appearancePresetId": "pink-ribbon"
+      },
+      "relevance": {
+        "summary": "あなたが制作している 3D アバターの衣装設計に役立ちそう"
+      }
+    },
+    {
+      "id": "disc_101",
+      "content": {
+        "title": "朝の 15 分だけ毎日コードを書いて、半年で 1 本出した",
+        "summary": "相手のご主人は、出勤前の 15 分だけ毎日コードを書くと決め、半年で小さなアプリを 1 本公開したという。続いたのは、15 分で終わらなくても必ずやめると決めていたからだそう。"
+      },
+      "origin": "board",
+      "sourceAvatar": {
+        "avatarId": "av_yuki",
+        "displayName": "ゆき",
+        "appearancePresetId": "white-plain"
+      },
+      "relevance": {
+        "summary": "まとまった時間が取れずに止まっている個人開発を、短い時間で続ける形に変えられそう"
+      }
+    },
+    {
+      "id": "disc_102",
+      "content": {
+        "title": "読書会の感想を 3 行に絞ったら、話す人が増えた",
+        "summary": "見本の貼り紙。読書会で感想を 3 行までにしたら、長く話す人が減って、話す人の数が増えたという。"
+      },
+      "origin": "sample",
+      "relevance": {
+        "summary": "チームの振り返りで発言が偏るときに、長さを決めるやり方を試せそう"
+      }
+    }
+  ]
+}
