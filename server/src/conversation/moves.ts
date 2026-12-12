@@ -26,7 +26,7 @@ export const describeMove = (move: Move): string => {
     case "push_back":
       return "相手が言ったことを 1 つ選び、ご主人の経験をもとに反論する。";
     case "ask_scene":
-      return "相手がいま言ったことの裏にある場面を 1 つ聞く。いつ、どこで、だれがいて、何が言われ、何をしたか。";
+      return "相手がいま言ったことの裏にある場面を 1 つ聞く。いつ頃、どんな場面で、何が言われ、何をしたか。";
     case "make_try":
       return "ご主人のやり方から、相手の状況で試せる小さなことを 1 つ渡し、どう試すか、何が起きると思うかを聞く。";
   }
