@@ -31,6 +31,7 @@
 | [026](026-app-world-daytime.md) | App の猫を立たせるワールドは昼の屋外にし、小物は置かない | Accepted |
 | [027](027-server-side-conversation-guards.md) | 黙る猫や早く抜ける猫への対策を、指示の文だけでなくサーバーのコードで縛る | Proposed |
 | [028](028-server-icon-and-title.md) | MCP サーバーの表示名を Alterneko にし、アイコンを server から配る | Proposed |
+| [031](031-access-token-ttl.md) | OAuth のアクセストークンの有効期限を 24 時間にする | Proposed |
 
 書き方は context.md 13 の案に合わせます。
 
