@@ -1,7 +1,7 @@
 # ADR-025: 自前で作った VRM と VRMA はリポジトリに入れ、server から配る
 
 - 日付: 2026-12-11
-- ステータス: Accepted (A 担当の usamimi39 が決めた。server の配信と CSP は #39 で B が実装する)。`.blend` と `.fbx` を入れないこと、Tripo で作ったモデルを公開することは、2026-12-11 に usamimi39 が決めた
+- ステータス: Accepted (A 担当の usamimi39 が決めた。server の配信と CSP は #39 で B が実装する)。`.blend` と `.fbx` を入れないこと、Tripo で作ったモデルを公開することは、2026-12-11 に usamimi39 が決めた。[ADR-032](032-font-from-server.md) で、server から配るものを LINE Seed JP のフォントにも広げた
 - 背景: App は VRM と VRMA をホストの iframe の中から取得する。ホストは、リソースの `_meta.ui.csp` で許した宛先にしか App から通信させない (#39)。[ADR-020](020-embed-app-html.md) では、App の HTML は Worker に埋め込み、VRM は埋め込まないことにしたが、VRM をどこから配るかは決めていなかった。#39 では、配信元の origin を環境ごとの変数で決め、ローカルは `apps/mcp-app` の開発サーバー (`http://localhost:5174`) から配る案になっていた。いま A が、検証用の VRM と VRMA (#49) と、猫が立つワールド (#51) を作っている。どれも A 担当が自前で作っていて、ワールドは外部のファイルを読まずに three.js のコードだけで作る
 - 選択肢:
   - アセットの置き場所: リポジトリに入れない (ローカルや別の配信元に置く) / 自前のものだけリポジトリに入れる

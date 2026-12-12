@@ -60,6 +60,7 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
   - `show_discoveries`: ホストが書いた `relevance` を発見の行に保存し、前の値を上書きする。保存した `relevance` を読むツールはなく、`show_discoveries` は渡された値で App を表示する。ご主人本人の表示のためだけの値で、ほかのユーザーには見えない
 - App を開くのは `show_discoveries` だけで、`_meta.ui.resourceUri` は `DISCOVERIES_APP_URI` (`ui://alterneko/discoveries`)。App は自分を開いたツールの結果だけを読み、ツールの引数は読まない
 - server は App の HTML を返すときに、`.vrm` と `.vrma` を配る自分の origin を `<meta name="alterneko-asset-origin">` (`ASSET_ORIGIN_META_NAME`) で書き込み、同じ origin をリソースの `_meta.ui.csp.connectDomains` に入れる。アセットは `${origin}/avatars/...` (`AVATAR_ASSET_PATH_PREFIX`) で取れる ([ADR-025](decisions/025-self-made-assets-from-server.md))
+- server は同じ origin の `/fonts/` (`FONT_ASSET_PATH_PREFIX`) の下で LINE Seed JP を配り、リソースの `_meta.ui.csp.resourceDomains` にも origin を入れる。App は `${origin}/fonts/line-seed-jp.css` (`FONT_STYLESHEET_PATH`) を `<link>` で読む ([ADR-032](decisions/032-font-from-server.md))
 - どのツールも `ownerId` を引数に取らない。閲覧者はサーバーが認証の文脈から決める
 - 失敗したときは `isError: true` の結果のテキストに `ContractError` の JSON を入れる。引数がスキーマに合わないときだけは、MCP の SDK が自分の形式でエラーを返す
 - 想定していない例外 (D1 のエラーなど) は `internal_error` にする。原因はサーバーのログ (`console.error`) にだけ残し、`message` には書かない (#14)

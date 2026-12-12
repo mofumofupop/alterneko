@@ -14,6 +14,11 @@ import {
   SERVED_AVATAR_DIRS,
   servedAvatarFiles,
 } from "./scripts/served-avatars.ts";
+import {
+  FONT_PACKAGE_DIR,
+  fontFilesDir,
+  readServedFonts,
+} from "./scripts/served-fonts.ts";
 
 /** 静的アセットにするファイルを写しておく場所。リポジトリには入らない */
 const STAGED_ASSETS_DIR = join(
@@ -47,6 +52,38 @@ const avatarAssets = (): Plugin => ({
       }
     }
     return { publicDir: STAGED_ASSETS_DIR };
+  },
+});
+
+/**
+ * LINE Seed JP を /fonts/ の下で配る (#90、ADR-032)。
+ * /fonts/line-seed-jp.css は版で変えないパスに置き、woff2 と LICENSE は /fonts/line-seed-jp/<版>/ に置く。
+ * 古い版のフォルダは、アバターと同じく写し先を丸ごと消さずに、いまの版のほかだけを消す。
+ */
+const fontAssets = (): Plugin => ({
+  name: "alterneko-font-assets",
+  config: () => {
+    const { version, stylesheet, files } = readServedFonts();
+    const fontsDir = join(STAGED_ASSETS_DIR, "fonts");
+    const to = join(fontsDir, fontFilesDir(version));
+    mkdirSync(to, { recursive: true });
+    for (const file of files) {
+      cpSync(join(FONT_PACKAGE_DIR, "files", file), join(to, file));
+    }
+    // SIL OFL 1.1 は、フォントと一緒に著作権の表示とライセンスを配ることを求める
+    cpSync(join(FONT_PACKAGE_DIR, "LICENSE"), join(to, "LICENSE.txt"));
+    for (const file of readdirSync(to)) {
+      if (file !== "LICENSE.txt" && !files.includes(file)) {
+        rmSync(join(to, file), { force: true });
+      }
+    }
+    const familyDir = join(fontsDir, "line-seed-jp");
+    for (const dir of readdirSync(familyDir)) {
+      if (dir !== version) {
+        rmSync(join(familyDir, dir), { recursive: true, force: true });
+      }
+    }
+    writeFileSync(join(fontsDir, "line-seed-jp.css"), stylesheet);
   },
 });
 
@@ -95,5 +132,5 @@ const brandAssets = (): Plugin => ({
 });
 
 export default defineConfig({
-  plugins: [avatarAssets(), brandAssets(), cloudflare()],
+  plugins: [avatarAssets(), fontAssets(), brandAssets(), cloudflare()],
 });

@@ -50,9 +50,24 @@ const serveAvatars = (): Plugin => ({
   },
 });
 
+/**
+ * 開発サーバーは /fonts/ を配らない。Vite に回すと index.html が 200 で返るので、404 にして端末の書体で出す。
+ * LINE Seed JP で見たいときは、VITE_AVATAR_URL に pnpm dev の server (http://localhost:5173) を入れる。
+ */
+const skipFonts = (): Plugin => ({
+  name: "alterneko-skip-fonts",
+  apply: "serve",
+  configureServer(server) {
+    server.middlewares.use("/fonts", (_req, res) => {
+      res.statusCode = 404;
+      res.end();
+    });
+  },
+});
+
 // MCP のホストはビューを 1 つの HTML リソースとして読み込むので、スクリプトとスタイルを HTML に埋め込む
 export default defineConfig({
-  plugins: [viteSingleFile(), serveAvatars()],
+  plugins: [viteSingleFile(), serveAvatars(), skipFonts()],
   build: { target: "es2022" },
   // server の cf dev (5173) とぶつからないよう、ビューの開発サーバーは 5174 にする (#39)
   server: { port: 5174, strictPort: true },

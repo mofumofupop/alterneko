@@ -6,6 +6,7 @@ import {
 } from "./avatar/appearance.ts";
 import { loadVrm, loadVrmAnimation } from "./avatar/loader.ts";
 import {
+  fontStylesheetUrl,
   MOTION_ROLES,
   motionUrl,
   readAssetOriginMeta,
@@ -45,6 +46,20 @@ const config = resolveAssetConfig({
   isStandalone,
   location: window.location,
 });
+// LINE Seed JP は App の HTML に埋め込まず、server から読む (ADR-032)。
+// 読めなくても (取得元がない、ホストの CSP が止めた、など)、style.css の後ろの書体で出る。
+// fontsource の CSS は font-display: swap なので、読み込みのあいだも文字は出る。
+const fontUrl = fontStylesheetUrl(config);
+if (fontUrl) {
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = fontUrl.href;
+  link.addEventListener("error", () => {
+    console.warn("LINE Seed JP を読めなかったので、端末の書体で出します");
+  });
+  document.head.append(link);
+}
+
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 let stage: Stage | null = null;

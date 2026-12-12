@@ -1,6 +1,7 @@
 import {
   ASSET_ORIGIN_META_NAME,
   AVATAR_ASSET_PATH_PREFIX,
+  FONT_STYLESHEET_PATH,
 } from "@alterneko/contracts";
 
 /** 再生するモーションの役割。ファイルは `avatars/motions/<役割>.vrma` (#49) */
@@ -101,3 +102,10 @@ export const motionUrl = (
       new URL(`${AVATAR_ASSET_PATH_PREFIX.slice(1)}motions/`, config.baseUrl));
   return folder ? new URL(`${role}.vrma`, folder) : null;
 };
+
+/**
+ * LINE Seed JP の `@font-face` をまとめた CSS の URL。`<取得元>/fonts/line-seed-jp.css` (ADR-032)。
+ * 取得元がなければ null で、端末のふだんの書体で出す。
+ */
+export const fontStylesheetUrl = (config: AssetConfig): URL | null =>
+  config.baseUrl && new URL(FONT_STYLESHEET_PATH.slice(1), config.baseUrl);

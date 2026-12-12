@@ -1,12 +1,14 @@
 import {
   ASSET_ORIGIN_META_NAME,
   DISCOVERIES_APP_URI,
+  FONT_STYLESHEET_PATH,
 } from "@alterneko/contracts";
 import { describe, expect, it } from "vitest";
 import {
-  isAvatarAssetPath,
-  serveAvatarAsset,
-} from "../src/assets/avatar-assets.ts";
+  publicAssetKind,
+  servePublicAsset,
+  type PublicAssetKind,
+} from "../src/assets/public-assets.ts";
 import {
   discoveriesAppContents,
   injectAssetOrigin,
@@ -19,17 +21,33 @@ const fakeAssets = (response: Response) => ({
   fetch: async () => response,
 });
 
+const AVATAR_PATH = "/avatars/runtime/test-v1.vrm";
+
 const assetRequest = (method = "GET") =>
-  new Request(`${ORIGIN}/avatars/runtime/test-v1.vrm`, { method });
+  new Request(`${ORIGIN}${AVATAR_PATH}`, { method });
+
+const kindOf = (pathname: string): PublicAssetKind => {
+  const kind = publicAssetKind(pathname);
+  if (!kind) throw new Error(`${pathname} は配るアセットではない`);
+  return kind;
+};
+
+/** /avatars/ の応答を作る */
+const serveAvatarAsset = (
+  request: Request,
+  assets: Parameters<typeof servePublicAsset>[1],
+) => servePublicAsset(request, assets, kindOf(AVATAR_PATH));
 
 describe("App のリソース", () => {
-  it("connectDomains に、リクエストを受けた server の origin を入れる", () => {
+  it("connectDomains と resourceDomains に、リクエストを受けた server の origin を入れる", () => {
     const [content] = discoveriesAppContents(
       "<html><head></head></html>",
       ORIGIN,
     );
     expect(content?.uri).toBe(DISCOVERIES_APP_URI);
     expect(content?._meta.ui.csp.connectDomains).toEqual([ORIGIN]);
+    // フォントの CSS と woff2 は fetch ではないので、connectDomains では許されない (#90)
+    expect(content?._meta.ui.csp.resourceDomains).toEqual([ORIGIN]);
   });
 
   it("App の HTML に、同じ origin を contracts の名前の meta で書き込む", () => {
@@ -72,10 +90,10 @@ describe("App のリソース", () => {
 
 describe("/avatars/ の配信", () => {
   it("/avatars/ の下だけを配信の対象にする", () => {
-    expect(isAvatarAssetPath("/avatars/runtime/test-v1.vrm")).toBe(true);
-    expect(isAvatarAssetPath("/avatars/motions/idle.vrma")).toBe(true);
-    expect(isAvatarAssetPath("/mcp")).toBe(false);
-    expect(isAvatarAssetPath("/avatarsx/a.vrm")).toBe(false);
+    expect(publicAssetKind("/avatars/runtime/test-v1.vrm")).not.toBeNull();
+    expect(publicAssetKind("/avatars/motions/idle.vrma")).not.toBeNull();
+    expect(publicAssetKind("/mcp")).toBeNull();
+    expect(publicAssetKind("/avatarsx/a.vrm")).toBeNull();
   });
 
   it("見つかったファイルに CORS と長いキャッシュを付ける", async () => {
@@ -157,5 +175,44 @@ describe("/avatars/ の配信", () => {
       fakeAssets(new Response("glb")),
     );
     expect(response.status).toBe(405);
+  });
+});
+
+describe("/fonts/ の配信", () => {
+  const WOFF2_PATH =
+    "/fonts/line-seed-jp/5.3.3/line-seed-jp-0-400-normal.woff2";
+
+  it("/fonts/ の下だけを配信の対象にする", () => {
+    expect(publicAssetKind(WOFF2_PATH)).not.toBeNull();
+    expect(publicAssetKind(FONT_STYLESHEET_PATH)).not.toBeNull();
+    expect(publicAssetKind("/fontsx/a.woff2")).toBeNull();
+  });
+
+  it("版を付けたフォルダの woff2 には CORS と長いキャッシュを付け、Content-Type は静的アセットのものを使う", async () => {
+    const response = await servePublicAsset(
+      new Request(`${ORIGIN}${WOFF2_PATH}`),
+      fakeAssets(
+        new Response("woff2", { headers: { "Content-Type": "font/woff2" } }),
+      ),
+      kindOf(WOFF2_PATH),
+    );
+    expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(response.headers.get("Cache-Control")).toContain("immutable");
+    expect(response.headers.get("Content-Type")).toBe("font/woff2");
+  });
+
+  it("版で変えないパスの CSS には、長いキャッシュを付けない", async () => {
+    const response = await servePublicAsset(
+      new Request(`${ORIGIN}${FONT_STYLESHEET_PATH}`),
+      fakeAssets(
+        new Response("@font-face {}", {
+          headers: { "Content-Type": "text/css" },
+        }),
+      ),
+      kindOf(FONT_STYLESHEET_PATH),
+    );
+    expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(response.headers.get("Cache-Control")).toBe("public, max-age=3600");
+    expect(response.headers.get("Content-Type")).toBe("text/css");
   });
 });
