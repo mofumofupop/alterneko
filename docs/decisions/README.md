@@ -39,6 +39,7 @@
 | [035](035-continue-discovery-in-chat.md) | App の「話し続ける」は、発見をホストの LLM に渡してから定型文をチャットに送る | Proposed |
 | [036](036-font-from-server.md) | App の文字は LINE Seed JP にし、server が /fonts/ の下で配る | Proposed |
 | [037](037-partner-display-name-in-discoveries.md) | `show_discoveries` の結果に、出会ったときの相手の猫の表示名を入れる | Proposed |
+| [038](038-app-theme-from-host.md) | App の色は自前の変数で持ち、ホストのテーマでライトとダークを切り替える | Proposed |
 
 書き方は context.md 13 の案に合わせます。
 
