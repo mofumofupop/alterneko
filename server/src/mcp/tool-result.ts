@@ -5,7 +5,7 @@ import type * as z from "zod/v4";
 /**
  * App が読まないツールの結果を、content のテキストだけで返す。1 行目に結果の値の JSON を書き、そのあとに案内の文を続ける。
  * structuredContent を返すと、ChatGPT と Claude Code は content をモデルに渡さず、案内が届かない (#9)。
- * 案内の最後の行は次に呼ぶツールにするので (ADR-013)、JSON は先頭に置く。App が読む show_discoveries は使わない。
+ * 案内の最後の行は次に呼ぶツールにするので (ADR-013)、JSON は先頭に置く。App が読む show_discoveries と preview_avatar は使わない。
  * outputSchema の代わりに、値は schema に通してから書く。通らなければ投げ、catchUnexpectedFailure が internal_error にする。
  *
  * @example
