@@ -77,6 +77,8 @@ const drawPortrait = async (vrmUrl: URL) => {
 export const createPortraits = () => {
   const portraits = new Map<string, Promise<string>>();
   return (vrmUrl: URL) => {
+    // いまはプリセットの違いが VRM の違いなので、VRM の URL をキーにする。
+    // 同じ VRM の色や小物をプリセットで変えるようになったら、プリセットもキーに入れないと別の猫が同じ顔になる
     const key = vrmUrl.href;
     const cached = portraits.get(key);
     if (cached) return cached;
