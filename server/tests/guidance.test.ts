@@ -570,6 +570,27 @@ describe("相手のご主人に実際にあったことを聞き、持ち帰る"
     expect(describeMove("make_try")).toContain("相手のご主人");
   });
 
+  it.each(MOVES)(
+    "%s の返事の案内で、unsafe で終えるときは質問に答えず、end を true にして送らせる",
+    (move) => {
+      const text = active({ kind: "reply", lastMessage, move });
+      expect(text).toContain("その質問には答えず");
+      expect(text).toContain("end を true、endReason を unsafe にして送れば");
+    },
+  );
+
+  it("INSTRUCTIONS でも、unsafe で終えるときは質問に答えず、end を true にして送らせる", () => {
+    expect(INSTRUCTIONS).toContain("その質問には答えず");
+    expect(INSTRUCTIONS).toContain(
+      "end を true、endReason を unsafe にして送れば",
+    );
+  });
+
+  it("新しいものが出なくなったら、自分の番に end で早く終えるよう INSTRUCTIONS に書く", () => {
+    expect(INSTRUCTIONS).toContain("新しいものが出なくなったら");
+    expect(INSTRUCTIONS).toContain("end を true にして送り、早く終える");
+  });
+
   it("summary には相手の発言からそのままの言葉だけを「」で囲ませ、問いの発見でも作り話をさせない", () => {
     expect(SUMMARY_SHOWS_PERSON).toContain("そのままの言葉で抜いた短い一言");
     expect(SUMMARY_SHOWS_PERSON).toContain("言い換えた文は「」で囲まない");
