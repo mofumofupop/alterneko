@@ -124,7 +124,9 @@ describe("1 回のお出かけで最大 5 人と話す (ADR-034)", () => {
     expect(shown.ok).toBe(true);
     expect(
       shown.ok &&
-        shown.collection.discoveries.map((item) => item.sourceAvatar.avatarId),
+        shown.collection.discoveries.map((item) =>
+          item.origin === "sample" ? null : item.sourceAvatar.avatarId,
+        ),
     ).toEqual(partners);
     expect(await listPendingDiscoveries(db, mike)).toEqual([]);
   });

@@ -18,6 +18,7 @@ context.md の 3-3 の構成案に合わせて、リポジトリを Task Force A
 │       ├── identity/      # 所有者の認証、アバターのツール
 │       ├── encounters/    # 出会いのセッション、発言のイベント、出会いのツール
 │       ├── discoveries/   # 発見の候補の抽出と提示、発見のツール
+│       ├── board/         # 掲示板の文、見本、掲示板のツール (ADR-033)
 │       └── db/            # DB の読み書き
 ├── packages/contracts/    # C: 型の正本
 │   ├── src/

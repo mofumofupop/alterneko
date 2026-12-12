@@ -5,6 +5,7 @@ import {
   type EncounterId,
   type EventId,
 } from "@alterneko/contracts";
+import { listBoardDiscoveries } from "../board/board.ts";
 import { getEncounter } from "../encounters/encounters.ts";
 import { partnerMessages } from "../encounters/turns.ts";
 
@@ -90,6 +91,11 @@ const readDiscoveries = async (
     ]);
   }
   const rows = discoveryResult.results as DiscoveryRow[];
+  // 掲示板の発見は出会いに結び付かないので、出会いを指定したときは入れない (ADR-033)。
+  const boardDiscoveries =
+    encounterId === undefined
+      ? await listBoardDiscoveries(db, viewerAvatarId)
+      : [];
   return {
     report: DiscoveryReportSchema.parse({
       viewerAvatarId,
@@ -104,6 +110,7 @@ const readDiscoveries = async (
         verification: row.verification,
         createdAt: row.created_at,
       })),
+      boardDiscoveries,
     }),
     unsubmittedEncounterIds: encounterIdsOf(unsubmittedResult),
     ongoingEncounterIds: encounterIdsOf(ongoingResult),
@@ -112,6 +119,7 @@ const readDiscoveries = async (
 
 /**
  * 閲覧者に持ち帰った発見を、出会った順 (出会いの startedAt の昇順) に返す。ほかの人に持ち帰った発見は返さない。
+ * encounterId を省いたときは、掲示板から持ち帰った発見も boardDiscoveries に入れる (ADR-033)。
  * encounterId を渡したとき、閲覧者が参加していない出会いなら null を返す。
  *
  * @example

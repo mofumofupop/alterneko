@@ -114,6 +114,18 @@ describe("発見のカードの開閉", () => {
     }
   });
 
+  it("見本の発見には、概要にも詳細にも、実在の人の話ではないと添える", () => {
+    const collection = collectionOf("board");
+    const index = collection.discoveries.findIndex(
+      ({ origin }) => origin === "sample",
+    );
+    const { row, detail } = at(render(collection), index);
+    expect(row.textContent).toContain("実在の人の話ではありません");
+    row.click();
+    expect(detail.hidden).toBe(false);
+    expect(detail.textContent).toContain("実在の人の話ではありません");
+  });
+
   it("発見の文章を HTML として解釈しない", () => {
     const collection = collectionOf("single");
     const [first] = collection.discoveries;

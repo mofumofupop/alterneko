@@ -160,7 +160,12 @@ const showStage = (collection: DiscoveryCollection) => {
     config,
   );
   // いまは最初の相手 1 体だけを描く (#46)。2 体目以降は一覧の場面で扱う
-  const partners = collection.discoveries.slice(0, 1);
+  // 掲示板で読んだ猫には会っていないので、ワールドには出会った相手だけを立たせる (ADR-033)
+  const partners = collection.discoveries
+    .flatMap((discovery) =>
+      discovery.origin === "encounter" ? [discovery] : [],
+    )
+    .slice(0, 1);
   const currentStage = createStage(
     stageElement,
     partners.length,
@@ -220,6 +225,8 @@ const show = (result: CollectionResult, chat: ChatBridge | null = null) => {
       : undefined,
     portraitOf: portraits
       ? (discovery) => {
+          // 見本には猫がいないので、アイコンは置き場所の色だけにする
+          if (discovery.origin === "sample") return null;
           const { vrmUrl } = resolveAppearance(
             discovery.sourceAvatar.appearancePresetId,
             config,

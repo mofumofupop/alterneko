@@ -1,5 +1,6 @@
 import type { DiscoveryCollection } from "@alterneko/contracts";
 import type { ContinueResult } from "../tools/continue-in-chat.ts";
+import { describeSource } from "./source.ts";
 
 type CollectionDiscovery = DiscoveryCollection["discoveries"][number];
 
@@ -150,7 +151,7 @@ export const renderDiscoveryCards = (
   };
 
   const createCard = (discovery: CollectionDiscovery, index: number): Card => {
-    const name = discovery.sourceAvatar.displayName;
+    const source = describeSource(discovery);
     const portrait = portraitOf?.(discovery) ?? null;
     const detailId = `detail-${index}`;
 
@@ -158,17 +159,18 @@ export const renderDiscoveryCards = (
     row.type = "button";
     row.setAttribute("aria-expanded", "false");
     row.setAttribute("aria-controls", detailId);
+    const name = element("span", "row-name", source.name);
+    if (source.origin !== null) {
+      name.append(element("span", "row-origin", source.origin));
+    }
     const text = element("span", "row-text");
-    text.append(
-      element("span", "row-name", name),
-      quotedText("span", "row-title", discovery.content.title),
-    );
+    text.append(name, quotedText("span", "row-title", discovery.content.title));
     row.append(partnerIcon("row-icon", portrait), text);
 
     const sender = element("p", "detail-sender");
     sender.append(
       partnerIcon("detail-icon", portrait),
-      element("span", "", `${name} から聞いた発見`),
+      element("span", "", source.sender),
     );
     const title = element("h2", "detail-title", discovery.content.title);
     title.tabIndex = -1;

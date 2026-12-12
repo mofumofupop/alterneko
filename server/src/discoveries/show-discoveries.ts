@@ -14,6 +14,16 @@ type ShownRow = {
   source_display_name: string | null;
 };
 
+type BoardShownRow = {
+  discovery_id: string;
+  title: string;
+  summary: string;
+  is_sample: number;
+  source_avatar_id: string | null;
+  source_preset_id: string | null;
+  source_display_name: string | null;
+};
+
 type ShowItem = { discoveryId: DiscoveryId; relevance: string };
 
 const duplicatesOf = (values: string[]) =>
@@ -23,8 +33,9 @@ const duplicatesOf = (values: string[]) =>
  * 閲覧者に持ち帰った発見を、ホストの LLM が書いた relevance と合わせて DiscoveryCollection にする (ADR-008)。
  * relevance は閲覧者の発見の行に保存し、呼ばれるたびに上書きする。並びは出会った順 (ADR-014)。
  * 相手の表示名と外見は出会いに入ったときのもの、本人の外見は呼んだ時点のもの (ADR-018、ADR-037)。
+ * 掲示板から持ち帰った発見も受け取り、出会いの発見のあとに持ち帰った順で並べる。書いた猫の表示名と外見は、その文を書いたときのもの (ADR-033)。
  * 閲覧者が次の相手を探している途中 (waiting) なら、その出会いを canceled にする (ADR-034)。
- * 閲覧者の発見でない ID があれば not_found、同じ出会いか同じ相手の発見が 2 件あれば invalid_input を返し、何も保存しない。
+ * 閲覧者の発見でない ID があれば not_found、出会いの発見に同じ出会いか同じ相手のものが 2 件あれば invalid_input を返し、何も保存しない。
  *
  * @example
  * const result = await showDiscoveries(env.DB, avatarId, [{ discoveryId, relevance: "…" }]);
@@ -36,7 +47,7 @@ export const showDiscoveries = async (
   items: ShowItem[],
 ) => {
   const ids = items.map((item) => item.discoveryId);
-  const [shownResult, viewerResult] = await db.batch([
+  const [shownResult, boardResult, viewerResult] = await db.batch([
     db
       .prepare(
         `SELECT d.discovery_id, d.encounter_id, d.source_avatar_id, d.title, d.summary,
@@ -49,14 +60,31 @@ export const showDiscoveries = async (
         ORDER BY e.started_at, d.encounter_id`,
       )
       .bind(viewerAvatarId, JSON.stringify(ids)),
+    // 発言なら出会いに入ったときの、貼り紙なら貼ったときの表示名と外見。見本には猫がいない。
+    db
+      .prepare(
+        `SELECT bd.discovery_id, bd.title, bd.summary, bd.evidence_sample_id IS NOT NULL AS is_sample,
+          COALESCE(speaker.avatar_id, bp.author_avatar_id) AS source_avatar_id,
+          COALESCE(speaker.appearance_preset_id, bp.appearance_preset_id) AS source_preset_id,
+          COALESCE(speaker.display_name, bp.display_name) AS source_display_name
+        FROM board_discoveries AS bd
+          LEFT JOIN events AS ev ON ev.event_id = bd.evidence_event_id
+          LEFT JOIN encounter_participants AS speaker
+            ON speaker.encounter_id = ev.encounter_id AND speaker.avatar_id = ev.author_avatar_id
+          LEFT JOIN board_posts AS bp ON bp.post_id = bd.evidence_post_id
+        WHERE bd.for_avatar_id = ? AND bd.discovery_id IN (SELECT value FROM json_each(?))
+        ORDER BY bd.created_at, bd.discovery_id`,
+      )
+      .bind(viewerAvatarId, JSON.stringify(ids)),
     db
       .prepare("SELECT preset_id FROM avatars WHERE avatar_id = ?")
       .bind(viewerAvatarId),
   ]);
   const rows = shownResult.results as ShownRow[];
+  const boardRows = boardResult.results as BoardShownRow[];
 
   // ほかの人の発見は、あるかどうかも見せない。
-  const found = new Set(rows.map((row) => row.discovery_id));
+  const found = new Set([...rows, ...boardRows].map((row) => row.discovery_id));
   const missing = ids.filter((id) => !found.has(id));
   if (missing.length > 0) {
     return {
@@ -94,22 +122,43 @@ export const showDiscoveries = async (
   // relevance は見せた印にもなるので (ADR-034)、結果を組み立てられたときだけ保存する。
   const collection = DiscoveryCollectionSchema.parse({
     viewerAvatar: { appearancePresetId: viewer?.preset_id },
-    discoveries: rows.map((row) => ({
-      id: row.discovery_id,
-      content: { title: row.title, summary: row.summary },
-      sourceAvatar: {
-        avatarId: row.source_avatar_id,
-        displayName: row.source_display_name,
-        appearancePresetId: row.source_preset_id,
-      },
-      relevance: { summary: relevanceById.get(row.discovery_id) },
-    })),
+    discoveries: [
+      ...rows.map((row) => ({
+        id: row.discovery_id,
+        content: { title: row.title, summary: row.summary },
+        sourceAvatar: {
+          avatarId: row.source_avatar_id,
+          displayName: row.source_display_name,
+          appearancePresetId: row.source_preset_id,
+        },
+        origin: "encounter",
+        relevance: { summary: relevanceById.get(row.discovery_id) },
+      })),
+      ...boardRows.map((row) => ({
+        id: row.discovery_id,
+        content: { title: row.title, summary: row.summary },
+        relevance: { summary: relevanceById.get(row.discovery_id) },
+        ...(row.is_sample === 1
+          ? { origin: "sample" }
+          : {
+              origin: "board",
+              sourceAvatar: {
+                avatarId: row.source_avatar_id,
+                displayName: row.source_display_name,
+                appearancePresetId: row.source_preset_id,
+              },
+            }),
+      })),
+    ],
   });
+  const boardIds = new Set(boardRows.map((row) => row.discovery_id));
   await db.batch([
     ...items.map((item) =>
       db
         .prepare(
-          "UPDATE discoveries SET relevance = ? WHERE discovery_id = ? AND for_avatar_id = ?",
+          boardIds.has(item.discoveryId)
+            ? "UPDATE board_discoveries SET relevance = ? WHERE discovery_id = ? AND for_avatar_id = ?"
+            : "UPDATE discoveries SET relevance = ? WHERE discovery_id = ? AND for_avatar_id = ?",
         )
         .bind(item.relevance, item.discoveryId, viewerAvatarId),
     ),
