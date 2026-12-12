@@ -108,7 +108,19 @@ body {
 
 .partner-icon {
   flex: none;
+  overflow: hidden;
   background: var(--icon-placeholder, #cdd6d9);
+}
+
+/* アイコンの画像は背景が透明なので、舞台の床の色を敷いてテーマに合わせる */
+.partner-icon:has(.partner-portrait) {
+  background: var(--stage-floor, #ccf9f4);
+}
+
+.partner-portrait {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .row-icon {
@@ -119,6 +131,11 @@ body {
 
 .row.is-read .row-icon {
   background: var(--row-read-icon, #84999f);
+}
+
+/* 既読の行は文字と同じく沈ませ、未読の行と見分けられるようにする */
+.row.is-read .partner-portrait {
+  opacity: 0.45;
 }
 
 .row-text {
