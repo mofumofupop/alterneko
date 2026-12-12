@@ -506,15 +506,15 @@ describe("発見の選び方と長さの目安 (#62)", () => {
   // 事実だけを優先させると、発見が相手の自己紹介の 1 文の言い直しになった (#62 のプレイテスト)。
   it("相手のご主人の事実と、会話でそれについて返ってきた一言を組み合わせさせる", () => {
     for (const expected of [
-      "相手のご主人に実際にあった事実 1 つと、この会話でそれについて返ってきた相手の一言",
-      "言い直しただけにせず、あとの発言の一言を合わせ",
+      "相手のご主人に実際にあった事実を 1 つ選び、この会話でその話に新しく加わった一言があれば組み合わせる",
+      "あとの発言に合う一言があれば、summary の引用に使う",
       "「知らない」という返事や、相手の猫自身の感想と案、ご主人の気持ちの推測は、一言に数えない",
       "合う一言がなければ作らず",
       "それもなければ、事実だけでよい",
     ]) {
       expect(DISCOVERY_EVIDENCE_GUIDE).toContain(expected);
     }
-    expect(INSTRUCTIONS).toContain("会話で足された話と組み合わせ");
+    expect(INSTRUCTIONS).toContain("会話で加わった話があれば添え");
   });
 
   it("INSTRUCTIONS を読まないクライアントにも、発見を選ぶ直前と見せる前に届く", () => {
@@ -554,7 +554,11 @@ describe("発見の選び方と長さの目安 (#62)", () => {
 // Gemini のカスタムアプリは App を開かずに show_discoveries の文をモデルに渡し、モデルが「画面に表示した」と伝えた (2026-12-12)。
 describe("show_discoveries の結果の文", () => {
   const text = describeShownDiscoveries([
-    { title: "発見のタイトル", relevance: "ご主人への関係" },
+    {
+      title: "発見のタイトル",
+      summary: "雨の日も朝に走るそうだ。\n大会に出る予定はないという。",
+      relevance: "ご主人への関係",
+    },
   ]);
 
   it("表示したとは書かず、ホストが App を開いたかに条件を付けずに文章で伝えさせる", () => {
@@ -563,8 +567,10 @@ describe("show_discoveries の結果の文", () => {
     expect(text).not.toContain("ホストでは");
   });
 
-  it("文章で伝えられるよう、タイトルとご主人への関係を入れる", () => {
-    expect(text).toContain("- 発見のタイトル: ご主人への関係");
+  it("発見の題、複数行の summary、relevance を引用として返す", () => {
+    expect(text).toContain(
+      "> 題: 発見のタイトル\n> summary: 雨の日も朝に走るそうだ。\n> 大会に出る予定はないという。\n> relevance: ご主人への関係",
+    );
   });
 });
 
@@ -673,7 +679,12 @@ describe("相手のご主人に実際にあったことを聞き、持ち帰る"
   });
 
   it("summary には相手の発言からそのままの言葉だけを「」で囲ませ、問いの発見でも作り話をさせない", () => {
-    expect(SUMMARY_SHOWS_PERSON).toContain("そのままの言葉で抜いた短い一言");
+    expect(SUMMARY_SHOWS_PERSON).toContain(
+      "そのままの言葉で短く抜いて「」で囲んで添える",
+    );
+    expect(SUMMARY_SHOWS_PERSON).toContain(
+      "合う一言がなければ、相手の発言から分かることだけを書く",
+    );
     expect(SUMMARY_SHOWS_PERSON).toContain("言い換えた文は「」で囲まない");
     expect(SUMMARY_SHOWS_PERSON).toContain("問いを持ち帰るときは");
     // 引用が相手の猫の感想や案になりやすかった (PR #105 のプレイテスト)
@@ -693,7 +704,7 @@ describe("相手のご主人に実際にあったことを聞き、持ち帰る"
       partnerMessages: [lastMessage],
     });
     expect(INSTRUCTIONS).toContain(
-      "相手のご主人に実際にあったことを、会話で足された話と組み合わせ",
+      "相手のご主人に実際にあったことに、会話で加わった話があれば添え",
     );
     for (const text of [completed]) {
       expect(text).toContain(DISCOVERY_FROM_FACTS);
@@ -715,7 +726,9 @@ describe("ご主人への報告", () => {
     ],
     [
       "show_discoveries",
-      describeShownDiscoveries([{ title: "発見", relevance: "関係" }]),
+      describeShownDiscoveries([
+        { title: "発見", summary: "相手から聞いた話", relevance: "関係" },
+      ]),
     ],
   ])(
     "%s は、発見を 1 件ずつ、相手の一言を引いて話すように報告させる",
@@ -772,7 +785,10 @@ describe("ご主人への報告", () => {
     );
   });
 
-  it("報告の最後に、続けて話せると添えさせる", () => {
+  it("報告の最後に、自分の経験と照らして答えられる問いか、続きを話せることを添えさせる", () => {
+    expect(REPORT_TO_OWNER).toContain(
+      "ご主人が自分の経験と照らして答えられる問いを 1 つ",
+    );
     expect(REPORT_TO_OWNER).toContain("続けて話せる");
   });
 });

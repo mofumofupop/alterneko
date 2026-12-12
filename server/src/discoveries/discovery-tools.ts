@@ -221,6 +221,7 @@ export const registerDiscoveryTools = (
             text: describeShownDiscoveries(
               discoveries.map((discovery) => ({
                 title: discovery.content.title,
+                summary: discovery.content.summary,
                 relevance: discovery.relevance.summary,
               })),
             ),
