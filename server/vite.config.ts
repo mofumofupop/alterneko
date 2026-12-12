@@ -1,6 +1,5 @@
 import {
   cpSync,
-  existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -10,19 +9,17 @@ import {
 import { join } from "node:path";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { defineConfig, type Plugin } from "vite";
-
-const AVATARS_DIR = join(import.meta.dirname, "../assets/avatars");
+import {
+  AVATARS_DIR,
+  SERVED_AVATAR_DIRS,
+  servedAvatarFiles,
+} from "./scripts/served-avatars.ts";
 
 /** 静的アセットにするファイルを写しておく場所。リポジトリには入らない */
 const STAGED_ASSETS_DIR = join(
   import.meta.dirname,
   "node_modules/.alterneko-assets",
 );
-
-/** /avatars/ の下で配るフォルダ。source/ (.vroid など) は配らない (ADR-025) */
-const SERVED_AVATAR_DIRS = ["runtime", "motions"];
-
-const SERVED_AVATAR_FILE = /\.(vrm|vrma)$/i;
 
 /**
  * assets/avatars/ の runtime/ と motions/ にある .vrm と .vrma だけを写し、Vite の publicDir にする。
@@ -39,9 +36,7 @@ const avatarAssets = (): Plugin => ({
       const from = join(AVATARS_DIR, dir);
       const to = join(STAGED_ASSETS_DIR, "avatars", dir);
       mkdirSync(to, { recursive: true });
-      const served = existsSync(from)
-        ? readdirSync(from).filter((file) => SERVED_AVATAR_FILE.test(file))
-        : [];
+      const served = servedAvatarFiles(dir);
       for (const file of served) {
         cpSync(join(from, file), join(to, file));
       }

@@ -28,9 +28,11 @@
 | [023](023-text-only-tool-results.md) | App が読まないツールは structuredContent を返さず、content のテキストだけで返す | Accepted |
 | [024](024-mcp-app-stack-vrma.md) | MCP App は three.js と three-vrm で猫を描き、動きは VRMA のファイルで付ける | Proposed |
 | [025](025-self-made-assets-from-server.md) | 自前で作った VRM と VRMA はリポジトリに入れ、server から配る | Accepted |
-| [026](026-app-world-daytime.md) | App の猫を立たせるワールドは昼の屋外にし、小物は置かない | Accepted |
+| [026](026-app-world-daytime.md) | App の猫を立たせるワールドは昼の屋外にし、小物は置かない | Superseded (029) |
 | [027](027-server-side-conversation-guards.md) | 黙る猫や早く抜ける猫への対策を、指示の文だけでなくサーバーのコードで縛る | Proposed |
 | [028](028-server-icon-and-title.md) | MCP サーバーの表示名を Alterneko にし、アイコンを server から配る | Proposed |
+| [029](029-app-world-floating-stage.md) | App の猫を立たせるワールドは宙に浮いた円形のステージにし、ロゴの色でライトとダークを持つ | Accepted |
+| [030](030-avatar-assets-in-r2.md) | アバターのアセットを置く R2 を用意し、配るときは Worker が同じ URL で返す | Proposed |
 | [031](031-access-token-ttl.md) | OAuth のアクセストークンの有効期限を 24 時間にする | Proposed |
 
 書き方は context.md 13 の案に合わせます。

@@ -1,0 +1,22 @@
+# ADR-030: アバターのアセットを置く R2 を用意し、配るときは Worker が同じ URL で返す
+
+- 日付: 2026-12-12
+- ステータス: Proposed (リポジトリに残しつつ R2 にも置くこと、本番のモデルができたら R2 から配ること、リポジトリに 1 体残すかは将来決めることは、A 担当の usamimi39 が #68 で決めた。バケットの分け方、アップロードのスクリプト、配り方の形は B 担当のまろん｡が決めた。PR でレビューを受ける)
+- 背景: いまは、アバターの `.vrm` と `.vrma` をリポジトリの `assets/avatars/` に置き、server が静的アセットとして `/avatars/` の下で配っている ([ADR-025](025-self-made-assets-from-server.md))。入っている `test-v1.vrm` は検証用の低い品質のモデルで (#49)、本番のモデルができたら R2 から配る予定にしている。その前に R2 の環境を整え、いまの検証用のアセットを R2 にも置いておく
+- 選択肢:
+  - 配り方: R2 の公開バケットやカスタムドメインから配る / Worker が R2 のバインディングから読んで `/avatars/` の下で返す
+  - R2 にファイルを上げる人: Workers Builds がデプロイのたびに上げる / 権限のある人がスクリプトで上げる
+- 決定:
+  - R2 のバケットを本番 (`alterneko-avatars`) とプレビュー (`alterneko-avatars-preview`) で分けて作った。名前は D1 と KV の id と同じく `server/cloudflare-resources.ts` に書き、`cloudflare.config.ts` がバインディング `AVATARS` (`bindings.r2`) に渡す
+  - オブジェクトのキーは、server が配る URL のパスと同じにする (例: `avatars/runtime/test-v1.vrm`)
+  - `server/scripts/upload-avatars.ts` が、`assets/avatars/runtime/` と `assets/avatars/motions/` の `.vrm` と `.vrma` を `cf r2 objects put` で上げる。どのファイルを上げるかは、静的アセットに写すファイルと同じ決まり (`server/scripts/served-avatars.ts`) で選ぶ。ルートの `pnpm avatars:upload:local`、`avatars:upload:remote`、`avatars:upload:preview` で呼ぶ
+  - いまの検証用の VRM と VRMA を、本番とプレビューのバケットに上げた (2026-12-12)
+  - R2 に上げるのは、権限のある人がスクリプトで行う。Workers Builds では上げない
+  - R2 から配るときは、R2 の公開バケットやカスタムドメインは使わず、Worker が R2 のバインディングから読んで `/avatars/` の下で返す。`serveAvatarAsset` の CORS とキャッシュのヘッダー、ファイル名に版を付ける決まり (ADR-025) は引き継ぐ
+  - 配信の切り替えは、この ADR ではしない。本番のモデルができるまで、`/avatars/` はこれまでどおり静的アセットから配る
+- 理由: Worker が同じ URL で返せば、App に渡す origin (`<meta name="alterneko-asset-origin">`) と CSP の `connectDomains` (server 自身の origin) の仕組みをそのまま使え、App と `packages/contracts` を変えずに済む。別の origin から配ると、CSP に入れる origin が 2 つになり、App、contracts、server のすべてを変えることになる。アセットはめったに変わらないので、デプロイのたびに上げるより、変えたときに上げるほうが Workers Builds の API トークンに R2 の権限を足さずに済む
+- 代償: 同じファイルがリポジトリと R2 の 2 か所にあり、`assets/avatars/` を変えたときに R2 に上げ忘れると、切り替えたあとに古いファイルが配られる。R2 から配るようにすると、`/avatars/` のリクエストのたびに R2 を読むので、R2 の読み取り (Class B の操作) の回数と、R2 を読むぶんの待ち時間が増える。`/avatars/` はいまも `assets.runWorkerFirst` で Worker が先に受けているので、Worker が動く回数は変わらない。R2 の body はストリームのまま返すので、CPU 時間もほとんど増えない見込み (まだ測っていない)
+  - `upload-avatars.ts` は、リポジトリから消したファイルを R2 からは消さない。ファイル名に版を付けるので、古い版が残っても、キャッシュを持つクライアントが古い URL を読めるほうが安全なため
+- 次に決めること:
+  - 本番のモデルができたら R2 から配るように切り替え、静的アセットの設定 (`assets.runWorkerFirst`、`vite.config.ts` で `publicDir` に写す仕組み) を片付けて、ADR-025 を Superseded にする
+  - ローカルで動かすためと、審査で main だけで 3D まで動かすために、リポジトリに 1 体だけ残すかどうか

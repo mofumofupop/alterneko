@@ -1,14 +1,13 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { seededRandom } from "./noise.ts";
 import {
   createBlobShadowTexture,
-  createCloudTexture,
-  createGroundTexture,
+  createGlowTexture,
 } from "./world-textures.ts";
-import { worldLook } from "./world-look.ts";
+import { worldLook, type WorldPalette, type WorldTheme } from "./world-look.ts";
 
 /**
- * 猫を立たせる場所。position.y は床の高さ (0)。
+ * 猫を立たせる場所。position.y は舞台の上の面の高さ (0)。
  * yaw は、+Z を向いたモデル (VRM 1.0 の向き。VRM 0.x は VRMUtils.rotateVRM0 で回してから) を回す rotation.y。
  */
 export type Spot = {
@@ -26,9 +25,11 @@ export type World = {
    * 本人の猫と、相手の猫 partnerCount 体が切れずに収まる距離まで下がる。
    */
   frame(camera: THREE.PerspectiveCamera, partnerCount: number): void;
-  /** 足元の丸い影を target の子として足す。target の原点が床に立つ位置であること */
+  /** 足もとの丸い影を target の子として足す。target の原点が舞台に立つ位置であること */
   addBlobShadow(target: THREE.Object3D, radius?: number): THREE.Mesh;
-  /** 雲などの動くもの。prefers-reduced-motion のときは動かさない */
+  /** ライトとダークを切り替える。作り直さずに色だけを変える */
+  setTheme(theme: WorldTheme): void;
+  /** リングや光の粒などの動くもの。prefers-reduced-motion のときは動かさない */
   update(deltaSeconds: number): void;
   dispose(): void;
 };
@@ -44,8 +45,12 @@ const cameraFov = 30;
 /** 画面の端からこの割合の内側に収める */
 const frameMargin = 0.9;
 
-const groundRadius = 16;
-const skyRadius = 40;
+const backdropRadius = 70;
+
+/** 円形の舞台の中心と半径。猫が立ちうる場所 (相手が 5 体のときも) がすべて内側に入る */
+const stageCenter = new THREE.Vector3(0.2, 0, -0.7);
+const stageRadius = 2.35;
+const stageDepth = 0.22;
 
 const viewerSpot: Spot = { position: new THREE.Vector3(-0.3, 0, 0.6), yaw: 0 };
 
@@ -77,12 +82,48 @@ function spotFacingFront(position: THREE.Vector3): Spot {
   };
 }
 
-function createSky() {
+/** シェーダーの最後に入れる、トーンマッピングと色空間の変換 */
+const outputChunks = /* glsl */ `
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+`;
+
+/**
+ * 光る線を描く関数。core は線の芯 (fwidth で画面の大きさに関係なくなめらかにする)、
+ * halo は芯のまわりににじむ光で、距離 spread (m) ごとに 1/e に弱まる
+ */
+const glowChunk = /* glsl */ `
+  // 線の芯。w は 1 ピクセルあたりの d の変わり方で、縁をなめらかにする幅に使う
+  float coreWith(float d, float width, float w) {
+    return 1.0 - smoothstep(width, width + w * 1.5, abs(d));
+  }
+  float core(float d, float width) {
+    return coreWith(d, width, fwidth(d));
+  }
+  float halo(float d, float spread) {
+    return exp(-abs(d) / spread);
+  }
+`;
+
+/** 頂点のモデル座標の xz を渡すだけの頂点シェーダー */
+const planarVertexShader = /* glsl */ `
+  varying vec2 vPlanar;
+  void main() {
+    vPlanar = position.xz;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+/** 背景。上下とも色のグラデーションで、地平線は作らない。舞台の奥と下に差し色の光をにじませる */
+function createBackdrop() {
   const material = new THREE.ShaderMaterial({
     uniforms: {
-      zenith: { value: new THREE.Color(worldLook.sky.zenith) },
-      horizon: { value: new THREE.Color(worldLook.sky.horizon) },
-      exponent: { value: worldLook.sky.exponent },
+      top: { value: new THREE.Color() },
+      middle: { value: new THREE.Color() },
+      bottom: { value: new THREE.Color() },
+      glow: { value: new THREE.Color() },
+      glowStrength: { value: 0 },
+      glowDirection: { value: new THREE.Vector3(0, -0.2, -1).normalize() },
     },
     vertexShader: /* glsl */ `
       varying vec3 vWorldPosition;
@@ -92,154 +133,426 @@ function createSky() {
         gl_Position = projectionMatrix * viewMatrix * worldPosition;
       }
     `,
-    // 地平線より下は霧と同じ色にして、床の端を背景に溶かす
+    // なだらかな色の変化に縞が出ないよう、画素ごとにごく小さな揺らぎを足す
     fragmentShader: /* glsl */ `
-      uniform vec3 zenith;
-      uniform vec3 horizon;
-      uniform float exponent;
+      uniform vec3 top;
+      uniform vec3 middle;
+      uniform vec3 bottom;
+      uniform vec3 glow;
+      uniform float glowStrength;
+      uniform vec3 glowDirection;
       varying vec3 vWorldPosition;
       void main() {
-        float height = normalize(vWorldPosition - cameraPosition).y;
-        float t = pow(clamp(height, 0.0, 1.0), exponent);
-        gl_FragColor = vec4(mix(horizon, zenith, t), 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
+        vec3 direction = normalize(vWorldPosition - cameraPosition);
+        float height = direction.y;
+        vec3 color = height > 0.0
+          ? mix(middle, top, smoothstep(0.0, 0.55, height))
+          : mix(middle, bottom, smoothstep(0.0, 0.35, -height));
+        float toward = max(dot(direction, glowDirection), 0.0);
+        float halo = pow(toward, 10.0) * 0.8 + pow(toward, 2.5) * 0.25;
+        color = mix(color, glow, clamp(halo * glowStrength, 0.0, 1.0));
+        float dither = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+        color += (dither - 0.5) / 255.0;
+        gl_FragColor = vec4(color, 1.0);
+        ${outputChunks}
       }
     `,
     side: THREE.BackSide,
     depthWrite: false,
-    fog: false,
   });
-  const sky = new THREE.Mesh(
-    new THREE.SphereGeometry(skyRadius, 24, 12),
+  const backdrop = new THREE.Mesh(
+    new THREE.SphereGeometry(backdropRadius, 32, 16),
     material,
   );
-  sky.name = "world-sky";
-  sky.renderOrder = -1;
+  backdrop.name = "world-backdrop";
+  backdrop.renderOrder = -1;
   // カメラに付いて回るので、視錐台で外さない
-  sky.frustumCulled = false;
-  return sky;
+  backdrop.frustumCulled = false;
+  return { backdrop, material };
 }
 
-function createGround() {
-  const texture = createGroundTexture();
-  // 1 枚の模様がおよそ 1.2m 四方になるように敷く
-  const repeat = (groundRadius * 2) / 1.2;
-  texture.repeat.set(repeat, repeat);
-  const ground = new THREE.Mesh(
-    new THREE.CircleGeometry(groundRadius, 48),
-    new THREE.MeshLambertMaterial({
-      color: worldLook.ground.color,
-      map: texture,
-    }),
+/** 舞台の上の面。中心から外へ色を移し、細い同心円と、ふちの光る線を描く */
+function createStageTop() {
+  const material = new THREE.ShaderMaterial({
+    uniforms: {
+      center: { value: new THREE.Color() },
+      edge: { value: new THREE.Color() },
+      accent: { value: new THREE.Color() },
+      hot: { value: new THREE.Color() },
+      glowStrength: { value: 0 },
+      patternAlpha: { value: 0 },
+      radius: { value: stageRadius },
+    },
+    vertexShader: planarVertexShader,
+    fragmentShader: /* glsl */ `
+      uniform vec3 center;
+      uniform vec3 edge;
+      uniform vec3 accent;
+      uniform vec3 hot;
+      uniform float glowStrength;
+      uniform float patternAlpha;
+      uniform float radius;
+      varying vec2 vPlanar;
+      ${glowChunk}
+
+      void main() {
+        float r = length(vPlanar);
+        float n = r / radius;
+        vec3 color = mix(center, edge, smoothstep(0.1, 1.0, n));
+
+        // 0.8m おきのごく細い同心円。猫の立つ真ん中あたりには引かない
+        float spacing = 0.8;
+        float ringDistance = (fract(r / spacing + 0.5) - 0.5) * spacing;
+        float ringMask = smoothstep(0.35, 0.6, n) * (1.0 - smoothstep(0.85, 0.9, n));
+        // ringDistance は線と線の中間で値が飛ぶので、その fwidth を使うと中間にも線が出る。
+        // 飛ばない r の fwidth で縁の幅を決める
+        float rings = coreWith(ringDistance, 0.004, fwidth(r)) * ringMask * patternAlpha;
+        float ringGlow = halo(ringDistance, 0.02) * ringMask * patternAlpha * 0.35;
+
+        // ふちの光る線。まわりの面にも光が広がる
+        float rimDistance = r - radius * 0.965;
+        float rim = core(rimDistance, 0.007);
+        float rimGlow = halo(rimDistance, 0.05) * 0.7 + halo(rimDistance, 0.25) * 0.12;
+
+        color = mix(color, accent, clamp((ringGlow + rimGlow) * glowStrength + rings * 0.6, 0.0, 1.0));
+        color = mix(color, hot, rim);
+        gl_FragColor = vec4(color, 1.0);
+        ${outputChunks}
+      }
+    `,
+  });
+  const top = new THREE.Mesh(
+    new THREE.CircleGeometry(stageRadius, 128).rotateX(-Math.PI / 2),
+    material,
   );
-  ground.name = "world-ground";
-  ground.rotation.x = -Math.PI / 2;
-  return ground;
+  top.name = "world-stage-top";
+  return { top, material };
 }
 
-/** 遠くの雲。すべての雲を 1 つのジオメトリにまとめ、ドローコールを 1 にする */
-function createClouds() {
-  const random = (() => {
-    let state = 3;
-    return () => {
-      state = (state * 1664525 + 1013904223) >>> 0;
-      return state / 0x100000000;
-    };
-  })();
-  const pieces: THREE.BufferGeometry[] = [];
-  const count = 9;
+/** 舞台の側面。下へ向かって細くなり、上のふちに差し色の帯を巻く */
+function createStageSide() {
+  const material = new THREE.ShaderMaterial({
+    uniforms: {
+      sideTop: { value: new THREE.Color() },
+      sideBottom: { value: new THREE.Color() },
+      accent: { value: new THREE.Color() },
+      hot: { value: new THREE.Color() },
+      glowStrength: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      varying float vHeight;
+      void main() {
+        vHeight = uv.y;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 sideTop;
+      uniform vec3 sideBottom;
+      uniform vec3 accent;
+      uniform vec3 hot;
+      uniform float glowStrength;
+      varying float vHeight;
+      ${glowChunk}
+      void main() {
+        vec3 color = mix(sideBottom, sideTop, smoothstep(0.0, 0.9, vHeight));
+        // 帯の芯と、上下ににじむ光。距離は m で測る
+        float d = (vHeight - 0.72) * ${stageDepth.toFixed(3)};
+        color = mix(color, accent, clamp(halo(d, 0.025) * glowStrength, 0.0, 1.0));
+        color = mix(color, hot, core(d, 0.005));
+        gl_FragColor = vec4(color, 1.0);
+        ${outputChunks}
+      }
+    `,
+  });
+  const side = new THREE.Mesh(
+    new THREE.CylinderGeometry(
+      stageRadius,
+      stageRadius * 0.9,
+      stageDepth,
+      128,
+      1,
+      true,
+    ).translate(0, -stageDepth / 2, 0),
+    material,
+  );
+  side.name = "world-stage-side";
+  return { side, material };
+}
+
+/** 光るものに使う、差し色 1 色の半透明のマテリアルの共通の設定 */
+const glowMaterialOptions = {
+  transparent: true,
+  depthWrite: false,
+} as const;
+
+/**
+ * 舞台のまわりを回る、光る点線の軌道のリング。radius の位置に太さ width の芯を引き、
+ * まわりに光をにじませる。count は 1 周の点の数、duty は点の長さの割合
+ */
+function createOrbit(
+  radius: number,
+  width: number,
+  count: number,
+  duty: number,
+  height: number,
+) {
+  const spread = 0.12;
+  const material = new THREE.ShaderMaterial({
+    ...glowMaterialOptions,
+    uniforms: {
+      accent: { value: new THREE.Color() },
+      hot: { value: new THREE.Color() },
+      alpha: { value: 0 },
+      glowStrength: { value: 0 },
+    },
+    vertexShader: planarVertexShader,
+    fragmentShader: /* glsl */ `
+      uniform vec3 accent;
+      uniform vec3 hot;
+      uniform float alpha;
+      uniform float glowStrength;
+      varying vec2 vPlanar;
+      ${glowChunk}
+      void main() {
+        float d = length(vPlanar) - ${radius.toFixed(3)};
+        float lineCore = core(d, ${(width / 2).toFixed(4)});
+        float lineGlow = halo(d, 0.025) * glowStrength * (1.0 - smoothstep(${(spread * 0.6).toFixed(3)}, ${spread.toFixed(3)}, abs(d)));
+        float angle = atan(vPlanar.y, vPlanar.x) / 6.2831853 + 0.5;
+        float t = fract(angle * ${count.toFixed(1)});
+        float w = fwidth(t);
+        float dash = smoothstep(0.0, w * 1.5, t) * (1.0 - smoothstep(${duty.toFixed(3)} - w * 1.5, ${duty.toFixed(3)}, t));
+        vec3 color = mix(accent, hot, lineCore);
+        gl_FragColor = vec4(color, clamp(lineCore + lineGlow, 0.0, 1.0) * dash * alpha);
+        ${outputChunks}
+      }
+    `,
+    side: THREE.DoubleSide,
+  });
+  const orbit = new THREE.Mesh(
+    new THREE.RingGeometry(radius - spread, radius + spread, 256, 1).rotateX(
+      -Math.PI / 2,
+    ),
+    material,
+  );
+  orbit.position.y = height;
+  orbit.name = "world-orbit";
+  return { orbit, material };
+}
+
+/** 舞台のまわりをゆっくり昇っていく光の粒 */
+function createMotes() {
+  const random = seededRandom(17);
+  const count = 50;
+  const positions = new Float32Array(count * 3);
+  const seeds = new Float32Array(count);
   for (let i = 0; i < count; i += 1) {
-    const angle = (i / count) * Math.PI * 2 + random() * 0.4;
-    const distance = 26 + random() * 6;
-    const width = 7 + random() * 6;
-    const piece = new THREE.PlaneGeometry(width, width * 0.375);
-    // 原点のほうを向け、地平線の少し上に置く
-    piece.lookAt(new THREE.Vector3(-Math.sin(angle), 0, -Math.cos(angle)));
-    piece.translate(
-      Math.sin(angle) * distance,
-      2.2 + random() * 3,
-      Math.cos(angle) * distance,
-    );
-    pieces.push(piece);
+    // 舞台の外側を囲むように置く。カメラが見る奥の側に多くする
+    const angle = Math.PI + (random() - 0.5) * Math.PI * 1.7;
+    const distance = stageRadius + 0.4 + random() * 5;
+    positions[i * 3] = stageCenter.x + Math.sin(angle) * distance;
+    positions[i * 3 + 1] = random();
+    positions[i * 3 + 2] = stageCenter.z + Math.cos(angle) * distance;
+    seeds[i] = random();
   }
-  const geometry = mergeGeometries(pieces);
-  for (const piece of pieces) piece.dispose();
-  const clouds = new THREE.Mesh(
-    geometry,
-    new THREE.MeshBasicMaterial({
-      color: worldLook.clouds,
-      map: createCloudTexture(),
-      transparent: true,
-      depthWrite: false,
-      fog: false,
-    }),
-  );
-  clouds.name = "world-clouds";
-  return clouds;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute("seed", new THREE.BufferAttribute(seeds, 1));
+  const material = new THREE.ShaderMaterial({
+    ...glowMaterialOptions,
+    uniforms: {
+      accent: { value: new THREE.Color() },
+      hot: { value: new THREE.Color() },
+      alpha: { value: 0 },
+      time: { value: 0 },
+      pixelRatio: { value: Math.min(window.devicePixelRatio, 2) },
+    },
+    // position.y は 0〜1 の始まりの位置。舞台の下から上へ昇り、上で消えて下から出直す
+    vertexShader: /* glsl */ `
+      attribute float seed;
+      uniform float time;
+      uniform float pixelRatio;
+      varying float vFade;
+      void main() {
+        float speed = 0.04 + seed * 0.05;
+        float t = fract(position.y + time * speed);
+        vec3 moved = vec3(position.x, mix(-2.5, 3.5, t), position.z);
+        vFade = smoothstep(0.0, 0.2, t) * (1.0 - smoothstep(0.75, 1.0, t))
+          * (0.55 + 0.45 * sin(time * (1.0 + seed * 2.0) + seed * 40.0));
+        vec4 mvPosition = modelViewMatrix * vec4(moved, 1.0);
+        gl_PointSize = (14.0 + seed * 16.0) * pixelRatio / -mvPosition.z;
+        gl_Position = projectionMatrix * mvPosition;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 accent;
+      uniform vec3 hot;
+      uniform float alpha;
+      varying float vFade;
+      void main() {
+        float d = length(gl_PointCoord - 0.5);
+        float spot = 1.0 - smoothstep(0.08, 0.5, d);
+        float center = 1.0 - smoothstep(0.05, 0.15, d);
+        gl_FragColor = vec4(mix(accent, hot, center), spot * spot * vFade * alpha);
+        ${outputChunks}
+      }
+    `,
+  });
+  const motes = new THREE.Points(geometry, material);
+  motes.name = "world-motes";
+  motes.frustumCulled = false;
+  return { motes, material };
 }
 
 /**
- * 猫を立たせるワールドを scene に組み立てる。地面、空、雲、霧、光、足元の影を持つ。
+ * 猫を立たせるワールドを scene に組み立てる。宙に浮いた円形のステージ、背景、光、足もとの影を持つ。
  * 外部のファイルは読まず、コードと canvas だけで作る。猫の表示とは別に差し替えられるよう、
  * 猫の場所とカメラの決め方はこのモジュールが持ち、舞台はそれを読む。
  */
-export function createWorld(scene: THREE.Scene): World {
+export function createWorld(scene: THREE.Scene, theme: WorldTheme): World {
   const root = new THREE.Group();
   root.name = "world";
 
-  const sky = createSky();
-  root.add(sky);
-  root.add(createGround());
+  const { backdrop, material: backdropMaterial } = createBackdrop();
+  root.add(backdrop);
 
-  const hemisphere = new THREE.HemisphereLight(
-    worldLook.hemisphere.sky,
-    worldLook.hemisphere.ground,
-    worldLook.hemisphere.intensity,
+  const stage = new THREE.Group();
+  stage.name = "world-stage";
+  stage.position.copy(stageCenter);
+  root.add(stage);
+
+  const { top, material: topMaterial } = createStageTop();
+  const { side, material: sideMaterial } = createStageSide();
+  stage.add(top, side);
+
+  // 舞台の下ににじむ光。宙に浮いて見えるようにする
+  const underGlowTexture = createGlowTexture();
+  const underGlowMaterial = new THREE.MeshBasicMaterial({
+    ...glowMaterialOptions,
+    alphaMap: underGlowTexture,
+  });
+  const underGlow = new THREE.Mesh(
+    new THREE.PlaneGeometry(stageRadius * 3.6, stageRadius * 3.6).rotateX(
+      -Math.PI / 2,
+    ),
+    underGlowMaterial,
   );
+  underGlow.name = "world-under-glow";
+  underGlow.position.y = -0.9;
+  stage.add(underGlow);
+
+  const orbits = new THREE.Group();
+  const innerOrbit = createOrbit(stageRadius + 0.2, 0.01, 40, 0.8, -0.06);
+  const outerOrbit = createOrbit(stageRadius + 0.65, 0.007, 12, 0.86, -0.32);
+  orbits.add(innerOrbit.orbit, outerOrbit.orbit);
+  stage.add(orbits);
+
+  const { motes, material: motesMaterial } = createMotes();
+  root.add(motes);
+
+  const hemisphere = new THREE.HemisphereLight();
   root.add(hemisphere);
-  const sun = new THREE.DirectionalLight(
-    worldLook.sun.color,
-    worldLook.sun.intensity,
-  );
-  sun.position.fromArray(worldLook.sun.direction);
+  const sun = new THREE.DirectionalLight();
+  sun.position.set(1.5, 3, 2.5);
   root.add(sun);
+  const rim = new THREE.DirectionalLight();
+  rim.position.set(-1.2, 2.2, -4);
+  root.add(rim);
 
-  const clouds = createClouds();
-  root.add(clouds);
-
-  const previousFog = scene.fog;
-  const fog = new THREE.Fog(
-    worldLook.sky.horizon,
-    worldLook.fog.near,
-    worldLook.fog.far,
-  );
-  scene.fog = fog;
   scene.add(root);
 
   const shadowTexture = createBlobShadowTexture();
   const shadowGeometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const shadowMaterial = new THREE.MeshBasicMaterial({
-    color: 0x000000,
     alphaMap: shadowTexture,
     transparent: true,
-    opacity: worldLook.shadowOpacity,
     depthWrite: false,
-    // 床との Z ファイティングを避ける
+    // 舞台の面との Z ファイティングを避ける
     polygonOffset: true,
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
   });
   const shadows = new Set<THREE.Mesh>();
 
+  /** 差し色で光るもの。ダークでは足し合わせて光らせる */
+  const glowing = [
+    underGlowMaterial,
+    innerOrbit.material,
+    outerOrbit.material,
+    motesMaterial,
+  ];
+
+  const applyTheme = (palette: WorldPalette) => {
+    const set = (uniform: { value: THREE.Color }, color: number) =>
+      uniform.value.setHex(color);
+    const { backdrop: bg, stage: st } = palette;
+    const u = backdropMaterial.uniforms;
+    set(u.top, bg.top);
+    set(u.middle, bg.middle);
+    set(u.bottom, bg.bottom);
+    set(u.glow, bg.glow);
+    u.glowStrength.value = bg.glowStrength;
+
+    set(topMaterial.uniforms.center, st.center);
+    set(topMaterial.uniforms.edge, st.edge);
+    set(topMaterial.uniforms.accent, palette.accent);
+    set(topMaterial.uniforms.hot, palette.hot);
+    topMaterial.uniforms.glowStrength.value = palette.glowStrength;
+    topMaterial.uniforms.patternAlpha.value = st.patternAlpha;
+
+    set(sideMaterial.uniforms.sideTop, st.sideTop);
+    set(sideMaterial.uniforms.sideBottom, st.sideBottom);
+    set(sideMaterial.uniforms.accent, palette.accent);
+    set(sideMaterial.uniforms.hot, palette.hot);
+    sideMaterial.uniforms.glowStrength.value = palette.glowStrength;
+
+    underGlowMaterial.color.setHex(palette.accent);
+    underGlowMaterial.opacity = palette.glowAlpha * 0.6;
+    for (const material of [
+      innerOrbit.material,
+      outerOrbit.material,
+      motesMaterial,
+    ]) {
+      set(material.uniforms.accent, palette.accent);
+      set(material.uniforms.hot, palette.hot);
+    }
+    innerOrbit.material.uniforms.glowStrength.value = palette.glowStrength;
+    outerOrbit.material.uniforms.glowStrength.value = palette.glowStrength;
+    innerOrbit.material.uniforms.alpha.value = palette.glowAlpha * 0.7;
+    outerOrbit.material.uniforms.alpha.value = palette.glowAlpha * 0.4;
+    motesMaterial.uniforms.alpha.value = palette.glowAlpha * 0.6;
+    for (const material of glowing) {
+      const blending = palette.additive
+        ? THREE.AdditiveBlending
+        : THREE.NormalBlending;
+      if (material.blending !== blending) {
+        material.blending = blending;
+        material.needsUpdate = true;
+      }
+    }
+
+    hemisphere.color.setHex(palette.hemisphere.sky);
+    hemisphere.groundColor.setHex(palette.hemisphere.ground);
+    hemisphere.intensity = palette.hemisphere.intensity;
+    sun.color.setHex(palette.sun.color);
+    sun.intensity = palette.sun.intensity;
+    rim.color.setHex(palette.rim.color);
+    rim.intensity = palette.rim.intensity;
+    shadowMaterial.color.setHex(palette.shadow.color);
+    shadowMaterial.opacity = palette.shadow.opacity;
+  };
+  applyTheme(worldLook[theme]);
+
   const reducedMotion =
     typeof matchMedia === "function"
       ? matchMedia("(prefers-reduced-motion: reduce)")
       : null;
+  let elapsed = 0;
 
   const target = new THREE.Vector3();
   const ndc = new THREE.Vector3();
   const corners: THREE.Vector3[] = [];
+  const glowTarget = new THREE.Vector3();
 
   return {
     viewerSpot,
@@ -269,7 +582,7 @@ export function createWorld(scene: THREE.Scene): World {
 
       camera.fov = cameraFov;
       camera.near = 0.1;
-      camera.far = skyRadius * 2;
+      camera.far = backdropRadius * 2;
       camera.updateProjectionMatrix();
 
       const fits = (distance: number) => {
@@ -295,11 +608,13 @@ export function createWorld(scene: THREE.Scene): World {
       }
       fits(far);
 
-      sky.position.copy(camera.position);
-      // 霧は本人の猫からの距離で決める。カメラが下がっても、手前の猫は霧に包まれない
-      const viewerDistance = camera.position.distanceTo(viewerSpot.position);
-      fog.near = viewerDistance + worldLook.fog.near;
-      fog.far = viewerDistance + worldLook.fog.far;
+      backdrop.position.copy(camera.position);
+      // 背景の光は、カメラから見て舞台の少し下の向きににじませる
+      glowTarget.copy(stageCenter).y -= 0.8;
+      backdropMaterial.uniforms.glowDirection.value
+        .copy(glowTarget)
+        .sub(camera.position)
+        .normalize();
     },
 
     addBlobShadow(target, radius = 0.32) {
@@ -313,9 +628,16 @@ export function createWorld(scene: THREE.Scene): World {
       return shadow;
     },
 
+    setTheme(next) {
+      applyTheme(worldLook[next]);
+    },
+
     update(deltaSeconds) {
       if (reducedMotion?.matches) return;
-      clouds.rotation.y += deltaSeconds * 0.006;
+      elapsed += deltaSeconds;
+      motesMaterial.uniforms.time.value = elapsed;
+      innerOrbit.orbit.rotation.y += deltaSeconds * 0.05;
+      outerOrbit.orbit.rotation.y -= deltaSeconds * 0.025;
     },
 
     dispose() {
@@ -324,17 +646,14 @@ export function createWorld(scene: THREE.Scene): World {
       shadowGeometry.dispose();
       shadowMaterial.dispose();
       shadowTexture.dispose();
+      underGlowTexture.dispose();
       root.traverse((object) => {
-        if (!(object instanceof THREE.Mesh)) return;
+        if (!(object instanceof THREE.Mesh || object instanceof THREE.Points))
+          return;
         object.geometry.dispose();
-        const material = object.material as THREE.Material & {
-          map?: THREE.Texture | null;
-        };
-        material.map?.dispose();
-        material.dispose();
+        (object.material as THREE.Material).dispose();
       });
       root.removeFromParent();
-      if (scene.fog === fog) scene.fog = previousFog;
     },
   };
 }
