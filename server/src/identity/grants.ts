@@ -26,6 +26,19 @@ export const grantUserId = async (ownerId: string) => {
 };
 
 /**
+ * アクセストークンを発行したグラントが、まだ KV にあるかを確かめる。ライブラリは /mcp でグラントを見ないので、
+ * revokeGrant が KV の list の遅れでトークンを消し漏らすと、取り消した接続がトークンの期限まで使える (#76、ADR-031)。
+ * ライブラリにはグラントを 1 件読む関数がないので、ライブラリが revokeGrant で消すキー `grant:{userId}:{grantId}` を直接読む。
+ *
+ * @example
+ * if (!(await grantExists(env.OAUTH_KV, ctx.auth.token))) return new Response(null, { status: 401 });
+ */
+export const grantExists = async (kv: KVNamespace, token: string) => {
+  const [userId] = token.split(":");
+  return (await kv.get(`grant:${userId}:${grantIdOfToken(token)}`)) !== null;
+};
+
+/**
  * アクセストークンから、それを発行したグラントの ID を取り出す。ツールを呼んでいる接続を見分けるのに使う。
  * workers-oauth-provider のトークンは `{userId}:{grantId}:{secret}` の形 (ライブラリの Token の説明)。
  *
