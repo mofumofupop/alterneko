@@ -461,7 +461,9 @@ describe("出会いのツールは、相手を待ってから返す", () => {
       arguments: { items: [{ discoveryId, relevance: "朝の習慣が近い" }] },
     })) as ToolResult;
     expect(shown.structuredContent).toMatchObject({
-      discoveries: [{ id: discoveryId }],
+      discoveries: [
+        { id: discoveryId, sourceAvatar: { displayName: "名無しの猫" } },
+      ],
     });
   });
 

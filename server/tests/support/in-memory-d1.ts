@@ -12,12 +12,15 @@ const migrationsDir = join(import.meta.dirname, "../../migrations");
  * const { db, sqlite } = createInMemoryD1();
  * await startEncounter(db, avatarId);
  */
-export const createInMemoryD1 = () => {
+export const createInMemoryD1 = (
+  beforeMigration?: (sqlite: DatabaseSync, filename: string) => void,
+) => {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec("PRAGMA foreign_keys = ON");
   for (const file of readdirSync(migrationsDir)
     .filter((name) => name.endsWith(".sql"))
     .sort()) {
+    beforeMigration?.(sqlite, file);
     sqlite.exec(readFileSync(join(migrationsDir, file), "utf8"));
   }
 

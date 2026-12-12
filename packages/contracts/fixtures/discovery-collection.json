@@ -11,6 +11,7 @@
       },
       "sourceAvatar": {
         "avatarId": "av_shiro",
+        "displayName": "しろ",
         "appearancePresetId": "pink-ribbon"
       },
       "relevance": {
@@ -25,6 +26,7 @@
       },
       "sourceAvatar": {
         "avatarId": "av_yuki",
+        "displayName": "ゆき",
         "appearancePresetId": "white-plain"
       },
       "relevance": {

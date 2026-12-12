@@ -38,6 +38,7 @@
 | [034](034-up-to-five-partners.md) | 猫はご主人に聞かずに最大 5 人と続けて話し、人数はまだ見せていない発見で数える | Proposed |
 | [035](035-continue-discovery-in-chat.md) | App の「話し続ける」は、発見をホストの LLM に渡してから定型文をチャットに送る | Proposed |
 | [036](036-font-from-server.md) | App の文字は LINE Seed JP にし、server が /fonts/ の下で配る | Proposed |
+| [037](037-partner-display-name-in-discoveries.md) | `show_discoveries` の結果に、出会ったときの相手の猫の表示名を入れる | Proposed |
 
 書き方は context.md 13 の案に合わせます。
 

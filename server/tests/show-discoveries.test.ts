@@ -33,12 +33,18 @@ const setup = () => {
       .run(ownerId, START.toISOString());
     const { avatarId } = await getOrCreateAvatar(db, ownerId);
     setPreset(avatarId, presetId);
+    setName(avatarId, name);
     return avatarId;
   };
   const setPreset = (avatarId: AvatarId, presetId: string) => {
     sqlite
       .prepare("UPDATE avatars SET preset_id = ? WHERE avatar_id = ?")
       .run(presetId, avatarId);
+  };
+  const setName = (avatarId: AvatarId, displayName: string) => {
+    sqlite
+      .prepare("UPDATE avatars SET display_name = ? WHERE avatar_id = ?")
+      .run(displayName, avatarId);
   };
   // 2 人を組ませ、1 通ずつ話して終えた出会いを作る。second が先に待ち、あとから入った first が先に話す (#50)。
   const meet = async (first: AvatarId, second: AvatarId) => {
@@ -84,12 +90,21 @@ const setup = () => {
     sqlite
       .prepare("SELECT relevance FROM discoveries WHERE discovery_id = ?")
       .get(discoveryId)?.relevance;
-  return { db, createAvatar, setPreset, meet, addDiscovery, relevanceOf };
+  return {
+    db,
+    createAvatar,
+    setPreset,
+    setName,
+    meet,
+    addDiscovery,
+    relevanceOf,
+  };
 };
 
 describe("showDiscoveries", () => {
-  it("出会った順に並べ、相手の外見は出会ったとき、本人の外見は呼んだ時点のものにする", async () => {
-    const { db, createAvatar, setPreset, meet, addDiscovery } = setup();
+  it("出会った順に並べ、相手の表示名と外見は出会ったとき、本人の外見は呼んだ時点のものにする", async () => {
+    const { db, createAvatar, setPreset, setName, meet, addDiscovery } =
+      setup();
     const alice = await createAvatar("alice", "blue-glasses");
     const bob = await createAvatar("bob", "pink-ribbon");
     const carol = await createAvatar("carol", "white-plain");
@@ -106,6 +121,7 @@ describe("showDiscoveries", () => {
       carol,
     );
     setPreset(bob, "white-plain");
+    setName(bob, "ぼぶ");
     setPreset(alice, "pink-ribbon");
 
     const result = await showDiscoveries(db, alice, [
@@ -119,21 +135,30 @@ describe("showDiscoveries", () => {
         {
           id: fromBob,
           content: { title: "disc_bob の題", summary: "disc_bob の要約" },
-          sourceAvatar: { avatarId: bob, appearancePresetId: "pink-ribbon" },
+          sourceAvatar: {
+            avatarId: bob,
+            displayName: "bob",
+            appearancePresetId: "pink-ribbon",
+          },
           relevance: { summary: "先に会った相手" },
         },
         {
           id: fromCarol,
           content: { title: "disc_carol の題", summary: "disc_carol の要約" },
-          sourceAvatar: { avatarId: carol, appearancePresetId: "white-plain" },
+          sourceAvatar: {
+            avatarId: carol,
+            displayName: "carol",
+            appearancePresetId: "white-plain",
+          },
           relevance: { summary: "あとで会った相手" },
         },
       ],
     });
   });
 
-  it("相手が先に待っていた側でも、相手の外見は出会ったときのものにする", async () => {
-    const { db, createAvatar, setPreset, meet, addDiscovery } = setup();
+  it("相手が先に待っていた側でも、相手の表示名と外見は出会ったときのものにする", async () => {
+    const { db, createAvatar, setPreset, setName, meet, addDiscovery } =
+      setup();
     const alice = await createAvatar("alice", "blue-glasses");
     const bob = await createAvatar("bob", "pink-ribbon");
     const discoveryId = addDiscovery(
@@ -143,13 +168,14 @@ describe("showDiscoveries", () => {
       bob,
     );
     setPreset(bob, "white-plain");
+    setName(bob, "ぼぶ");
 
     const result = await showDiscoveries(db, alice, [
       { discoveryId, relevance: "先に待っていた相手" },
     ]);
 
     expect(result.ok && result.collection.discoveries[0]?.sourceAvatar).toEqual(
-      { avatarId: bob, appearancePresetId: "pink-ribbon" },
+      { avatarId: bob, displayName: "bob", appearancePresetId: "pink-ribbon" },
     );
   });
 
