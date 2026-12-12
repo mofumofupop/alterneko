@@ -1,4 +1,8 @@
 import type { DiscoveryCollection } from "@alterneko/contracts";
+import {
+  applyDocumentTheme,
+  type McpUiTheme,
+} from "@modelcontextprotocol/ext-apps";
 import { Actor } from "./avatar/actor.ts";
 import {
   resolveAppearance,
@@ -21,6 +25,7 @@ import {
 import { consoleChatBridge, fixtureFor } from "./mocks/fixtures.ts";
 import { canUseWebGL, createStage, type Stage } from "./scene/stage.ts";
 import type { Spot } from "./scene/world.ts";
+import { parseThemeParam, resolveTheme } from "./theme.ts";
 import {
   continueInChat,
   singleFlight,
@@ -78,6 +83,27 @@ const sendToChat = singleFlight(
 let stage: Stage | null = null;
 let actors: Actor[] = [];
 
+const prefersDark = window.matchMedia("(prefers-color-scheme: dark)");
+const themeOverride =
+  import.meta.env.DEV && isStandalone
+    ? parseThemeParam(new URLSearchParams(window.location.search).get("theme"))
+    : undefined;
+let hostTheme: McpUiTheme | undefined;
+const currentTheme = () =>
+  resolveTheme({
+    override: themeOverride,
+    host: hostTheme,
+    prefersDark: prefersDark.matches,
+  });
+/** 画面の色と 3D の舞台をいまのテーマに合わせる。舞台は作り直さず、色だけを変える */
+const applyTheme = () => {
+  const theme = currentTheme();
+  applyDocumentTheme(theme);
+  stage?.world.setTheme(theme);
+};
+applyTheme();
+prefersDark.addEventListener("change", applyTheme);
+
 /** VRM と VRMA を読み、最初のモーションを始める。失敗してもシルエットか静止の姿勢で残す */
 const dress = async (
   actor: Actor,
@@ -126,8 +152,11 @@ const showStage = (collection: DiscoveryCollection) => {
   );
   // いまは最初の相手 1 体だけを描く (#46)。2 体目以降は一覧の場面で扱う
   const partners = collection.discoveries.slice(0, 1);
-  // ライトとダークの切り替えは、App の画面のテーマと合わせて別の作業でする。いまはライトだけを出す
-  const currentStage = createStage(stageElement, partners.length, "light");
+  const currentStage = createStage(
+    stageElement,
+    partners.length,
+    currentTheme(),
+  );
   stage = currentStage;
   const { world } = currentStage;
 
@@ -215,7 +244,10 @@ if (isStandalone) {
     renderError(discoveriesElement, "AI チャットの中で開いてください");
   }
 } else {
-  connectToHost(show).catch((error: unknown) => {
+  connectToHost(show, (theme) => {
+    hostTheme = theme;
+    applyTheme();
+  }).catch((error: unknown) => {
     console.error("ホストとの初期化に失敗しました", error);
     renderError(discoveriesElement, "発見を表示できませんでした");
   });

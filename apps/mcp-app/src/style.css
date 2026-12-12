@@ -1,3 +1,60 @@
+/*
+ * 色は Figma「UI 決定版」の変数「UI 現状」に合わせ、名前は変数の / を - にする。
+ * /authorize (server/src/identity/authorize.ts) と同じ値にそろえる。
+ * モックのチャットの地 (page/*)、3D の仮の絵 (stage/floor、stage/cat-*)、ロゴの SVG が持つ色 (logo/*) は入れない。
+ * テーマは theme.ts が決め、<html> の data-theme で切り替える (ADR-038)。
+ */
+:root {
+  --app-bg: #f3fafa;
+  --app-header-bg: #f3fafa;
+  --app-frame: #07333f;
+  --app-line: #07333f4d;
+  --text-primary: #07333f;
+  --text-secondary: #395c65;
+  --row-unread-bg: #f3fafa;
+  --row-read-bg: #9cadb2;
+  --row-read-text: #6a858c;
+  --row-read-icon: #84999f;
+  --icon-placeholder: #cdd6d9;
+  --stage-bg: #f3fafa;
+  --stage-subtext: #395c65;
+  --label-bg: #07333f;
+  --label-text: #f3fafa;
+  --button-primary-bg: #07333f;
+  --button-primary-text: #f3fafa;
+  --button-secondary-bg: #f3fafa;
+  --button-secondary-text: #07333f;
+  --button-secondary-border: #07333f;
+  /* ヘッダーのロゴ。背景の画像として使う */
+  --brand-symbol: url("../../../assets/brand/alterneko-symbol-light.svg");
+  --brand-wordmark: url("../../../assets/brand/alterneko-wordmark-light.svg");
+}
+
+:root[data-theme="dark"] {
+  --app-bg: #07333f;
+  --app-header-bg: #07333f;
+  --app-frame: #01dfca;
+  --app-line: #f3fafa4d;
+  --text-primary: #f3fafa;
+  --text-secondary: #cdd6d9;
+  --row-unread-bg: #07333f;
+  --row-read-bg: #041f26;
+  --row-read-text: #395c65;
+  --row-read-icon: #07333f;
+  --icon-placeholder: #6a858c;
+  --stage-bg: #07333f;
+  --stage-subtext: #cdd6d9;
+  --label-bg: #01dfca;
+  --label-text: #07333f;
+  --button-primary-bg: #f3fafa;
+  --button-primary-text: #07333f;
+  --button-secondary-bg: #517079;
+  --button-secondary-text: #f3fafa;
+  --button-secondary-border: transparent;
+  --brand-symbol: url("../../../assets/brand/alterneko-symbol-dark.svg");
+  --brand-wordmark: url("../../../assets/brand/alterneko-wordmark-dark.svg");
+}
+
 :root {
   color-scheme: light dark;
   /* LINE Seed JP は server から読む (ADR-036)。読めなければ後ろの書体で出す */
@@ -13,6 +70,8 @@ body {
   display: grid;
   gap: 12px;
   padding: 12px;
+  background: var(--app-bg);
+  color: var(--text-primary);
 }
 
 .greeting {
@@ -40,7 +99,7 @@ body {
 
 .discovery {
   padding: 12px 16px;
-  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border: 1px solid var(--app-line);
   border-radius: 12px;
 }
 
@@ -56,7 +115,7 @@ body {
 .discovery-heading {
   margin: 12px 0 4px;
   font-size: 0.85rem;
-  opacity: 0.7;
+  color: var(--text-secondary);
 }
 
 .discovery-body {
@@ -78,10 +137,10 @@ body {
 
 .continue-button {
   padding: 6px 16px;
-  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border: 1px solid var(--button-primary-bg);
   border-radius: 999px;
-  background: transparent;
-  color: inherit;
+  background: var(--button-primary-bg);
+  color: var(--button-primary-text);
   font: inherit;
   cursor: pointer;
 }
@@ -94,7 +153,7 @@ body {
 .continue-status {
   margin: 0;
   font-size: 0.85rem;
-  opacity: 0.7;
+  color: var(--text-secondary);
 }
 
 .continue-status:empty {
