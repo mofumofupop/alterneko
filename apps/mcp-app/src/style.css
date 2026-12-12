@@ -75,7 +75,8 @@ body {
   height: 120px;
   padding-inline: 24px;
   color: var(--stage-subtext, #395c65);
-  font-size: 0.875rem;
+  font-size: 1rem;
+  line-height: 1.5;
   text-align: center;
 }
 
@@ -298,7 +299,7 @@ body {
   white-space: nowrap;
 }
 
-/* Figma の 143:1001 の注記にある、横幅 370 の値 */
+/* Figma の 143:1001 (横幅 370) の値 */
 @container (max-width: 480px) {
   .stage {
     height: 200px;
@@ -311,14 +312,17 @@ body {
   .row-icon {
     width: 56px;
     height: 56px;
+    border-radius: 12px;
   }
 
   .row-name {
     font-size: 1.125rem;
+    line-height: calc(25 / 18);
   }
 
   .row-title {
     font-size: 1rem;
+    line-height: 1.5;
   }
 
   .detail {
@@ -327,5 +331,6 @@ body {
 
   .detail-title {
     font-size: 1.5rem;
+    line-height: calc(31 / 24);
   }
 }
