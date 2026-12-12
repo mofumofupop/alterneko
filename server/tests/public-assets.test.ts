@@ -201,7 +201,7 @@ describe("/fonts/ の配信", () => {
     expect(response.headers.get("Content-Type")).toBe("font/woff2");
   });
 
-  it("版で変えないパスの CSS には、長いキャッシュを付けない", async () => {
+  it("版で変えないパスの CSS は、使うたびに確かめさせる", async () => {
     const response = await servePublicAsset(
       new Request(`${ORIGIN}${FONT_STYLESHEET_PATH}`),
       fakeAssets(
@@ -212,7 +212,8 @@ describe("/fonts/ の配信", () => {
       kindOf(FONT_STYLESHEET_PATH),
     );
     expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
-    expect(response.headers.get("Cache-Control")).toBe("public, max-age=3600");
+    // 期限付きで覚えさせると、版を上げたあとに消えた版の woff2 を指したままになる
+    expect(response.headers.get("Cache-Control")).toBe("no-cache");
     expect(response.headers.get("Content-Type")).toBe("text/css");
   });
 });

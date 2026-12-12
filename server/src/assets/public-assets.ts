@@ -11,10 +11,12 @@ const GLTF_BINARY_MIME_TYPE = "model/gltf-binary";
 const IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable";
 
 /**
- * /fonts/line-seed-jp.css は版で変えないパスなので、長く覚えさせない。
- * fontsource の版を上げたら、1 時間ほどで新しい版のフォルダの woff2 を読むようになる (ADR-032)。
+ * /fonts/line-seed-jp.css は版で変えないパスなので、使うたびに server に確かめさせる (ADR-032)。
+ * 静的アセットには、いまの版のフォルダの woff2 しかない。期限付きで覚えさせると、版を上げたあとも
+ * 古い CSS が消えた版の woff2 を指し、そのあいだは LINE Seed JP で出ない (PR #93 のレビュー)。
+ * 中身が変わっていなければ ETag で 304 が返るので、確かめる通信は小さい。
  */
-const STYLESHEET_CACHE_CONTROL = "public, max-age=3600";
+const STYLESHEET_CACHE_CONTROL = "no-cache";
 
 const ALLOWED_METHODS = "GET, HEAD, OPTIONS";
 
