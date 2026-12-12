@@ -1,4 +1,5 @@
 import {
+  type AvatarId,
   EncounterIdSchema,
   EncounterSummarySchema,
   toolContracts,
@@ -10,14 +11,17 @@ import {
   describeEncounter,
   ESSENTIALS,
   type EncounterGuidanceInput,
+  partnerLimitReached,
 } from "../conversation/guidance.ts";
 import {
   EARLY_END_FROM_SEQUENCE,
   MESSAGE_LIMIT,
   MESSAGE_MAX_LENGTH,
   MESSAGE_MIN_LENGTH,
+  PARTNER_LIMIT,
   LONG_POLL_SECONDS,
 } from "../conversation/limits.ts";
+import { listPendingDiscoveries } from "../discoveries/pending.ts";
 import { getOrCreateAvatar } from "../identity/avatars.ts";
 import type { ToolContext } from "../mcp/tool-context.ts";
 import { failWith, modelOnly, textResult } from "../mcp/tool-result.ts";
@@ -111,16 +115,26 @@ const EncounterResultSchema = EncounterSummarySchema.transform(
 );
 
 // lead は状態の行と案内のあいだに書く。最後の行は次に呼ぶツールにする (ADR-013)。
-const encounterResult = (conversation: Conversation, lead: string[] = []) =>
-  textResult(
+// 会話が終わっていれば、まだご主人に見せていない発見も読み、次の相手を探すか、まとめて見せるかを案内する (ADR-034)。
+const encounterResult = async (
+  db: D1Database,
+  avatarId: AvatarId,
+  conversation: Conversation,
+  lead: string[] = [],
+) => {
+  const { summary } = conversation;
+  const isOngoing = summary.status === "waiting" || summary.status === "active";
+  const pending = isOngoing ? [] : await listPendingDiscoveries(db, avatarId);
+  return textResult(
     EncounterResultSchema,
-    conversation.summary,
+    summary,
     [
-      `encounterId: ${conversation.summary.encounterId}、状態: ${conversation.summary.status}`,
+      `encounterId: ${summary.encounterId}、状態: ${summary.status}`,
       ...lead,
-      describeEncounter(toGuidance(conversation)),
+      describeEncounter(toGuidance(conversation), pending),
     ].join("\n"),
   );
+};
 
 const notFound = (encounterId: string) =>
   failWith({
@@ -143,7 +157,7 @@ export const registerEncounterTools = (
     "start_encounter",
     {
       title: "ほかの猫に会いに行く",
-      description: `ご主人の猫を出かけさせ、ほかのユーザーの猫と会って話す会話を始める。待っている猫がいればすぐ組んで active を返し、いなければ waiting を返す。相手がいないときは、相手が見つかって自分の番になるまで、サーバーが最長 ${LONG_POLL_SECONDS} 秒待ってから返す。${WAITING_TIMEOUT_SECONDS} 秒たっても相手が見つからなければ failed (no_partner) になる。進んでいる出会いがあるあいだは、新しく作らずにそれを返す。`,
+      description: `ご主人の猫を出かけさせ、ほかのユーザーの猫と会って話す会話を始める。待っている猫がいればすぐ組んで active を返し、いなければ waiting を返す。相手がいないときは、相手が見つかって自分の番になるまで、サーバーが最長 ${LONG_POLL_SECONDS} 秒待ってから返す。${WAITING_TIMEOUT_SECONDS} 秒たっても相手が見つからなければ failed (no_partner) になる。進んでいる出会いがあるあいだは、新しく作らずにそれを返す。発見を送ったあとにもう一度呼ぶと、次の相手を探す。話せるのは、発見をご主人に見せるまでに ${PARTNER_LIMIT} 人までで、そのあいだは同じ相手と組まない。`,
       inputSchema: cacheToolSchema(toolContracts.start_encounter.input),
       annotations: {
         readOnlyHint: false,
@@ -157,13 +171,23 @@ export const registerEncounterTools = (
     },
     catchUnexpectedFailure("start_encounter", async () => {
       const avatar = await getOrCreateAvatar(env.DB, viewer.ownerId);
+      const pending = await listPendingDiscoveries(env.DB, avatar.avatarId);
+      if (pending.length >= PARTNER_LIMIT) {
+        return failWith({
+          code: "invalid_input",
+          message: partnerLimitReached(pending),
+        });
+      }
       const conversation = await waitForProgress(
         env.DB,
         avatar.avatarId,
         await startEncounter(env.DB, avatar.avatarId),
       );
       // 守ることの要点は案内より前に置く。
-      return encounterResult(conversation, [ESSENTIALS, ""]);
+      return encounterResult(env.DB, avatar.avatarId, conversation, [
+        ESSENTIALS,
+        "",
+      ]);
     }),
   );
 
@@ -193,6 +217,8 @@ export const registerEncounterTools = (
       return conversation === null
         ? notFound(encounterId)
         : encounterResult(
+            env.DB,
+            avatar.avatarId,
             await waitForProgress(env.DB, avatar.avatarId, conversation),
           );
     }),
@@ -242,6 +268,8 @@ export const registerEncounterTools = (
         }
         // 相手の返事まで待って返し、ホストが get_encounter を呼ぶ回数を減らす (#58)。
         return encounterResult(
+          env.DB,
+          avatar.avatarId,
           await waitForProgress(env.DB, avatar.avatarId, result.conversation),
           ["送った。"],
         );

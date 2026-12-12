@@ -5,6 +5,7 @@ import {
   EventIdSchema,
 } from "@alterneko/contracts";
 import { LONG_POLL_SECONDS, MESSAGE_LIMIT } from "../conversation/limits.ts";
+import { IS_PENDING_DISCOVERY } from "../discoveries/pending.ts";
 import {
   type ConversationEvent,
   moveForSequence,
@@ -52,6 +53,14 @@ const VIEWER_PRESET = "(SELECT preset_id FROM avatars WHERE avatar_id = ?)";
 const VIEWER_IS_ONGOING = `EXISTS (
   SELECT 1 FROM encounter_participants AS mine JOIN encounters AS ongoing USING (encounter_id)
   WHERE mine.avatar_id = ? AND ongoing.status IN ('waiting', 'active')
+)`;
+
+// 待っている猫と閲覧者のどちらかが、相手から得た発見をまだご主人に見せていないか。今回もう話した相手と組まないために使う (ADR-034)。
+const ALREADY_MET_THIS_OUTING = `EXISTS (
+  SELECT 1 FROM encounter_participants AS host JOIN discoveries AS d
+    ON (d.for_avatar_id = ? AND d.source_avatar_id = host.avatar_id)
+      OR (d.for_avatar_id = host.avatar_id AND d.source_avatar_id = ?)
+  WHERE host.encounter_id = encounters.encounter_id AND ${IS_PENDING_DISCOVERY}
 )`;
 
 // 組んだ時刻は、あとから入った seat 1 の joined_at。
@@ -205,6 +214,7 @@ const readExisting = async (
 /**
  * 閲覧者の出会いを始める。待っている人がいれば組んで active にし、いなければ waiting で作る (ADR-009)。
  * 閲覧者に waiting か active の出会いがすでにあれば、新しく作らずにそれを返す (ADR-016)。
+ * 今回もう話した相手 (どちらかが発見をまだご主人に見せていない相手) とは組まない (ADR-034)。
  * 先に待っていた側が seat 0、あとから入った側が seat 1 で、新しい出会いでは seat 1 が先に発言する (ADR-027)。
  *
  * @example
@@ -223,10 +233,10 @@ export const startEncounter = async (db: D1Database, avatarId: AvatarId) => {
       .prepare(
         `INSERT INTO encounter_participants (encounter_id, avatar_id, seat, joined_at, appearance_preset_id)
         SELECT encounter_id, ?, 1, ?, ${VIEWER_PRESET} FROM encounters
-        WHERE status = 'waiting' AND NOT ${VIEWER_IS_ONGOING}
+        WHERE status = 'waiting' AND NOT ${VIEWER_IS_ONGOING} AND NOT ${ALREADY_MET_THIS_OUTING}
         ORDER BY started_at LIMIT 1`,
       )
-      .bind(avatarId, nowIso, avatarId, avatarId),
+      .bind(avatarId, nowIso, avatarId, avatarId, avatarId, avatarId),
     db
       .prepare(
         `UPDATE encounters SET status = 'active'

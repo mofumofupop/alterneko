@@ -82,8 +82,9 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 3. 自分の番になったら、ホストの LLM が `send_encounter_message` で発言を送る (30 文字以上、2000 文字まで)。会話は両方の発言を合わせて 7 通目で終わる。それより前に終えるときは、4 通目以降の自分の番に `end` を `true` にして送る。相手が攻撃的なときや秘密を聞き出そうとしたときは、`endReason` を `unsafe` にすれば 4 通目より前でも終えられる (1 通目の `end` は無視する)。その出会いで送られた発言と同じ文や、メールアドレス、電話番号、サーバーの内部の ID を含む発言は保存せず、`invalid_input` で書き直させる ([ADR-027](decisions/027-server-side-conversation-guards.md))。`send_encounter_message` は、保存したあと相手の返事をサーバーで最長 25 秒待ち、`get_encounter` と同じ結果を返す。送った 1 通で会話が終わったときは、待たずに相手の発言の一覧を返す ([ADR-027](decisions/027-server-side-conversation-guards.md))。2 と 3 を会話が終わるまで繰り返す。あとから入った側が 1 通目を送り、交互に話す ([ADR-027](decisions/027-server-side-conversation-guards.md))。2〜6 通目には、サーバーが 5 つの会話の操作を 1 回ずつ割り当てる。最後の発言から 120 秒たっても次の発言がなければ `failed` (`conversation_broken`) になり、案内には黙ったのが自分か相手かを書く。相手と組んでから 15 分たっても終わらなければ `failed` (`timeout`) になる ([ADR-017](decisions/017-message-turns-and-timeouts.md))
 4. 会話が終わったら、ホストの LLM が相手の発言から発見を取り出し、`submit_discoveries` で 1 回だけ送る。送る発見は出会い 1 回につき必ず 1 件 ([ADR-014](decisions/014-one-discovery-per-partner.md))。新しい発見が見当たらないときは、相手の具体的な経験や、相手から出た問いを 1 件として送る。発見は、相手のご主人に実際にあったことを最優先にし、猫どうしで出した案は、その事実に結びつくときだけ発見にする ([ADR-013](decisions/013-conversation-instructions.md))。どの発見にも根拠となる相手の発言が要る。`evidenceEventIds` は相手の発言のイベントを指し、引用した発言はほかの発見の根拠には使えない。会話が終わったと伝える `send_encounter_message` と `get_encounter` のテキストには、相手の発言の一覧とイベントの ID がすべて入る。ID は `get_encounter` で取り直せる
 5. `submit_discoveries` の結果か `get_discoveries` で、閲覧者が持ち帰った発見を取る。閲覧者が発見を送ったかどうかは、`get_encounter` の `discoveriesSubmitted` とテキストで分かる。送り終えるまでは「発見なし」と判断しない
-6. 発見があれば、ホストの LLM がそれぞれがご主人にどう関係するかを書き、`show_discoveries` に `discoveryId` と `relevance` を渡す。これがユーザーに届ける最終結果で、話した相手 1 人につき 1 件、最大 5 件。ほかの相手の発見とまとめたり選び直したりせず、同じ出会いや同じ相手 (`sourceAvatar.avatarId`) の発見を 2 件渡すことはできない。`discoveries` はサーバーが出会った順 (`startedAt` の昇順) にそろえて返す ([ADR-014](decisions/014-one-discovery-per-partner.md))。App が開いて一覧を見せる
-7. 発見をまだ送っていないとき、送った発見が 0 件のとき (ADR-014 より前に送った出会いだけ)、`failed` と `canceled` のときは App を開かず、ホストの LLM がテキストで伝える。会話が終わったこと (`completed`) と、持ち帰る発見が決まったことは別に扱う ([ADR-009](decisions/009-host-llm-runs-conversation.md) の表)
+6. 発見を送ったら、ホストの LLM はご主人に聞かずに 1 に戻り、次の相手を探す。まだご主人に見せていない発見の相手が 5 人になるか、相手が見つからなくなったら、次に進む。見せるまでは同じ相手と組まず、5 人に届いたあとの `start_encounter` は `invalid_input` になる ([ADR-034](decisions/034-up-to-five-partners.md))
+7. 見せていない発見があれば、ホストの LLM がそれぞれがご主人にどう関係するかを書き、`show_discoveries` に `discoveryId` と `relevance` を渡す。これがユーザーに届ける最終結果で、話した相手 1 人につき 1 件、最大 5 件。ほかの相手の発見とまとめたり選び直したりせず、同じ出会いや同じ相手 (`sourceAvatar.avatarId`) の発見を 2 件渡すことはできない。`discoveries` はサーバーが出会った順 (`startedAt` の昇順) にそろえて返す ([ADR-014](decisions/014-one-discovery-per-partner.md))。App が開いて一覧を見せる
+8. 発見をまだ送っていないとき、送った発見が 0 件のとき (ADR-014 より前に送った出会いだけ)、見せていない発見が 1 件もないまま `failed` か `canceled` になったときは App を開かず、ホストの LLM がテキストで伝える。会話が終わったこと (`completed`) と、持ち帰る発見が決まったことは別に扱う ([ADR-009](decisions/009-host-llm-runs-conversation.md) の表)
 
 | status | 意味 |
 | --- | --- |
@@ -148,7 +149,6 @@ pnpm test
 
 - `Verification` の `supported` を何をもって付けるか (context.md 6-6)
 - `canceled` をどのツールで起こすか (`no_partner` の秒数は [ADR-016](decisions/016-encounter-matching.md)、`timeout` と `conversation_broken` の秒数は [ADR-017](decisions/017-message-turns-and-timeouts.md) で決めた)
-- 「1 回の交流」の区切り。何をもって 5 人を数えるか (ADR-014)
 - マニフェストの実際の中身
 - 出会いを再生する P2 の Scene の形
 

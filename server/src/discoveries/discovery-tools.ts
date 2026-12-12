@@ -12,12 +12,12 @@ import {
   CONVERSATION_ERROR_MESSAGES,
   describeDiscoveries,
   describeShownDiscoveries,
+  describeSubmitted,
   DISCOVERY_EVIDENCE_GUIDE,
   DISCOVERY_FROM_FACTS,
   DISCOVERY_LENGTH_GUIDE,
   RELEVANCE_LENGTH_GUIDE,
   quoteLines,
-  SUBMITTED,
   SUMMARY_QUOTE_NOTICE,
   SUMMARY_SHOWS_PERSON,
 } from "../conversation/guidance.ts";
@@ -36,6 +36,7 @@ import {
   listDiscoveries,
   submitDiscovery,
 } from "./discoveries.ts";
+import { listPendingDiscoveries } from "./pending.ts";
 import { showDiscoveries } from "./show-discoveries.ts";
 
 // 会話のツールの引数は contracts に入れず、server の中に置く (ADR-009)。
@@ -121,7 +122,12 @@ export const registerDiscoveryTools = (
           item!,
         );
         if (result.ok) {
-          return discoveriesResult(result.listing, SUBMITTED);
+          return discoveriesResult(
+            result.listing,
+            describeSubmitted(
+              await listPendingDiscoveries(env.DB, avatar.avatarId),
+            ),
+          );
         }
         switch (result.reason) {
           case "not_found":
@@ -174,6 +180,7 @@ export const registerDiscoveryTools = (
               discoveryCount: listing.report.discoveries.length,
               unsubmittedEncounterIds: listing.unsubmittedEncounterIds,
               ongoingEncounterIds: listing.ongoingEncounterIds,
+              pending: await listPendingDiscoveries(env.DB, avatar.avatarId),
             }),
           );
     }),

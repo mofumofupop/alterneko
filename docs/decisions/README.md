@@ -34,6 +34,7 @@
 | [029](029-app-world-floating-stage.md) | App の猫を立たせるワールドは宙に浮いた円形のステージにし、ロゴの色でライトとダークを持つ | Accepted |
 | [030](030-avatar-assets-in-r2.md) | アバターのアセットを置く R2 を用意し、配るときは Worker が同じ URL で返す | Proposed |
 | [031](031-access-token-ttl.md) | OAuth のアクセストークンの有効期限を 24 時間にする | Proposed |
+| [034](034-up-to-five-partners.md) | 猫はご主人に聞かずに最大 5 人と続けて話し、人数はまだ見せていない発見で数える | Proposed |
 
 書き方は context.md 13 の案に合わせます。
 
