@@ -218,7 +218,7 @@ Workers の無料プランでは、HTTP リクエスト 1 回あたりの CPU �
 4. `pnpm typecheck`、`pnpm test`、`pnpm lint`、`pnpm format:check` を通してから PR を出す。CI でも同じものを確認する
 5. レビューはおんねないに頼む。`packages/contracts` を変えたときは A と B の両方の担当者にも頼む
 
-2 と 5 は 2026-12-08 に step-mcp で決まった手順です。1 のラベルは 2026-12-10 に追加しました。A は `apps/mcp-app`、B は `server`、C は `packages/contracts` の作業に付けます。複数の Task Force にまたがる Issue には、関係するラベルをすべて付けます。デザインや発表のように、どの Task Force にも当たらない Issue には付けません。`bug` や `enhancement` などの元からあるラベルは、どの Issue にも追加で付けて構いません。審査されるのは pre-04 の main ブランチだけなので、main には PR を通して入れます。
+2 と 5 は 2026-12-08 に step-mcp で決まった手順です。1 のラベルは 2026-12-10 に追加しました。A は `apps/mcp-app`、B は `server`、C は `packages/contracts` の作業に付けます。複数の Task Force にまたがる Issue には、関係するラベルをすべて付けます。デザインや発表のように、どの Task Force にも当たらない Issue には付けません。`bug` や `enhancement` などの元からあるラベルは、どの Issue にも追加で付けて構いません。調査、実験、確認だけで実装を含まない Issue には `investigation` を付け、`enhancement` と `bug` は付けません (2026-12-12 に追加。使い分けは AGENTS.md にあります)。審査されるのは pre-04 の main ブランチだけなので、main には PR を通して入れます。
 
 ## 書くときのルール
 
