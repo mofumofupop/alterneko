@@ -11,6 +11,7 @@
       },
       "sourceAvatar": {
         "avatarId": "av_shiro",
+        "displayName": "しろ",
         "appearancePresetId": "pink-ribbon"
       },
       "relevance": {
@@ -25,6 +26,7 @@
       },
       "sourceAvatar": {
         "avatarId": "av_yuki",
+        "displayName": "ゆき",
         "appearancePresetId": "white-plain"
       },
       "relevance": {
@@ -39,6 +41,7 @@
       },
       "sourceAvatar": {
         "avatarId": "av_kuro",
+        "displayName": "くろ",
         "appearancePresetId": "blue-glasses"
       },
       "relevance": {
@@ -53,6 +56,7 @@
       },
       "sourceAvatar": {
         "avatarId": "av_tora",
+        "displayName": "とら",
         "appearancePresetId": "pink-ribbon"
       },
       "relevance": {
@@ -67,6 +71,7 @@
       },
       "sourceAvatar": {
         "avatarId": "av_hachi",
+        "displayName": "はち",
         "appearancePresetId": "white-plain"
       },
       "relevance": {

@@ -48,9 +48,6 @@ type EventRow = {
   end_reason: string | null;
 };
 
-// 出会いに入った時点の閲覧者の外見。show_discoveries で相手の外見として返す (ADR-018)。
-const VIEWER_PRESET = "(SELECT preset_id FROM avatars WHERE avatar_id = ?)";
-
 // 閲覧者の waiting か active の出会いがあるか。start_encounter で 2 つ目を作らず、組まれもしないために使う。
 const VIEWER_IS_ONGOING = `EXISTS (
   SELECT 1 FROM encounter_participants AS mine JOIN encounters AS ongoing USING (encounter_id)
@@ -248,12 +245,13 @@ export const startEncounter = async (db: D1Database, avatarId: AvatarId) => {
     ...expireStale(db, now),
     db
       .prepare(
-        `INSERT INTO encounter_participants (encounter_id, avatar_id, seat, joined_at, appearance_preset_id)
-        SELECT encounter_id, ?, 1, ?, ${VIEWER_PRESET} FROM encounters
-        WHERE status = 'waiting' AND NOT ${VIEWER_IS_ONGOING} AND NOT ${MET_RECENTLY}
+        `INSERT INTO encounter_participants (encounter_id, avatar_id, seat, joined_at, appearance_preset_id, display_name)
+        SELECT encounter_id, viewer.avatar_id, 1, ?, viewer.preset_id, viewer.display_name
+        FROM encounters, avatars AS viewer
+        WHERE viewer.avatar_id = ? AND status = 'waiting' AND NOT ${VIEWER_IS_ONGOING} AND NOT ${MET_RECENTLY}
         ORDER BY started_at LIMIT 1`,
       )
-      .bind(avatarId, nowIso, avatarId, avatarId, avatarId, outingCutoff(now)),
+      .bind(nowIso, avatarId, avatarId, avatarId, outingCutoff(now)),
     db
       .prepare(
         `UPDATE encounters SET status = 'active'
@@ -271,10 +269,12 @@ export const startEncounter = async (db: D1Database, avatarId: AvatarId) => {
       .bind(newEncounterId, nowIso, FIRST_SPEAKER_SEAT, avatarId),
     db
       .prepare(
-        `INSERT INTO encounter_participants (encounter_id, avatar_id, seat, joined_at, appearance_preset_id)
-        SELECT encounter_id, ?, 0, ?, ${VIEWER_PRESET} FROM encounters WHERE encounter_id = ?`,
+        `INSERT INTO encounter_participants (encounter_id, avatar_id, seat, joined_at, appearance_preset_id, display_name)
+        SELECT encounter_id, viewer.avatar_id, 0, ?, viewer.preset_id, viewer.display_name
+        FROM encounters, avatars AS viewer
+        WHERE encounter_id = ? AND viewer.avatar_id = ?`,
       )
-      .bind(avatarId, nowIso, avatarId, newEncounterId),
+      .bind(nowIso, newEncounterId, avatarId),
     db
       .prepare(
         `SELECT p.encounter_id FROM encounter_participants AS p JOIN encounters AS e USING (encounter_id)

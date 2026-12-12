@@ -11,6 +11,7 @@ type ShownRow = {
   title: string;
   summary: string;
   source_preset_id: string | null;
+  source_display_name: string | null;
 };
 
 type ShowItem = { discoveryId: DiscoveryId; relevance: string };
@@ -21,7 +22,7 @@ const duplicatesOf = (values: string[]) =>
 /**
  * 閲覧者に持ち帰った発見を、ホストの LLM が書いた relevance と合わせて DiscoveryCollection にする (ADR-008)。
  * relevance は閲覧者の発見の行に保存し、呼ばれるたびに上書きする。並びは出会った順 (ADR-014)。
- * 相手の外見は出会いに入ったときのもの、本人の外見は呼んだ時点のもの (ADR-018)。
+ * 相手の表示名と外見は出会いに入ったときのもの、本人の外見は呼んだ時点のもの (ADR-018、ADR-035)。
  * 閲覧者が次の相手を探している途中 (waiting) なら、その出会いを canceled にする (ADR-034)。
  * 閲覧者の発見でない ID があれば not_found、同じ出会いか同じ相手の発見が 2 件あれば invalid_input を返し、何も保存しない。
  *
@@ -39,7 +40,7 @@ export const showDiscoveries = async (
     db
       .prepare(
         `SELECT d.discovery_id, d.encounter_id, d.source_avatar_id, d.title, d.summary,
-          source.appearance_preset_id AS source_preset_id
+          source.appearance_preset_id AS source_preset_id, source.display_name AS source_display_name
         FROM discoveries AS d
         JOIN encounters AS e USING (encounter_id)
         JOIN encounter_participants AS source
@@ -98,6 +99,7 @@ export const showDiscoveries = async (
       content: { title: row.title, summary: row.summary },
       sourceAvatar: {
         avatarId: row.source_avatar_id,
+        displayName: row.source_display_name,
         appearancePresetId: row.source_preset_id,
       },
       relevance: { summary: relevanceById.get(row.discovery_id) },

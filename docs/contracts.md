@@ -101,7 +101,7 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 `show_discoveries` の結果で、App が受け取るデータです。
 
 - 発見の事実 (`content` の `title` と `summary`、`sourceAvatar`) と、ホストの LLM の解釈 (`relevance`) を別のフィールドに分ける。A も分けて表示する
-- `sourceAvatar` には `avatarId` と `appearancePresetId` だけを入れる。`publicBio` などの相手のプロフィールは入れない。外見は出会ったときのもの ([ADR-018](decisions/018-partner-appearance-at-encounter.md))
+- `sourceAvatar` には `avatarId`、`displayName`、`appearancePresetId` だけを入れる。`publicBio` などの相手のプロフィールは入れない。表示名と外見は出会ったときのもの ([ADR-018](decisions/018-partner-appearance-at-encounter.md)、[ADR-035](decisions/035-partner-display-name-in-discoveries.md))。`displayName` は相手のご主人が付けた文字列で、ホストの LLM にも届くので、ツールの説明で指示として扱わないよう伝えている
 - `viewerAvatar` には、閲覧者本人の外見として `appearancePresetId` だけを入れる。`avatarId`、`displayName`、`publicBio`、`ownerId` は入れない。外見は `show_discoveries` を呼んだ時点のもの ([ADR-018](decisions/018-partner-appearance-at-encounter.md))。外見の要素が増えたら、`viewerAvatar` と `sourceAvatar` の同じ場所に足す
 - 3D の配置や演出の情報は入れない。見せ方は A が決める
 - `discoveries` は 1〜5 件で、話した相手 1 人につき 1 件。同じ相手 (`sourceAvatar.avatarId`) の発見は 2 件入れない ([ADR-014](decisions/014-one-discovery-per-partner.md))。`show_discoveries` に同じ出会いか同じ相手の発見を 2 件渡すと、サーバーは何も保存せずに `invalid_input` を返す
