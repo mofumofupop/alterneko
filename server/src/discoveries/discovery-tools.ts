@@ -53,13 +53,15 @@ const SubmitDiscoveriesInputSchema = z.strictObject({
     .length(1),
 });
 
-const INVALID_EVIDENCE_MESSAGES = {
+const INVALID_SUBMISSION_MESSAGES = {
   duplicate_evidence:
     "evidenceEventIds に同じ eventId が 2 回入っている。重ねずに送り直す。",
   not_partner_message:
     "evidenceEventIds に、この出会いで相手が送った発言ではない eventId が入っている。get_encounter で相手の発言の一覧を取り直し、その eventId を使う。",
   evidence_already_used:
     "evidenceEventIds の発言は、もうほかの発見の根拠に使われている。根拠に使った発言は 1 回しか使えないので、別の発言を根拠にする。",
+  ended_unsafe_by_self:
+    "この出会いは、こちらが endReason を unsafe にして会話を終えたので、発見は送らない。submit_discoveries は呼び直さず、相手の言葉は引かずに、早めに切り上げたことをご主人に短く伝える。",
 } as const;
 
 const notFound = (encounterId: string) =>
@@ -135,7 +137,7 @@ export const registerDiscoveryTools = (
           default:
             return failWith({
               code: "invalid_input",
-              message: INVALID_EVIDENCE_MESSAGES[result.reason],
+              message: INVALID_SUBMISSION_MESSAGES[result.reason],
             });
         }
       },

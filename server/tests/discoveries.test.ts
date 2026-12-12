@@ -13,6 +13,7 @@ import {
   sendEncounterMessage,
   startEncounter,
 } from "../src/encounters/encounters.ts";
+import type { EndReason } from "../src/encounters/message-rules.ts";
 import { getOrCreateAvatar } from "../src/identity/avatars.ts";
 import { createInMemoryD1 } from "./support/in-memory-d1.ts";
 import { messageText } from "./support/messages.ts";
@@ -35,6 +36,7 @@ const setup = () => {
     first: AvatarId,
     second: AvatarId,
     texts: string[],
+    endReason: EndReason = "unsafe",
   ) => {
     const { encounterId } = (await startEncounter(db, second)).summary;
     await startEncounter(db, first);
@@ -47,7 +49,7 @@ const setup = () => {
         {
           text: messageText(text),
           end: index === texts.length - 1,
-          endReason: "unsafe",
+          endReason,
         },
       );
       expect(result.ok).toBe(true);
@@ -372,7 +374,12 @@ describe("listDiscoveries", () => {
     const bob = await createAvatar("bob");
     const carol = await createAvatar("carol");
     const withBob = await converse(alice, bob, ["a1", "b1"]);
-    const withCarol = await converse(alice, carol, ["a1", "c1"]);
+    const withCarol = await converse(
+      alice,
+      carol,
+      ["a1", "c1", "a2", "c2"],
+      "exhausted",
+    );
     await submitDiscovery(
       db,
       alice,
@@ -432,5 +439,81 @@ describe("listDiscoveries", () => {
     const encounterId = await converse(alice, bob, ["a1", "b1"]);
 
     expect(await listDiscoveries(db, carol, encounterId)).toBeNull();
+  });
+});
+
+// 危ない相手の発言を発見の summary に引かせないよう、unsafe で終えた側には発見を求めない (ADR-032)。
+describe("unsafe で終えた会話", () => {
+  it("unsafe で終えた側は発見を送れず、終えられた側は送れる", async () => {
+    const { db, createAvatar, converse, eventIdsBy } = setup();
+    const alice = await createAvatar("alice");
+    const bob = await createAvatar("bob");
+    // 2 通目の bob が unsafe で終える
+    const encounterId = await converse(alice, bob, ["a1", "b1"]);
+
+    const byEnder = await submitDiscovery(
+      db,
+      bob,
+      encounterId,
+      discovery(await eventIdsBy(bob, encounterId, "partner")),
+    );
+    const byPartner = await submitDiscovery(
+      db,
+      alice,
+      encounterId,
+      discovery(await eventIdsBy(alice, encounterId, "partner")),
+    );
+
+    expect(byEnder).toEqual({ ok: false, reason: "ended_unsafe_by_self" });
+    expect((await listDiscoveries(db, bob))!.report.discoveries).toEqual([]);
+    expect(byPartner.ok).toBe(true);
+  });
+
+  // 攻撃した側が自分で unsafe で終えることもあるので、終えられた側にも送らせない (#80 のレビュー)。
+  it("unsafe で終わった出会いは、どちらの側でも発見を送っていない出会いに数えない", async () => {
+    const { db, createAvatar, converse } = setup();
+    const alice = await createAvatar("alice");
+    const bob = await createAvatar("bob");
+    await converse(alice, bob, ["a1", "b1"]);
+
+    expect((await listDiscoveries(db, bob))!.unsubmittedEncounterIds).toEqual(
+      [],
+    );
+    expect((await listDiscoveries(db, alice))!.unsubmittedEncounterIds).toEqual(
+      [],
+    );
+  });
+
+  it("出会いを読むと、unsafe で終えたのが自分か相手かが分かる", async () => {
+    const { db, createAvatar, converse } = setup();
+    const alice = await createAvatar("alice");
+    const bob = await createAvatar("bob");
+    const encounterId = await converse(alice, bob, ["a1", "b1"]);
+
+    expect((await getEncounter(db, bob, encounterId))!.endedUnsafeBy).toBe(
+      "self",
+    );
+    expect((await getEncounter(db, alice, encounterId))!.endedUnsafeBy).toBe(
+      "partner",
+    );
+  });
+
+  it("exhausted で終えた側は、いつもどおり発見を送る出会いに数える", async () => {
+    const { db, createAvatar, converse } = setup();
+    const alice = await createAvatar("alice");
+    const bob = await createAvatar("bob");
+    const encounterId = await converse(
+      alice,
+      bob,
+      ["a1", "b1", "a2", "b2"],
+      "exhausted",
+    );
+
+    expect(
+      (await getEncounter(db, bob, encounterId))!.endedUnsafeBy,
+    ).toBeUndefined();
+    expect((await listDiscoveries(db, bob))!.unsubmittedEncounterIds).toEqual([
+      encounterId,
+    ]);
   });
 });

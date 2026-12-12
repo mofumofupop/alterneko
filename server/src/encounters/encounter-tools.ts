@@ -49,6 +49,7 @@ const toGuidance = ({
   firstSpeakerSeat,
   events,
   silent,
+  endedUnsafeBy,
 }: Conversation): EncounterGuidanceInput => {
   switch (summary.status) {
     case "waiting":
@@ -66,18 +67,29 @@ const toGuidance = ({
         ),
       };
     case "completed":
-      return summary.discoveriesSubmitted === true
-        ? {
-            status: "completed",
-            turnCount: events.length,
-            discoveriesSubmitted: true,
-          }
-        : {
-            status: "completed",
-            turnCount: events.length,
-            discoveriesSubmitted: false,
-            partnerMessages: partnerMessages(viewerSeat, events),
-          };
+      if (summary.discoveriesSubmitted === true) {
+        return {
+          status: "completed",
+          turnCount: events.length,
+          discoveriesSubmitted: true,
+        };
+      }
+      // 危ない相手の発言を発見の summary に引かせないよう、相手の発言の一覧も渡さない (ADR-032)。
+      if (endedUnsafeBy === "self") {
+        return {
+          status: "completed",
+          turnCount: events.length,
+          discoveriesSubmitted: false,
+          endedUnsafeBySelf: true,
+        };
+      }
+      return {
+        status: "completed",
+        turnCount: events.length,
+        discoveriesSubmitted: false,
+        partnerMessages: partnerMessages(viewerSeat, events),
+        ...(endedUnsafeBy === "partner" && { endedUnsafeByPartner: true }),
+      };
     case "failed":
       // EncounterSummarySchema が failed には failureReason を必ず入れさせるので、ないなら契約が壊れている。
       if (summary.failureReason === undefined) {
