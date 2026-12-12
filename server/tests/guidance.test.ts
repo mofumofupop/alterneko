@@ -641,9 +641,36 @@ describe("ご主人への報告", () => {
 
   it("報告は、相手のご主人がしたことから始め、相手の猫に話したご主人のことも入れさせる", () => {
     expect(REPORT_TO_OWNER).toContain(
-      "最初の 1 文で、いちばん驚いたことを、相手のご主人が何をしたかとして書く",
+      "最初の 1 文で、いちばん驚いたことを、相手のご主人が何をしたか",
     );
     expect(REPORT_TO_OWNER).toContain("相手の猫に話したご主人のこと");
+  });
+
+  // 問いだけを持ち帰ったときに、相手のご主人の行動を作らせない (PR #66 のレビュー)。
+  it("問いを持ち帰ったときは、報告の最初の 1 文を、問いが出た場面として書かせる", () => {
+    expect(REPORT_TO_OWNER).toContain(
+      "問いを持ち帰ったときは、相手のご主人のどんな場面から出た問いか",
+    );
+  });
+
+  // 以前に保存した summary には引用がないことがある (PR #66 のレビュー)。
+  it("summary に引用がなければ、報告で相手の一言を作らせない", () => {
+    expect(REPORT_TO_OWNER).toContain("summary に相手の一言の引用があれば");
+    expect(REPORT_TO_OWNER).toContain("引用がなければ、引用を作らない");
+  });
+
+  it("1 通目のご主人の自慢は、場面が分かるときだけ場面を添えさせる", () => {
+    for (const text of [FIRST_MESSAGE, INSTRUCTIONS]) {
+      expect(text).toContain("分かれば実際にあった場面と一緒に紹介する");
+    }
+  });
+
+  // make_try で試せることを渡す操作と食い違わないよう、案を禁じずに事実を聞かせる (PR #66 のレビュー)。
+  it("INSTRUCTIONS は案を出すことを禁じず、案を渡すときも相手のご主人の事実を聞かせる", () => {
+    expect(INSTRUCTIONS).not.toContain("案を出し合わない");
+    expect(INSTRUCTIONS).toContain(
+      "案を渡すときも、相手のご主人が似たことを実際にしたかを聞く",
+    );
   });
 
   // 前の INSTRUCTIONS は報告の項目を独自に並べていて、REPORT_TO_OWNER と食い違っていた (PR #66 のレビュー)。
