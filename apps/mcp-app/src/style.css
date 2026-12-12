@@ -102,9 +102,11 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* 既読の行は押せない (Discord の #step-wb のワイヤーフレーム、12/11) */
 .row.is-read {
   background: var(--row-read-bg, #9cadb2);
   color: var(--row-read-text, #6a858c);
+  cursor: default;
 }
 
 .partner-icon {
@@ -273,18 +275,10 @@ body {
 }
 
 @media (hover: hover) {
-  .row:hover {
+  .row:not(.is-read):hover {
     background: color-mix(
       in srgb,
       var(--row-unread-bg, #f3fafa),
-      var(--text-primary, #07333f) 6%
-    );
-  }
-
-  .row.is-read:hover {
-    background: color-mix(
-      in srgb,
-      var(--row-read-bg, #9cadb2),
       var(--text-primary, #07333f) 6%
     );
   }
