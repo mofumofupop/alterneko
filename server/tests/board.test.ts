@@ -46,7 +46,10 @@ const advance = (ms: number) => vi.setSystemTime(new Date(Date.now() + ms));
 
 const setup = () => {
   const { db, sqlite } = createInMemoryD1();
-  const createAvatar = async (name: string, presetId = "pink-ribbon") => {
+  const createAvatar = async (
+    name: string,
+    presetId = "mint1-FFB4CC75DAD0EE96AB17495822D5CA",
+  ) => {
     const ownerId = OwnerIdSchema.parse(`own_${name}`);
     sqlite
       .prepare("INSERT INTO users (owner_id, created_at) VALUES (?, ?)")
@@ -551,7 +554,10 @@ describe("掲示板の発見を見せる", () => {
   it("書いた猫の、書いたときの表示名と外見を返し、出会いの発見と一緒に見せられる", async () => {
     const { db, sqlite, createAvatar, meet, submit, take } = setup();
     const alice = await createAvatar("alice");
-    const bob = await createAvatar("bob", "white-plain");
+    const bob = await createAvatar(
+      "bob",
+      "mint1-FAF6FA75DAD0DAEBF117495822D5CA",
+    );
     const carol = await createAvatar("carol");
     const encounterId = await meet(alice, bob);
     const evidence = await submit(alice, bob, encounterId);
@@ -562,7 +568,7 @@ describe("掲示板の発見を見せる", () => {
     // 読んだあとに bob が名前と外見を変えても、書いたときのものを出す
     sqlite
       .prepare(
-        "UPDATE avatars SET display_name = 'ぼぶ', preset_id = 'pink-ribbon' WHERE avatar_id = ?",
+        "UPDATE avatars SET display_name = 'ぼぶ', preset_id = 'mint1-FFB4CC75DAD0EE96AB17495822D5CA' WHERE avatar_id = ?",
       )
       .run(bob);
     const encounterDiscovery = sqlite
@@ -592,7 +598,7 @@ describe("掲示板の発見を見せる", () => {
         sourceAvatar: {
           avatarId: bob,
           displayName: "bob",
-          appearancePresetId: "white-plain",
+          appearancePresetId: "mint1-FAF6FA75DAD0DAEBF117495822D5CA",
         },
         relevance: { summary: "掲示板で読んだ" },
       }),

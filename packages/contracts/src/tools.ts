@@ -1,3 +1,4 @@
+import { AvatarPartsSchema } from "./manifest.ts";
 import * as z from "zod/v4";
 import {
   AvatarPresetIdSchema,
@@ -8,11 +9,11 @@ import { BoardDiscoverySchema, DiscoverySchema } from "./discovery.ts";
 import { EncounterSummarySchema } from "./encounter.ts";
 import { AvatarIdSchema, DiscoveryIdSchema, EncounterIdSchema } from "./ids.ts";
 
-/** get_avatar_options の結果。ホストの LLM が label を読んで外見を選ぶ */
+/** get_avatar_options の結果。部位の説明と初期配色を返す */
 export const AvatarOptionsSchema = z.strictObject({
-  presets: z.array(
-    z.strictObject({ id: AvatarPresetIdSchema, label: z.string().min(1) }),
-  ),
+  parts: z.record(AvatarPartsSchema.keyof(), z.string()),
+  format: z.literal("#RRGGBB"),
+  defaults: AvatarPartsSchema,
 });
 export type AvatarOptions = z.infer<typeof AvatarOptionsSchema>;
 
@@ -118,6 +119,35 @@ export const DiscoveryCollectionSchema = z.strictObject({
 });
 export type DiscoveryCollection = z.infer<typeof DiscoveryCollectionSchema>;
 
+/**
+ * preview_avatar の結果で、MCP App が保存前の配色の猫を 3D で見せるためのもの (ADR-041)。
+ * 保存しないので、`avatarId`、`ownerId`、`revision` は入れない。
+ * `appearancePresetId` は ADR-040 の形 (`mint1-` に 5 部位の色を続けたもの)。
+ *
+ * @example
+ * const { appearancePresetId } = AvatarPreviewSchema.parse(result.structuredContent);
+ */
+export const AvatarPreviewSchema = z.strictObject({
+  kind: z.literal("avatar-preview"),
+  appearancePresetId: z.string().regex(/^mint1-[0-9A-F]{30}$/),
+});
+export type AvatarPreview = z.infer<typeof AvatarPreviewSchema>;
+
+/**
+ * App を開くツールの結果。App は自分を開いたツールの結果をこれで 1 回だけ parse し、`kind` の有無で見分ける。
+ * `DiscoveryCollection` は strictObject なので `kind` を持つ値は通らず、2 つが同時に通ることはない (ADR-041)。
+ *
+ * @example
+ * const view = AppViewSchema.parse(result.structuredContent);
+ * if ("kind" in view) showPreview(view.appearancePresetId);
+ * else showDiscoveries(view);
+ */
+export const AppViewSchema = z.union([
+  AvatarPreviewSchema,
+  DiscoveryCollectionSchema,
+]);
+export type AppView = z.infer<typeof AppViewSchema>;
+
 /** show_discoveries の `_meta.ui.resourceUri`。A が apps/mcp-app でビルドした HTML をこの URI で返す */
 export const DISCOVERIES_APP_URI = "ui://alterneko/discoveries";
 
@@ -157,9 +187,9 @@ const NoArgumentsSchema = z.strictObject({});
 
 /**
  * MCP のツールごとの引数と結果のスキーマ。
- * 結果は show_discoveries だけが `structuredContent` で、ほかのツールは `content` のテキストの 1 行目の JSON (ADR-023)。
+ * 結果は App を開く show_discoveries と preview_avatar だけが `structuredContent` で、ほかのツールは `content` のテキストの 1 行目の JSON (ADR-023、ADR-041)。
  * ただし start_encounter と get_encounter の 1 行目は、participants から displayName を外してあるので、`output` には通らない。
- * どのツールもホストの LLM だけが呼ぶ。App は show_discoveries の結果を読むだけで、ツールを呼ばない。
+ * どのツールもホストの LLM だけが呼ぶ。App は show_discoveries と preview_avatar の結果を読むだけで、ツールを呼ばない。
  * 失敗したときは `isError: true` の結果のテキストに ContractError の JSON を入れる。
  *
  * @example
@@ -172,24 +202,41 @@ export const toolContracts = {
     output: AvatarOptionsSchema,
   },
   get_my_avatar: {
-    input: NoArgumentsSchema,
+    input: z.strictObject({
+      appearanceOnly: z
+        .boolean()
+        .optional()
+        .describe("配色の相談・変更なら true。外出の案内を省く"),
+    }),
     output: MyAvatarSchema,
   },
   update_avatar: {
     input: z
       .strictObject({
-        presetId: AvatarPresetIdSchema.optional(),
+        parts: AvatarPartsSchema.partial()
+          .refine((p) => Object.values(p).some((v) => v !== undefined))
+          .optional()
+          .describe("希望された部位だけを任意の #RRGGBB で指定する"),
         /** 表示名はログインに使わないので、チャットでご主人に聞いて決める (ADR-012) */
         displayName: DisplayNameSchema.optional(),
         /** 最後に読んだ revision。保存されている revision と違えば revision_conflict を返す */
         expectedRevision: z.number().int().nonnegative(),
       })
       .refine(
-        (input) =>
-          input.presetId !== undefined || input.displayName !== undefined,
-        { message: "presetId か displayName のどちらかを渡す" },
+        (input) => input.parts !== undefined || input.displayName !== undefined,
+        { message: "parts か displayName を渡す" },
       ),
     output: MyAvatarSchema,
+  },
+  preview_avatar: {
+    input: z.strictObject({
+      parts: AvatarPartsSchema.partial()
+        .optional()
+        .describe(
+          "試したい部位だけを任意の #RRGGBB で指定する。指定しない部位は保存されている色のまま。保存はしない",
+        ),
+    }),
+    output: AvatarPreviewSchema,
   },
   start_encounter: {
     input: NoArgumentsSchema,

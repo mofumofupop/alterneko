@@ -1,5 +1,9 @@
 import { registerBoardTools } from "../src/board/board-tools.ts";
-import { OwnerIdSchema } from "@alterneko/contracts";
+import {
+  AvatarPreviewSchema,
+  OwnerIdSchema,
+  readPalette,
+} from "@alterneko/contracts";
 import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -131,6 +135,145 @@ const setup = () => {
   return { db, sqlite, callTool };
 };
 
+it("MCPで任意色を部分更新し、競合時には上書きしない", async () => {
+  const { db, callTool } = setup(),
+    owner = "own_mike";
+  const list = (await rpc(db, owner, "tools/list")) as {
+    tools: { name: string; inputSchema: unknown }[];
+  };
+  const hex = { pattern: "^#[0-9a-fA-F]{6}$" };
+  expect(
+    list.tools.find((t) => t.name === "update_avatar")?.inputSchema,
+  ).toMatchObject({
+    properties: {
+      parts: {
+        properties: {
+          hair: hex,
+          iris: hex,
+          hoodie: hex,
+          skirt: hex,
+          accent: hex,
+        },
+      },
+    },
+  });
+  const prompt = (await rpc(db, owner, "prompts/get", {
+    name: "customize_avatar",
+  })) as { messages: { content: { text: string } }[] };
+  const instruction = prompt.messages[0].content.text;
+  for (const key of [
+    "hair",
+    "iris",
+    "hoodie",
+    "skirt",
+    "accent",
+    "appearanceOnly=true",
+    "expectedRevision",
+    "#RRGGBB",
+    "preview_avatar",
+  ])
+    expect(instruction).toContain(key);
+  const options = await callTool(owner, "get_avatar_options");
+  expect(options.value.format).toBe("#RRGGBB");
+  const first = await callTool(owner, "get_my_avatar", {
+    appearanceOnly: true,
+  });
+  expect(first.guidance).not.toContain(BEFORE_GOING_OUT);
+  expect(first.guidance).not.toContain("猫の名前を聞き");
+  expect(first.value).not.toHaveProperty("presetId");
+  expect(options.value).not.toHaveProperty("presets");
+  expect(first.value.parts).toMatchObject({
+    hair: "#FAF6FA",
+    hoodie: "#DAEBF1",
+  });
+  const hair = await callTool(owner, "update_avatar", {
+    parts: {
+      hair: "#fa945c",
+      iris: "#007755",
+      skirt: "#224488",
+      accent: "#FFCE42",
+    },
+    expectedRevision: first.value.revision,
+  });
+  expect(hair.value.parts).toMatchObject({
+    hair: "#FA945C",
+    hoodie: "#DAEBF1",
+  });
+  const conflict = (await rpc(db, owner, "tools/call", {
+    name: "update_avatar",
+    arguments: { parts: { hair: "#000000" }, expectedRevision: 0 },
+  })) as ToolResult;
+  expect(conflict.isError).toBe(true);
+  expect(conflict.content[0].text).toContain("revision_conflict");
+  await callTool(owner, "update_avatar", {
+    parts: { hoodie: "#A998BB" },
+    expectedRevision: hair.value.revision,
+  });
+  expect((await callTool(owner, "get_my_avatar")).value).toMatchObject({
+    parts: {
+      hair: "#FA945C",
+      iris: "#007755",
+      hoodie: "#A998BB",
+      skirt: "#224488",
+      accent: "#FFCE42",
+    },
+    revision: 2,
+  });
+  const reset = await callTool(owner, "update_avatar", {
+    parts: options.value.defaults,
+    expectedRevision: 2,
+  });
+  expect(reset.value.parts).toEqual(first.value.parts);
+});
+
+it("preview_avatar は保存せずに、update_avatar で保存したときと同じ配色を返す (#118)", async () => {
+  const { db, sqlite, callTool } = setup(),
+    owner = "own_mike";
+  await callTool(owner, "get_my_avatar");
+  const rows = () => sqlite.prepare("SELECT * FROM avatars").all();
+  const before = rows();
+  const parts = { hair: "#fa945c", skirt: "#224488" };
+  const result = (await rpc(db, owner, "tools/call", {
+    name: "preview_avatar",
+    arguments: { parts },
+  })) as ToolResult;
+  expect(result.isError ?? false).toBe(false);
+  expect(rows()).toEqual(before);
+
+  // strictObject なので、avatarId、ownerId、revision が入っていれば通らない。
+  const preview = AvatarPreviewSchema.parse(result.structuredContent);
+  const colors = readPalette(preview.appearancePresetId)!;
+  const text = result.content[0]!.text;
+  for (const color of Object.values(colors)) expect(text).toContain(color);
+  expect(text).toContain("update_avatar");
+
+  const saved = await callTool(owner, "update_avatar", {
+    parts,
+    expectedRevision: 0,
+  });
+  expect(saved.value.parts).toEqual(colors);
+
+  const invalid = (await rpc(db, owner, "tools/call", {
+    name: "preview_avatar",
+    arguments: { parts: { hair: "#FFF" } },
+  })) as ToolResult;
+  expect(invalid.isError).toBe(true);
+});
+
+// content がモデルに届かないホストでも、保存の手順が分かるようにする (ADR-023)。
+it("preview_avatar の説明に、保存の手順と、前のプレビューを引き継がないことを書く", async () => {
+  const { db } = setup();
+  const { tools } = (await rpc(db, "own_mike", "tools/list")) as {
+    tools: { name: string; description: string; _meta: unknown }[];
+  };
+  const tool = tools.find(({ name }) => name === "preview_avatar");
+  expect(tool?.description).toContain("update_avatar");
+  expect(tool?.description).toContain("前のプレビューの色は引き継がない");
+  expect(tool?._meta).toMatchObject({
+    ui: { resourceUri: "ui://alterneko/discoveries" },
+  });
+});
+
 // 出会いのツールはサーバーで最長 LONG_POLL_SECONDS 秒待つので、偽の時計を進めながら結果を待つ。
 // まだ setTimeout に届いていない呼び出しもあるので、一度に進めずに少しずつ進める。
 const settle = async <T>(promise: Promise<T>) => {
@@ -172,7 +315,7 @@ afterEach(() => {
 
 // ChatGPT と Claude Code は、structuredContent がある結果から content をモデルに渡さない (#9)。
 describe("ツールの結果の返し方", () => {
-  it("outputSchema を宣言するのは、App が読む show_discoveries だけ", async () => {
+  it("outputSchema を宣言するのは、App が読む show_discoveries と preview_avatar だけ", async () => {
     const { db } = setup();
     const { tools } = (await rpc(db, "own_mike", "tools/list")) as {
       tools: { name: string; outputSchema?: unknown }[];
@@ -181,7 +324,7 @@ describe("ツールの結果の返し方", () => {
       tools
         .filter((tool) => tool.outputSchema !== undefined)
         .map((tool) => tool.name),
-    ).toEqual(["show_discoveries"]);
+    ).toEqual(["preview_avatar", "show_discoveries"]);
   });
 
   it("App が読まないツールは structuredContent を返さず、1 行目に値の JSON、そのあとに案内を書く", async () => {

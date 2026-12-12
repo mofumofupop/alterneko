@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  AppViewSchema,
+  AvatarPreviewSchema,
   DiscoveryCollectionSchema,
   DiscoveryReportSchema,
   EncounterSummarySchema,
   toolContracts,
 } from "../src/index.ts";
+import avatarPreview from "../fixtures/avatar-preview.json";
 import discoveryCollectionBoard from "../fixtures/discovery-collection-board.json";
 import discoveryCollection from "../fixtures/discovery-collection.json";
 import discoveryCollectionFive from "../fixtures/discovery-collection-five.json";
@@ -161,11 +164,22 @@ describe("ツールの引数", () => {
   });
 
   it.each([
-    { name: "外見だけ", args: { presetId: "pink-ribbon" }, success: true },
+    { name: "瞳だけ", args: { parts: { iris: "#aAbB01" } }, success: true },
+    { name: "透過色", args: { parts: { skirt: "#12345678" } }, success: false },
+    { name: "空の指定", args: { parts: {} }, success: false },
+    { name: "未知の色", args: { parts: { hair: "red" } }, success: false },
+    { name: "未対応の部位", args: { parts: { ears: "blue" } }, success: false },
+    {
+      name: "プリセットと色の併用",
+      args: { presetId: "white-plain", parts: { hair: "#123456" } },
+      success: false,
+    },
+    { name: "旧IDのみ", args: { presetId: "blue-glasses" }, success: false },
+    { name: "外見だけ", args: { parts: { hair: "#112233" } }, success: true },
     { name: "表示名だけ", args: { displayName: "みけ" }, success: true },
     {
       name: "外見と表示名",
-      args: { presetId: "pink-ribbon", displayName: "みけ" },
+      args: { parts: { hair: "#112233" }, displayName: "みけ" },
       success: true,
     },
     { name: "どちらもない", args: {}, success: false },
@@ -409,5 +423,53 @@ describe("DiscoveryCollection", () => {
       discoveries,
     });
     expect(result.success).toBe(false);
+  });
+});
+
+describe("AvatarPreview (ADR-041)", () => {
+  it("fixture が preview_avatar の結果として通る", () => {
+    expect(toolContracts.preview_avatar.output.parse(avatarPreview)).toEqual(
+      avatarPreview,
+    );
+  });
+
+  it.each([
+    {
+      name: "ADR-040 の形でない ID",
+      value: { ...avatarPreview, appearancePresetId: "white-plain" },
+    },
+    {
+      name: "保存したアバターの revision",
+      value: { ...avatarPreview, revision: 1 },
+    },
+    { name: "avatarId", value: { ...avatarPreview, avatarId: "av_shiro" } },
+  ])("$name を含む結果は通らない", ({ value }) => {
+    expect(AvatarPreviewSchema.safeParse(value).success).toBe(false);
+  });
+
+  it("parts は省略でき、指定するなら #RRGGBB だけ", () => {
+    const { input } = toolContracts.preview_avatar;
+    expect(input.safeParse({}).success).toBe(true);
+    expect(input.safeParse({ parts: { hair: "#112233" } }).success).toBe(true);
+    expect(input.safeParse({ parts: { hair: "red" } }).success).toBe(false);
+    expect(input.safeParse({ parts: { glasses: "#112233" } }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe("AppView (ADR-041)", () => {
+  it("プレビューと発見の一覧を kind の有無で見分ける", () => {
+    expect("kind" in AppViewSchema.parse(avatarPreview)).toBe(true);
+    expect("kind" in AppViewSchema.parse(discoveryCollection)).toBe(false);
+  });
+
+  it("発見の一覧に kind を足したものは通らない", () => {
+    expect(
+      AppViewSchema.safeParse({
+        ...discoveryCollection,
+        kind: "avatar-preview",
+      }).success,
+    ).toBe(false);
   });
 });

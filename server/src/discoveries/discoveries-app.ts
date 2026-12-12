@@ -9,7 +9,7 @@ import {
 } from "./discoveries-app-resource.ts";
 
 /**
- * show_discoveries が開く App の HTML を、DISCOVERIES_APP_URI のリソースとして登録する (ADR-008)。
+ * show_discoveries と preview_avatar が開く App の HTML を、DISCOVERIES_APP_URI のリソースとして登録する (ADR-008、ADR-041)。
  * origin は、この MCP のリクエストを受けた server の origin。本番、プレビュー、pnpm dev で値を書き分けずに済む (ADR-025)。
  *
  * @example
@@ -20,8 +20,9 @@ export const registerDiscoveriesApp = (server: McpServer, origin: string) => {
     "discoveries",
     DISCOVERIES_APP_URI,
     {
-      title: "持ち帰った発見",
-      description: "猫が出会いから持ち帰った発見の一覧を見せる App",
+      title: "Alterneko の猫と発見",
+      description:
+        "猫が持ち帰った発見の一覧か、保存する前の猫の配色を見せる App",
       mimeType: MCP_APP_MIME_TYPE,
     },
     () => ({ contents: discoveriesAppContents(discoveriesAppHtml, origin) }),

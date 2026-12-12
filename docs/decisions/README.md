@@ -7,7 +7,7 @@
 | [001](001-id-format.md) | ID は接頭辞付きの文字列にし、brand で型を分ける | Proposed |
 | [002](002-encounter-scene-per-viewer.md) | EncounterScene は閲覧者ごとに組み立てる | Superseded |
 | [003](003-contract-tests.md) | 契約テストは Vitest で fixture を検証する | Proposed |
-| [004](004-avatar-manifest.md) | 使えるプリセットは静的なマニフェストで決める | Proposed |
+| [004](004-avatar-manifest.md) | 使えるプリセットは静的なマニフェストで決める | Superseded |
 | [005](005-tool-list.md) | MCP のツールの一覧と呼ぶ側 | Superseded |
 | [006](006-encounter-lifecycle.md) | 出会いの状態の移り方と失敗の理由 | Accepted |
 | [007](007-messages-and-discoveries.md) | 発言のイベント、発見の根拠、文字数の上限、時刻の形 | Accepted |
@@ -42,6 +42,8 @@
 | [037](037-partner-display-name-in-discoveries.md) | `show_discoveries` の結果に、出会ったときの相手の猫の表示名を入れる | Proposed |
 | [038](038-app-theme-from-host.md) | App の色は自前の変数で持ち、ホストのテーマでライトとダークを切り替える | Proposed |
 | [039](039-inline-discovery-cards.md) | 発見のカードは一覧の中でその場で詳細に開き、3D の舞台をいつも出す | Proposed |
+| [040](040-avatar-palette.md) | 共通モデルの5色を自然言語で選ぶ | Proposed |
+| [041](041-avatar-preview-in-app.md) | 配色のプレビューを `preview_avatar` で App に見せる | Proposed |
 
 書き方は context.md 13 の案に合わせます。
 

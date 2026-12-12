@@ -34,10 +34,18 @@ export {
   EventIdSchema,
   OwnerIdSchema,
 } from "./ids.ts";
-export type { AvatarManifest } from "./manifest.ts";
-export { AvatarManifestSchema, createPresetIdSchema } from "./manifest.ts";
+export {
+  AvatarPartsSchema,
+  partLabels,
+  paletteId,
+  readPalette,
+} from "./manifest.ts";
+export type { AvatarParts, AvatarManifest } from "./manifest.ts";
+export { AvatarManifestSchema } from "./manifest.ts";
 export type {
+  AppView,
   AvatarOptions,
+  AvatarPreview,
   DiscoveryCollection,
   DiscoveryReport,
   MyAvatar,
@@ -48,7 +56,9 @@ export {
   AVATAR_ASSET_PATH_PREFIX,
   FONT_ASSET_PATH_PREFIX,
   FONT_STYLESHEET_PATH,
+  AppViewSchema,
   AvatarOptionsSchema,
+  AvatarPreviewSchema,
   DISCOVERIES_APP_URI,
   DISCOVERY_COLLECTION_LIMIT,
   DiscoveryCollectionSchema,

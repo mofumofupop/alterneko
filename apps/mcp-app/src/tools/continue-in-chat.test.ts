@@ -71,7 +71,9 @@ describe("buildModelContext", () => {
 describe("toContinuedDiscovery", () => {
   it("相手の猫の表示名を出所にし、内部の ID は渡さない", () => {
     const { discoveries } = DiscoveryCollectionSchema.parse({
-      viewerAvatar: { appearancePresetId: "blue-glasses" },
+      viewerAvatar: {
+        appearancePresetId: "mint1-93B8EF75DAD0DAEBF117495822D5CA",
+      },
       discoveries: [
         {
           id: "disc_001",
@@ -80,7 +82,7 @@ describe("toContinuedDiscovery", () => {
           sourceAvatar: {
             avatarId: "av_yuzu",
             displayName: "ゆず",
-            appearancePresetId: "pink-ribbon",
+            appearancePresetId: "mint1-FFB4CC75DAD0EE96AB17495822D5CA",
           },
           relevance: { summary: discovery.relevance },
         },
@@ -97,7 +99,7 @@ describe("toContinuedDiscovery", () => {
       sourceAvatar: {
         avatarId: "av_yuzu",
         displayName: "ゆず",
-        appearancePresetId: "pink-ribbon",
+        appearancePresetId: "mint1-FFB4CC75DAD0EE96AB17495822D5CA",
       },
       source: "ゆず の話を掲示板で読んだ発見",
     },
@@ -107,7 +109,9 @@ describe("toContinuedDiscovery", () => {
     },
   ])("$origin の発見は、どこで聞いたかを出所に書く", ({ source, ...item }) => {
     const { discoveries } = DiscoveryCollectionSchema.parse({
-      viewerAvatar: { appearancePresetId: "blue-glasses" },
+      viewerAvatar: {
+        appearancePresetId: "mint1-93B8EF75DAD0DAEBF117495822D5CA",
+      },
       discoveries: [
         {
           id: "disc_001",

@@ -14,7 +14,7 @@
 
 `.vroid` (VRoid Studio の編集元) と `.vrm` (表示用) は別のファイルです。共通素体の `.vroid` はチーム内で保全しますが、公開や配布ができるかとライセンスが決まっていないので、このリポジトリには入れません (`.gitignore` で `*.vroid` を除外しています)。共有の場所はチームで決めます。
 
-どのプリセットがどのアセットに対応するかは `avatars/manifest.json` に書きます。形は `packages/contracts` の `AvatarManifestSchema` で決めています。今の 3 つのプリセットは仮の値で、どれも検証用の `avatars/runtime/test-v1.vrm` を指しています (#55)。共通素体ができたら、その VRM に替えます (docs/decisions/004-avatar-manifest.md)。
+共通モデルのパスと初期配色は `avatars/manifest.json` に書きます。形は `packages/contracts` の `AvatarManifestSchema` で決めています。Mint V4.7 の髪・虹彩・パーカー・スカート・アクセントの5部位を自由に配色できます。耳としっぽは髪と同色です。移行については [ADR-040](../docs/decisions/040-avatar-palette.md) を参照してください。
 
 ## リポジトリに入れるもの
 

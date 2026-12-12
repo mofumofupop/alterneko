@@ -73,6 +73,7 @@ const tools = await listTools();
 const READ_ONLY = [
   "get_avatar_options",
   "get_my_avatar",
+  "preview_avatar",
   "get_encounter",
   "get_discoveries",
   "show_discoveries",
@@ -87,7 +88,7 @@ const OPEN_WORLD = [
 const DESTRUCTIVE = ["revoke_connection"];
 
 describe("ホストに見せるツールの名前と性質", () => {
-  it("12 個のツールをすべて調べている", () => {
+  it("13 個のツールをすべて調べている", () => {
     expect(tools.map((tool) => tool.name).toSorted()).toEqual(
       [
         ...READ_ONLY,

@@ -8,7 +8,7 @@ import {
   resolveAssetConfig,
 } from "./config.ts";
 import { fixtureFor } from "./mocks/fixtures.ts";
-import { parseCollection } from "./tools/host.ts";
+import { parseCollection, parseToolResult } from "./tools/host.ts";
 
 const location = (search = "") => ({
   href: `http://localhost:5174/${search}`,
@@ -86,7 +86,9 @@ describe("resolveAssetConfig", () => {
     });
     expect(config.baseUrl).toBeNull();
     expect(motionUrl(config, "idle")).toBeNull();
-    expect(resolveAppearance("pink-ribbon", config).vrmUrl).toBeNull();
+    expect(
+      resolveAppearance("mint1-FFB4CC75DAD0EE96AB17495822D5CA", config).vrmUrl,
+    ).toBeNull();
   });
 
   it("開発サーバーでは自分の origin から取り、直接開いたときだけ URL パラメーターで上書きできる", () => {
@@ -162,16 +164,37 @@ describe("resolveAppearance", () => {
     location: location(),
   });
 
-  it("マニフェストのプリセットから名前と VRM の URL を引く", () => {
-    const appearance = resolveAppearance("pink-ribbon", config);
+  it("配色から共通 VRM の URL を引く", () => {
+    const appearance = resolveAppearance(
+      "mint1-FFB4CC75DAD0EE96AB17495822D5CA",
+      config,
+    );
     expect(appearance.known).toBe(true);
-    expect(appearance.label).toBe("ピンクの毛並みとリボン");
+    expect(appearance.parts).toMatchObject({
+      hair: "#FFB4CC",
+      hoodie: "#EE96AB",
+    });
+    expect(appearance.label).toBe("Alterneko");
     expect(appearance.vrmUrl?.href).toBe(
       "https://alterneko.example.com/avatars/runtime/mint-v47.vrm",
     );
   });
 
-  it("マニフェストにないプリセットは、VRM を読まずに「まだ知らない姿」と呼ぶ", () => {
+  it("自由配色のIDから、舞台とアイコン用の5色を同じ順序で復元する", () => {
+    const look = resolveAppearance(
+      "mint1-0102030405060708090A0B0C0D0E0F",
+      config,
+    );
+    expect(look.parts).toEqual({
+      hair: "#010203",
+      iris: "#040506",
+      hoodie: "#070809",
+      skirt: "#0A0B0C",
+      accent: "#0D0E0F",
+    });
+    expect(look.vrmUrl?.pathname).toBe("/avatars/runtime/mint-v47.vrm");
+  });
+  it("未知の配色は、VRM を読まずに「まだ知らない姿」と呼ぶ", () => {
     const appearance = resolveAppearance("not-in-manifest", config);
     expect(appearance).toEqual({
       label: UNKNOWN_LABEL,
@@ -193,6 +216,32 @@ describe("parseCollection", () => {
     expect(parseCollection(fixtureFor("invalid"))).toEqual({
       ok: false,
       reason: "発見のデータを読めませんでした",
+    });
+  });
+});
+
+describe("parseToolResult", () => {
+  it("kind が avatar-preview なら、配色のプレビューとして読む", () => {
+    const result = parseToolResult(fixtureFor("avatar-preview"));
+    expect(result.view).toBe("avatar-preview");
+    expect(result.ok).toBe(true);
+  });
+
+  it("kind がなければ、発見の一覧として読む", () => {
+    const result = parseToolResult(fixtureFor("single"));
+    expect(result).toMatchObject({ view: "discoveries", ok: true });
+  });
+
+  it("プレビューの形に合わなければ、理由だけを返す", () => {
+    expect(
+      parseToolResult({
+        kind: "avatar-preview",
+        appearancePresetId: "not-a-palette",
+      }),
+    ).toEqual({
+      view: "avatar-preview",
+      ok: false,
+      reason: "猫の配色を読めませんでした",
     });
   });
 });

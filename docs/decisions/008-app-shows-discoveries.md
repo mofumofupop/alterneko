@@ -19,7 +19,7 @@
   - ホストの LLM が書いた関連性は、閲覧者本人だけが読めるデータとして保存する。出所の相手には渡さない
   - `get_encounter` の説明と結果のテキストに、10 秒ほど待ってから呼び直すよう書く。[ADR-027](027-server-side-conversation-guards.md) で、サーバーが最長 25 秒待ってから返し、ホストはすぐ呼び直す形に置き換えた
 
-| ツール | 引数 | 結果 ([ADR-023](023-text-only-tool-results.md) からは、`show_discoveries` 以外は `content` の 1 行目の JSON) |
+| ツール | 引数 | 結果 ([ADR-023](023-text-only-tool-results.md) からは、`show_discoveries` と、[ADR-041](041-avatar-preview-in-app.md) の `preview_avatar` 以外は `content` の 1 行目の JSON) |
 | --- | --- | --- |
 | `get_avatar_options` | なし | `AvatarOptions` (プリセットの `id` と `label`) |
 | `get_my_avatar` | なし | `MyAvatar` |
@@ -28,8 +28,9 @@
 | `get_encounter` | `{ encounterId }` | `EncounterSummary` |
 | `get_discoveries` | `{ encounterId? }` | `DiscoveryReport` |
 | `show_discoveries` | `{ items: [{ discoveryId, relevance }] }` | `DiscoveryCollection` |
+| `preview_avatar` ([ADR-041](041-avatar-preview-in-app.md) で追加) | `{ parts? }` | `AvatarPreview` (`structuredContent`、App を開く) |
 
-- 理由: ご主人の文脈を一番知っているのはホストの LLM なので、関連性はそちらに任せる。App が引数を直接読まず、サーバーが検証して組み立てた結果だけを読めば、ほかの人の発見を引数で指定して見ることができない。App を開くのを発見があるときだけにすれば、App は発見の表示だけに集中できる
+- 理由: ご主人の文脈を一番知っているのはホストの LLM なので、関連性はそちらに任せる。App が引数を直接読まず、サーバーが検証して組み立てた結果だけを読めば、ほかの人の発見を引数で指定して見ることができない。App を開くのを発見があるときだけにすれば、App は発見の表示だけに集中できる。[ADR-041](041-avatar-preview-in-app.md) で、保存前の配色を見せる `preview_avatar` も App を開くように更新した
 - 代償: 出会いを再生する P2 では、Scene の形を決め直す必要がある。ホストの LLM が `get_encounter` を呼び直すたびにトークンを使う。関連性は AI の解釈なので、発見の事実 (`content` と `sourceAvatar`) とは別のフィールドにし、A も分けて表示する
 - 次に検証すること: 本物のホストで、ホストの LLM が 10 秒おきに `get_encounter` を呼び直すか。`show_discoveries` の App のリソース (`ui://alterneko/discoveries`) は A が `apps/mcp-app` でビルドして用意する
 

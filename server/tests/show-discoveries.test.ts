@@ -102,12 +102,57 @@ const setup = () => {
 };
 
 describe("showDiscoveries", () => {
+  it("移行後に旧 Worker が保存した外見も初期の5色で返す", async () => {
+    const { db, createAvatar, meet, addDiscovery } = setup();
+    const a = await createAvatar("alice", "blue-glasses"),
+      b = await createAvatar("bob", "pink-ribbon");
+    const id = addDiscovery("disc_legacy", await meet(a, b), a, b);
+    const result = await showDiscoveries(db, a, [
+      { discoveryId: id, relevance: "旧版の確認" },
+    ]);
+    const appearancePresetId = "mint1-FAF6FA75DAD0DAEBF117495822D5CA";
+    expect(result.ok && result.collection).toMatchObject({
+      viewerAvatar: { appearancePresetId },
+      discoveries: [{ sourceAvatar: { appearancePresetId } }],
+    });
+  });
+
+  it("自由配色でも相手は出会った時、本人は表示時の配色を使う", async () => {
+    const { db, createAvatar, setPreset, meet, addDiscovery } = setup();
+    const then = "mint1-0102030405060708090A0B0C0D0E0F";
+    const now = "mint1-ABCDEF123456123456ABCDEFABCDEF";
+    const a = await createAvatar(
+        "alice",
+        "mint1-FAF6FA75DAD0DAEBF117495822D5CA",
+      ),
+      b = await createAvatar("bob", then);
+    const id = addDiscovery("disc_colors", await meet(a, b), a, b);
+    setPreset(b, "mint1-FAF6FA75DAD0DAEBF117495822D5CA");
+    setPreset(a, now);
+    const result = await showDiscoveries(db, a, [
+      { discoveryId: id, relevance: "色の確認" },
+    ]);
+    expect(result.ok && result.collection).toMatchObject({
+      viewerAvatar: { appearancePresetId: now },
+      discoveries: [{ sourceAvatar: { appearancePresetId: then } }],
+    });
+  });
+
   it("出会った順に並べ、相手の表示名と外見は出会ったとき、本人の外見は呼んだ時点のものにする", async () => {
     const { db, createAvatar, setPreset, setName, meet, addDiscovery } =
       setup();
-    const alice = await createAvatar("alice", "blue-glasses");
-    const bob = await createAvatar("bob", "pink-ribbon");
-    const carol = await createAvatar("carol", "white-plain");
+    const alice = await createAvatar(
+      "alice",
+      "mint1-93B8EF75DAD0DAEBF117495822D5CA",
+    );
+    const bob = await createAvatar(
+      "bob",
+      "mint1-FFB4CC75DAD0EE96AB17495822D5CA",
+    );
+    const carol = await createAvatar(
+      "carol",
+      "mint1-FAF6FA75DAD0DAEBF117495822D5CA",
+    );
     const fromBob = addDiscovery(
       "disc_bob",
       await meet(alice, bob),
@@ -120,9 +165,9 @@ describe("showDiscoveries", () => {
       alice,
       carol,
     );
-    setPreset(bob, "white-plain");
+    setPreset(bob, "mint1-FAF6FA75DAD0DAEBF117495822D5CA");
     setName(bob, "ぼぶ");
-    setPreset(alice, "pink-ribbon");
+    setPreset(alice, "mint1-FFB4CC75DAD0EE96AB17495822D5CA");
 
     const result = await showDiscoveries(db, alice, [
       { discoveryId: fromCarol, relevance: "あとで会った相手" },
@@ -130,7 +175,9 @@ describe("showDiscoveries", () => {
     ]);
 
     expect(result.ok && result.collection).toEqual({
-      viewerAvatar: { appearancePresetId: "pink-ribbon" },
+      viewerAvatar: {
+        appearancePresetId: "mint1-FFB4CC75DAD0EE96AB17495822D5CA",
+      },
       discoveries: [
         {
           id: fromBob,
@@ -139,7 +186,7 @@ describe("showDiscoveries", () => {
           sourceAvatar: {
             avatarId: bob,
             displayName: "bob",
-            appearancePresetId: "pink-ribbon",
+            appearancePresetId: "mint1-FFB4CC75DAD0EE96AB17495822D5CA",
           },
           relevance: { summary: "先に会った相手" },
         },
@@ -150,7 +197,7 @@ describe("showDiscoveries", () => {
           sourceAvatar: {
             avatarId: carol,
             displayName: "carol",
-            appearancePresetId: "white-plain",
+            appearancePresetId: "mint1-FAF6FA75DAD0DAEBF117495822D5CA",
           },
           relevance: { summary: "あとで会った相手" },
         },
@@ -161,15 +208,21 @@ describe("showDiscoveries", () => {
   it("相手が先に待っていた側でも、相手の表示名と外見は出会ったときのものにする", async () => {
     const { db, createAvatar, setPreset, setName, meet, addDiscovery } =
       setup();
-    const alice = await createAvatar("alice", "blue-glasses");
-    const bob = await createAvatar("bob", "pink-ribbon");
+    const alice = await createAvatar(
+      "alice",
+      "mint1-93B8EF75DAD0DAEBF117495822D5CA",
+    );
+    const bob = await createAvatar(
+      "bob",
+      "mint1-FFB4CC75DAD0EE96AB17495822D5CA",
+    );
     const discoveryId = addDiscovery(
       "disc_bob",
       await meet(bob, alice),
       alice,
       bob,
     );
-    setPreset(bob, "white-plain");
+    setPreset(bob, "mint1-FAF6FA75DAD0DAEBF117495822D5CA");
     setName(bob, "ぼぶ");
 
     const result = await showDiscoveries(db, alice, [
@@ -181,15 +234,21 @@ describe("showDiscoveries", () => {
       sourceAvatar: {
         avatarId: bob,
         displayName: "bob",
-        appearancePresetId: "pink-ribbon",
+        appearancePresetId: "mint1-FFB4CC75DAD0EE96AB17495822D5CA",
       },
     });
   });
 
   it("relevance を保存し、呼び直すと上書きする", async () => {
     const { db, createAvatar, meet, addDiscovery, relevanceOf } = setup();
-    const alice = await createAvatar("alice", "blue-glasses");
-    const bob = await createAvatar("bob", "pink-ribbon");
+    const alice = await createAvatar(
+      "alice",
+      "mint1-93B8EF75DAD0DAEBF117495822D5CA",
+    );
+    const bob = await createAvatar(
+      "bob",
+      "mint1-FFB4CC75DAD0EE96AB17495822D5CA",
+    );
     const discoveryId = addDiscovery(
       "disc_bob",
       await meet(alice, bob),
@@ -205,8 +264,14 @@ describe("showDiscoveries", () => {
 
   it("ほかの人に持ち帰った発見やない発見があれば not_found にし、何も保存しない", async () => {
     const { db, createAvatar, meet, addDiscovery, relevanceOf } = setup();
-    const alice = await createAvatar("alice", "blue-glasses");
-    const bob = await createAvatar("bob", "pink-ribbon");
+    const alice = await createAvatar(
+      "alice",
+      "mint1-93B8EF75DAD0DAEBF117495822D5CA",
+    );
+    const bob = await createAvatar(
+      "bob",
+      "mint1-FFB4CC75DAD0EE96AB17495822D5CA",
+    );
     const encounterId = await meet(alice, bob);
     const forAlice = addDiscovery("disc_for_alice", encounterId, alice, bob);
     const forBob = addDiscovery("disc_for_bob", encounterId, bob, alice);
@@ -226,8 +291,14 @@ describe("showDiscoveries", () => {
 
   it("同じ相手の発見が 2 件あれば invalid_input にする", async () => {
     const { db, createAvatar, meet, addDiscovery, relevanceOf } = setup();
-    const alice = await createAvatar("alice", "blue-glasses");
-    const bob = await createAvatar("bob", "pink-ribbon");
+    const alice = await createAvatar(
+      "alice",
+      "mint1-93B8EF75DAD0DAEBF117495822D5CA",
+    );
+    const bob = await createAvatar(
+      "bob",
+      "mint1-FFB4CC75DAD0EE96AB17495822D5CA",
+    );
     // 発見を見せる前は 24 時間たつまで同じ相手と組まないので (ADR-034)、日を空けて 2 回会ったことにする。
     const firstEncounter = await meet(alice, bob);
     vi.setSystemTime(new Date(Date.now() + 25 * 60 * 60 * 1000));
@@ -247,8 +318,14 @@ describe("showDiscoveries", () => {
 
   it("同じ出会いの発見が 2 件あれば invalid_input にする", async () => {
     const { db, createAvatar, meet, addDiscovery } = setup();
-    const alice = await createAvatar("alice", "blue-glasses");
-    const bob = await createAvatar("bob", "pink-ribbon");
+    const alice = await createAvatar(
+      "alice",
+      "mint1-93B8EF75DAD0DAEBF117495822D5CA",
+    );
+    const bob = await createAvatar(
+      "bob",
+      "mint1-FFB4CC75DAD0EE96AB17495822D5CA",
+    );
     const encounterId = await meet(alice, bob);
     // ADR-014 より前は 1 回の出会いから何件でも送れた。
     const first = addDiscovery("disc_1", encounterId, alice, bob);
