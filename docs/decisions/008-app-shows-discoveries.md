@@ -28,8 +28,9 @@
 | `get_encounter` | `{ encounterId }` | `EncounterSummary` |
 | `get_discoveries` | `{ encounterId? }` | `DiscoveryReport` |
 | `show_discoveries` | `{ items: [{ discoveryId, relevance }] }` | `DiscoveryCollection` |
+| `preview_avatar` ([ADR-041](041-avatar-preview-in-app.md) で追加) | `{ parts? }` | `AvatarPreview` (`structuredContent`、App を開く) |
 
-- 理由: ご主人の文脈を一番知っているのはホストの LLM なので、関連性はそちらに任せる。App が引数を直接読まず、サーバーが検証して組み立てた結果だけを読めば、ほかの人の発見を引数で指定して見ることができない。App を開くのを発見があるときだけにすれば、App は発見の表示だけに集中できる
+- 理由: ご主人の文脈を一番知っているのはホストの LLM なので、関連性はそちらに任せる。App が引数を直接読まず、サーバーが検証して組み立てた結果だけを読めば、ほかの人の発見を引数で指定して見ることができない。App を開くのを発見があるときだけにすれば、App は発見の表示だけに集中できる。[ADR-041](041-avatar-preview-in-app.md) で、保存前の配色を見せる `preview_avatar` も App を開くように更新した
 - 代償: 出会いを再生する P2 では、Scene の形を決め直す必要がある。ホストの LLM が `get_encounter` を呼び直すたびにトークンを使う。関連性は AI の解釈なので、発見の事実 (`content` と `sourceAvatar`) とは別のフィールドにし、A も分けて表示する
 - 次に検証すること: 本物のホストで、ホストの LLM が 10 秒おきに `get_encounter` を呼び直すか。`show_discoveries` の App のリソース (`ui://alterneko/discoveries`) は A が `apps/mcp-app` でビルドして用意する
 
