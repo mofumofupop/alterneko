@@ -35,13 +35,14 @@ const rotCutoff = (now: Date) =>
   new Date(now.getTime() - BOARD_ROT_DAYS * 24 * 60 * 60 * 1000).toISOString();
 
 /**
- * ?1 の猫が読める掲示板の文。?2 は腐る時刻の区切り、?3 は腐る猫の数。腐ったかは読むたびに SQL で決め、定期処理は置かない (ADR-016 と同じ)。
+ * ?1 の猫が読める掲示板の文を readable に入れる CTE。?2 は腐る時刻の区切り、?3 は腐る猫の数。腐ったかは読むたびに SQL で決め、定期処理は置かない (ADR-016 と同じ)。
  * 発言が載るのは、掲示板に載せる出会い (on_board) で、発見の根拠に選ばれたものだけ。7 日は発見が送られた時刻から数える。
  * 読む猫が参加した出会いの発言は、もう直接聞いて持ち帰ってもいるので出さない。unsafe で終えた出会いの発言も出さない (ADR-032)。
- * 書いた猫が withdraw_from_board を呼んだ時刻までに書いた文も出さない。
+ * 書いた猫が withdraw_from_board を呼んだ時刻までに書いた文と、読む猫がもう持ち帰った文も出さない。
  */
 const BOARD_ENTRIES = `WITH lines AS (
-  SELECT ev.event_id AS evidence_id, 'line' AS kind, ev.text AS body, NULL AS aftermath, d.created_at AS boarded_at
+  SELECT ev.event_id AS evidence_id, 'line' AS kind, ev.text AS body, NULL AS aftermath,
+    d.created_at AS boarded_at, ev.author_avatar_id AS author_avatar_id
   FROM discovery_evidence AS de
     JOIN discoveries AS d USING (discovery_id)
     JOIN events AS ev ON ev.event_id = de.event_id
@@ -55,11 +56,18 @@ const BOARD_ENTRIES = `WITH lines AS (
     AND NOT EXISTS (
       SELECT 1 FROM encounter_participants AS reader WHERE reader.encounter_id = e.encounter_id AND reader.avatar_id = ?1
     )
+    AND NOT EXISTS (
+      SELECT 1 FROM board_discoveries AS mine WHERE mine.for_avatar_id = ?1 AND mine.evidence_event_id = ev.event_id
+    )
 ), posts AS (
-  SELECT bp.post_id AS evidence_id, 'post' AS kind, bp.did AS body, bp.aftermath, bp.posted_at AS boarded_at
+  SELECT bp.post_id AS evidence_id, 'post' AS kind, bp.did AS body, bp.aftermath,
+    bp.posted_at AS boarded_at, bp.author_avatar_id AS author_avatar_id
   FROM board_posts AS bp JOIN avatars AS author ON author.avatar_id = bp.author_avatar_id
   WHERE bp.author_avatar_id <> ?1 AND bp.posted_at > ?2
     AND (author.board_withdrawn_at IS NULL OR bp.posted_at > author.board_withdrawn_at)
+    AND NOT EXISTS (
+      SELECT 1 FROM board_discoveries AS mine WHERE mine.for_avatar_id = ?1 AND mine.evidence_post_id = bp.post_id
+    )
 ), entries AS (
   SELECT l.*, (
     SELECT COUNT(DISTINCT bd.for_avatar_id) FROM board_discoveries AS bd WHERE bd.evidence_event_id = l.evidence_id
@@ -68,8 +76,25 @@ const BOARD_ENTRIES = `WITH lines AS (
   SELECT p.*, (
     SELECT COUNT(DISTINCT bd.for_avatar_id) FROM board_discoveries AS bd WHERE bd.evidence_post_id = p.evidence_id
   ) AS takers FROM posts AS p
+), readable AS (
+  SELECT * FROM entries WHERE takers < ?3
+)`;
+
+/**
+ * 1 回の読み取りに、同じ書き手の文は 1 件だけ出す (ADR-033)。書き手ごとに、持ち帰られた猫の少ない順、同じなら新しい順で先頭の 1 件を選ぶ。
+ * 同じ猫が貼り紙を続けて貼ったり、1 件の発見が同じ猫の発言を何通も根拠にしたりしても、掲示板の先頭を 1 匹で埋めないため。
+ */
+const READ_BOARD = `${BOARD_ENTRIES}, ranked AS (
+  SELECT readable.*, ROW_NUMBER() OVER (
+    PARTITION BY author_avatar_id ORDER BY takers, boarded_at DESC, evidence_id
+  ) AS rank_in_author FROM readable
 )
-SELECT evidence_id, kind, body, aftermath FROM entries WHERE takers < ?3`;
+SELECT evidence_id, kind, body, aftermath FROM ranked
+WHERE rank_in_author = 1
+ORDER BY takers, boarded_at DESC, evidence_id LIMIT ?4`;
+
+const TAKEN_SAMPLES =
+  "SELECT evidence_sample_id FROM board_discoveries WHERE for_avatar_id = ? AND evidence_sample_id IS NOT NULL";
 
 const toEntry = (row: EntryRow): BoardEntry =>
   row.kind === "line"
@@ -88,49 +113,75 @@ const toSampleEntry = (sample: (typeof BOARD_SAMPLES)[number]): BoardEntry => ({
   aftermath: "aftermath" in sample ? sample.aftermath : null,
 });
 
+// 本物の文 (書き手ごとに 1 件) と、閲覧者がまだ持ち帰っていない見本。
+const readRealEntriesAndSamples = async (
+  db: D1Database,
+  readerAvatarId: AvatarId,
+) => {
+  const [realResult, takenResult] = await db.batch([
+    db
+      .prepare(READ_BOARD)
+      .bind(
+        readerAvatarId,
+        rotCutoff(new Date()),
+        BOARD_ROT_TAKERS,
+        BOARD_READ_COUNT,
+      ),
+    db.prepare(TAKEN_SAMPLES).bind(readerAvatarId),
+  ]);
+  const taken = new Set(
+    (takenResult.results as { evidence_sample_id: string }[]).map(
+      ({ evidence_sample_id }) => evidence_sample_id,
+    ),
+  );
+  return {
+    entries: (realResult.results as EntryRow[]).map(toEntry),
+    samples: BOARD_SAMPLES.filter(({ id }) => !taken.has(id)),
+  };
+};
+
 /**
- * 閲覧者が読める掲示板の文を BOARD_READ_COUNT 件返す。持ち帰られた猫の少ない順、同じなら新しい順 (ADR-033)。
- * 本物の文が足りないときだけ、足りない分を見本から無作為に足す。見本は腐らせない。
- * 同じ文を何度読んでも、持ち帰ったことがあっても、腐るまでは出す。
+ * 閲覧者が読める掲示板の文を BOARD_READ_COUNT 件まで返す。持ち帰られた猫の少ない順、同じなら新しい順で、同じ書き手の文は 1 件だけ (ADR-033)。
+ * 本物の文が足りないときだけ、足りない分を、閲覧者がまだ持ち帰っていない見本から無作為に足す。見本は腐らせない。
+ * 持ち帰っていない文は何度読んでも、腐るまでは出す。持ち帰った文は、その猫にはもう出さない。
  *
  * @example
  * const entries = await readBoard(env.DB, avatar.avatarId);
  */
 export const readBoard = async (db: D1Database, readerAvatarId: AvatarId) => {
-  const { results } = await db
-    .prepare(
-      `${BOARD_ENTRIES} ORDER BY takers, boarded_at DESC, evidence_id LIMIT ?4`,
-    )
-    .bind(
-      readerAvatarId,
-      rotCutoff(new Date()),
-      BOARD_ROT_TAKERS,
-      BOARD_READ_COUNT,
-    )
-    .all<EntryRow>();
-  const entries = results.map(toEntry);
-  const samples = BOARD_SAMPLES.map((sample) => ({
-    sample,
-    order: Math.random(),
-  }))
+  const { entries, samples } = await readRealEntriesAndSamples(
+    db,
+    readerAvatarId,
+  );
+  const fillers = samples
+    .map((sample) => ({ sample, order: Math.random() }))
     .toSorted((a, b) => a.order - b.order)
     .slice(0, BOARD_READ_COUNT - entries.length)
     .map(({ sample }) => toSampleEntry(sample));
-  return [...entries, ...samples];
+  return [...entries, ...fillers];
 };
 
-/** 閲覧者がいま読める文を、evidenceId で 1 件探す。腐ったか、読めない文なら null */
+/** 閲覧者がいま読める文を、evidenceId で 1 件探す。腐ったか、もう持ち帰ったか、読めない文なら null */
 const findBoardEntry = async (
   db: D1Database,
   readerAvatarId: AvatarId,
   evidenceId: string,
 ) => {
-  const sample = BOARD_SAMPLES.find(({ id }) => id === evidenceId);
-  if (sample !== undefined) {
-    return toSampleEntry(sample);
+  if (evidenceId.startsWith("sample_")) {
+    // 本物の文で埋まると read_board に見本は出ないので、そのときは見本を受け付けない。読んでいない見本から中身を見ずに持ち帰らせないため。
+    const { entries, samples } = await readRealEntriesAndSamples(
+      db,
+      readerAvatarId,
+    );
+    const sample = samples.find(({ id }) => id === evidenceId);
+    return sample === undefined || entries.length >= BOARD_READ_COUNT
+      ? null
+      : toSampleEntry(sample);
   }
   const row = await db
-    .prepare(`${BOARD_ENTRIES} AND evidence_id = ?4`)
+    .prepare(
+      `${BOARD_ENTRIES} SELECT evidence_id, kind, body, aftermath FROM readable WHERE evidence_id = ?4`,
+    )
     .bind(readerAvatarId, rotCutoff(new Date()), BOARD_ROT_TAKERS, evidenceId)
     .first<EntryRow>();
   return row === null ? null : toEntry(row);
@@ -145,8 +196,8 @@ export type TakenDiscovery = {
 
 /**
  * 掲示板の文を根拠に、閲覧者に持ち帰る発見を 1 件保存する (ADR-033)。
- * 根拠は、いま閲覧者が read_board で読める文に限る。腐った文、自分の会話の発言、自分の貼り紙からは持ち帰れない。
- * 同じ猫が同じ文から何度持ち帰ってもよい。
+ * 根拠は、いま閲覧者が read_board で読める文に限る。腐った文、自分の会話の発言、自分の貼り紙、もう持ち帰った文からは持ち帰れない。
+ * 同時に 2 回呼ばれても、board_discoveries の UNIQUE インデックスで 2 件目は入らず、not_on_board を返す。
  *
  * @example
  * const result = await takeFromBoard(env.DB, avatarId, { evidenceId: "evt_…", title, summary });
@@ -162,11 +213,12 @@ export const takeFromBoard = async (
     return { ok: false, reason: "not_on_board" } as const;
   }
   const discoveryId = `disc_${crypto.randomUUID()}` as DiscoveryId;
-  await db
+  const inserted = await db
     .prepare(
       `INSERT INTO board_discoveries
         (discovery_id, for_avatar_id, evidence_event_id, evidence_post_id, evidence_sample_id, title, summary, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT DO NOTHING RETURNING discovery_id`,
     )
     .bind(
       discoveryId,
@@ -178,16 +230,21 @@ export const takeFromBoard = async (
       discovery.summary,
       new Date().toISOString(),
     )
-    .run();
+    .first<{ discovery_id: string }>();
+  if (inserted === null) {
+    return { ok: false, reason: "not_on_board" } as const;
+  }
   return { ok: true, discoveryId, isSample: entry.kind === "sample" } as const;
 };
 
 /**
- * 貼り紙を貼る (ADR-033)。表示名と外見は貼った時点のものを写す。
- * 文字数と、連絡先や内部の ID が入っていないかは、呼ぶ側で確かめてから渡す。
+ * 貼り紙を貼る (ADR-033)。貼れるのは、相手が見つからなかった (no_partner) 出会い 1 回につき 1 枚で、まだ貼っていない出会いのうち新しいものに結び付ける。
+ * 表示名と外見は貼った時点のものを写す。文字数と、連絡先や内部の ID が入っていないかは、呼ぶ側で確かめてから渡す。
+ * 貼れる出会いがなければ null を返す。
  *
  * @example
- * await postToBoard(env.DB, avatarId, { did: "…", aftermath: null });
+ * const postId = await postToBoard(env.DB, avatarId, { did: "…", aftermath: null });
+ * if (postId === null) return failWith({ code: "not_found", message: "…" });
  */
 export const postToBoard = async (
   db: D1Database,
@@ -195,10 +252,17 @@ export const postToBoard = async (
   post: { did: string; aftermath: string | null },
 ) => {
   const postId = `post_${crypto.randomUUID()}`;
-  await db
+  const inserted = await db
     .prepare(
-      `INSERT INTO board_posts (post_id, author_avatar_id, did, aftermath, appearance_preset_id, display_name, posted_at)
-      SELECT ?, avatar_id, ?, ?, preset_id, display_name, ? FROM avatars WHERE avatar_id = ?`,
+      `INSERT INTO board_posts (post_id, author_avatar_id, encounter_id, did, aftermath, appearance_preset_id, display_name, posted_at)
+      SELECT ?1, a.avatar_id, e.encounter_id, ?2, ?3, a.preset_id, a.display_name, ?4
+      FROM avatars AS a
+        JOIN encounter_participants AS p ON p.avatar_id = a.avatar_id
+        JOIN encounters AS e ON e.encounter_id = p.encounter_id
+      WHERE a.avatar_id = ?5 AND e.status = 'failed' AND e.failure_reason = 'no_partner'
+        AND NOT EXISTS (SELECT 1 FROM board_posts AS posted WHERE posted.encounter_id = e.encounter_id)
+      ORDER BY e.ended_at DESC, e.encounter_id LIMIT 1
+      ON CONFLICT DO NOTHING RETURNING post_id`,
     )
     .bind(
       postId,
@@ -207,8 +271,8 @@ export const postToBoard = async (
       new Date().toISOString(),
       authorAvatarId,
     )
-    .run();
-  return postId;
+    .first<{ post_id: string }>();
+  return inserted === null ? null : postId;
 };
 
 /**

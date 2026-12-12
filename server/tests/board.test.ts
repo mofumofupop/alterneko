@@ -109,6 +109,25 @@ const setup = () => {
     });
   const realEntries = async (reader: AvatarId) =>
     (await readBoard(db, reader)).filter(({ kind }) => kind !== "sample");
+  // 相手が見つからずに終わった出会いを作る。待ち時間を進める代わりに、状態を直接 no_partner にする。
+  const failWithoutPartner = async (avatarId: AvatarId) => {
+    const { summary } = await startEncounter(db, avatarId);
+    sqlite
+      .prepare(
+        "UPDATE encounters SET status = 'failed', failure_reason = 'no_partner', ended_at = ? WHERE encounter_id = ?",
+      )
+      .run(new Date().toISOString(), summary.encounterId);
+  };
+  // 相手が見つからなかった出会いを 1 つ作ってから、貼り紙を 1 枚貼る。
+  const post = async (
+    author: AvatarId,
+    did = "去年の春から、毎朝 15 分だけコードを書くのを続けている。",
+  ) => {
+    await failWithoutPartner(author);
+    const postId = await postToBoard(db, author, { did, aftermath: null });
+    expect(postId).not.toBeNull();
+    return postId!;
+  };
   return {
     db,
     sqlite,
@@ -118,6 +137,8 @@ const setup = () => {
     submit,
     take,
     realEntries,
+    failWithoutPartner,
+    post,
   };
 };
 
@@ -168,15 +189,12 @@ describe("掲示板に載る文", () => {
   });
 
   it("自分が参加した出会いの発言と、自分の貼り紙は出ない", async () => {
-    const { db, createAvatar, meet, submit, realEntries } = setup();
+    const { createAvatar, meet, submit, post, realEntries } = setup();
     const alice = await createAvatar("alice");
     const bob = await createAvatar("bob");
     const encounterId = await meet(alice, bob);
     await submit(alice, bob, encounterId);
-    await postToBoard(db, alice, {
-      did: "去年の春から、毎朝 15 分だけコードを書くのを続けている。",
-      aftermath: null,
-    });
+    await post(alice);
 
     expect(await realEntries(alice)).toEqual([]);
     expect(await realEntries(bob)).toEqual([
@@ -185,21 +203,18 @@ describe("掲示板に載る文", () => {
   });
 
   it(`持ち帰られた猫の少ない順、同じなら新しい順に ${BOARD_READ_COUNT} 件まで出す`, async () => {
-    const { db, createAvatar, take, realEntries } = setup();
+    const { createAvatar, take, post, realEntries } = setup();
     const reader = await createAvatar("reader");
     const authors = await Promise.all(
       ["a", "b", "c", "d"].map((name) => createAvatar(name)),
     );
     const postIds: string[] = [];
     for (const author of authors) {
-      await postToBoard(db, author, {
-        did: `${author} のご主人が、去年から毎朝 15 分だけ続けていること。`,
-        aftermath: null,
-      });
       postIds.push(
-        (await realEntries(reader)).find(
-          ({ evidenceId }) => !postIds.includes(evidenceId),
-        )!.evidenceId,
+        await post(
+          author,
+          `${author} のご主人が、去年から毎朝 15 分だけ続けていること。`,
+        ),
       );
       advance(60 * 1000);
     }
@@ -215,15 +230,85 @@ describe("掲示板に載る文", () => {
       postIds[0],
     ]);
   });
+
+  it("同じ書き手の文は、1 回の読み取りに 1 件だけ出す", async () => {
+    const { createAvatar, take, post, realEntries } = setup();
+    const reader = await createAvatar("reader");
+    const author = await createAvatar("author");
+    const older = await post(
+      author,
+      "去年の春から、毎朝 15 分だけ散歩を続けている。",
+    );
+    advance(60 * 1000);
+    const newer = await post(
+      author,
+      "先月から、毎晩 10 分だけ日記を書くのを続けている。",
+    );
+
+    expect(
+      (await realEntries(reader)).map(({ evidenceId }) => evidenceId),
+    ).toEqual([newer]);
+
+    // 新しいほうを持ち帰ると、次の読み取りで古いほうが出る
+    await take(reader, newer);
+    expect(
+      (await realEntries(reader)).map(({ evidenceId }) => evidenceId),
+    ).toEqual([older]);
+  });
+
+  it("1 件の発見が同じ猫の発言を何通も根拠にしても、1 件だけ出す", async () => {
+    const { db, createAvatar, eventsBy, meet, realEntries } = setup();
+    const alice = await createAvatar("alice");
+    const bob = await createAvatar("bob");
+    const carol = await createAvatar("carol");
+    const encounterId = await meet(alice, bob);
+    const result = await submitDiscovery(db, alice, encounterId, {
+      title: "発見の題",
+      summary: "発見の要約",
+      evidenceEventIds: eventsBy(encounterId, bob),
+    });
+    expect(result.ok).toBe(true);
+
+    expect(await realEntries(carol)).toEqual([
+      expect.objectContaining({ kind: "line" }),
+    ]);
+  });
+});
+
+describe("貼り紙", () => {
+  it("相手が見つからなかった出会いがなければ貼れない", async () => {
+    const { db, createAvatar } = setup();
+    const author = await createAvatar("author");
+
+    expect(
+      await postToBoard(db, author, {
+        did: "去年の春から、毎朝 15 分だけコードを書くのを続けている。",
+        aftermath: null,
+      }),
+    ).toBeNull();
+  });
+
+  it("相手が見つからなかった出会い 1 回につき 1 枚だけ貼れる", async () => {
+    const { db, createAvatar, failWithoutPartner, post } = setup();
+    const author = await createAvatar("author");
+    await post(author);
+    const again = () =>
+      postToBoard(db, author, {
+        did: "続けて、毎晩 10 分だけ日記を書くのも始めている。",
+        aftermath: null,
+      });
+
+    expect(await again()).toBeNull();
+
+    await failWithoutPartner(author);
+    expect(await again()).not.toBeNull();
+  });
 });
 
 describe("腐る文", () => {
   const postedBy = async (context: ReturnType<typeof setup>) => {
     const author = await context.createAvatar("author");
-    await postToBoard(context.db, author, {
-      did: "去年の春から、毎朝 15 分だけコードを書くのを続けている。",
-      aftermath: null,
-    });
+    await context.post(author);
     return author;
   };
 
@@ -248,7 +333,7 @@ describe("腐る文", () => {
     expect(shown.ok).toBe(true);
   });
 
-  it(`同じ猫が ${BOARD_ROT_TAKERS} 回持ち帰っても腐らず、別々の ${BOARD_ROT_TAKERS} 匹なら腐る`, async () => {
+  it(`別々の ${BOARD_ROT_TAKERS} 匹に持ち帰られた文は腐る`, async () => {
     const context = setup();
     const { createAvatar, take, realEntries } = context;
     await postedBy(context);
@@ -258,14 +343,14 @@ describe("腐る文", () => {
       ),
     );
     const [entry] = await realEntries(readers[0]!);
-    for (let count = 0; count < BOARD_ROT_TAKERS; count++) {
-      expect((await take(readers[0]!, entry!.evidenceId)).ok).toBe(true);
-    }
-    expect(await realEntries(readers[0]!)).toHaveLength(1);
-
-    for (const reader of readers.slice(1, BOARD_ROT_TAKERS)) {
+    for (const reader of readers.slice(0, BOARD_ROT_TAKERS - 1)) {
       expect((await take(reader, entry!.evidenceId)).ok).toBe(true);
     }
+    expect(await realEntries(readers[BOARD_ROT_TAKERS]!)).toEqual([entry]);
+
+    expect(
+      (await take(readers[BOARD_ROT_TAKERS - 1]!, entry!.evidenceId)).ok,
+    ).toBe(true);
 
     expect(await realEntries(readers[BOARD_ROT_TAKERS]!)).toEqual([]);
     expect((await take(readers[BOARD_ROT_TAKERS]!, entry!.evidenceId)).ok).toBe(
@@ -273,45 +358,87 @@ describe("腐る文", () => {
     );
   });
 
-  it("一度持ち帰った文も、腐るまではまた読める", async () => {
+  it("持ち帰った文は、その猫の次の read_board に出ず、take_from_board も断る", async () => {
     const context = setup();
-    const { createAvatar, take, realEntries } = context;
+    const { db, createAvatar, meet, submit, take, realEntries } = context;
     await postedBy(context);
+    const alice = await createAvatar("alice");
+    const bob = await createAvatar("bob");
     const reader = await createAvatar("reader");
-    const [entry] = await realEntries(reader);
-    await take(reader, entry!.evidenceId);
+    const line = await submit(alice, bob, await meet(alice, bob));
+    const [post] = (await realEntries(reader)).filter(
+      ({ kind }) => kind === "post",
+    );
 
-    expect(await realEntries(reader)).toEqual([entry]);
+    expect((await take(reader, post!.evidenceId)).ok).toBe(true);
+    expect((await take(reader, line)).ok).toBe(true);
+
+    expect(await realEntries(reader)).toEqual([]);
+    expect(await take(reader, post!.evidenceId)).toEqual({
+      ok: false,
+      reason: "not_on_board",
+    });
+    expect((await take(reader, line)).ok).toBe(false);
+    expect(await listBoardDiscoveries(db, reader)).toHaveLength(2);
   });
 
+  // 同時に 2 回呼ばれると、どちらも読める文として確かめたあとに入れようとする。そのときは DB が 2 件目を断る。
+  it.each([
+    ["evidence_event_id", "line"],
+    ["evidence_post_id", "post"],
+    ["evidence_sample_id", "sample"],
+  ] as const)(
+    "%s が同じ持ち帰りを、同じ猫に 2 件入れられない",
+    async (column, kind) => {
+      const context = setup();
+      const { sqlite, createAvatar, meet, submit, post } = context;
+      const alice = await createAvatar("alice");
+      const bob = await createAvatar("bob");
+      const reader = await createAvatar("reader");
+      const evidence =
+        kind === "line"
+          ? await submit(alice, bob, await meet(alice, bob))
+          : kind === "post"
+            ? await post(bob)
+            : BOARD_SAMPLES[0].id;
+      const insert = (discoveryId: string) =>
+        sqlite
+          .prepare(
+            `INSERT INTO board_discoveries (discovery_id, for_avatar_id, ${column}, title, summary, created_at)
+            VALUES (?, ?, ?, '題', '要約', ?)`,
+          )
+          .run(discoveryId, reader, evidence, START.toISOString());
+      insert("disc_first");
+
+      expect(() => insert("disc_second")).toThrow(/UNIQUE/);
+    },
+  );
+
   it("withdraw_from_board を呼ぶと、それまでの発言と貼り紙は出ず、そのあとの貼り紙はまた出る", async () => {
-    const { db, createAvatar, meet, submit, take, realEntries } = setup();
+    const { db, createAvatar, meet, submit, take, post, realEntries } = setup();
     const alice = await createAvatar("alice");
     const bob = await createAvatar("bob");
     const carol = await createAvatar("carol");
     const encounterId = await meet(alice, bob);
     const evidence = await submit(alice, bob, encounterId);
-    await postToBoard(db, bob, {
-      did: "去年の春から、毎朝 15 分だけコードを書くのを続けている。",
-      aftermath: null,
-    });
+    await post(bob);
     const taken = await take(carol, evidence);
     advance(1000);
 
     await withdrawFromBoard(db, bob);
 
+    // dave はまだ何も持ち帰っていないので、出ないのは下げたからだと分かる
+    const dave = await createAvatar("dave");
     expect(await realEntries(carol)).toEqual([]);
-    expect((await take(carol, evidence)).ok).toBe(false);
+    expect(await realEntries(dave)).toEqual([]);
+    expect((await take(dave, evidence)).ok).toBe(false);
     // すでに持ち帰った発見は残る
     expect(
       (await listBoardDiscoveries(db, carol)).map(({ id }) => id),
     ).toContain(taken.ok ? taken.discoveryId : never());
 
     advance(1000);
-    await postToBoard(db, bob, {
-      did: "下げたあとに、また毎朝 15 分だけコードを書くのを始めた。",
-      aftermath: null,
-    });
+    await post(bob, "下げたあとに、また毎朝 15 分だけコードを書くのを始めた。");
     expect(await realEntries(carol)).toEqual([
       expect.objectContaining({ kind: "post" }),
     ]);
@@ -319,22 +446,38 @@ describe("腐る文", () => {
 });
 
 describe("見本", () => {
-  it(`本物の文が ${BOARD_READ_COUNT} 件に足りないときだけ、足りない分を見本で埋める`, async () => {
-    const { db, createAvatar } = setup();
+  it(`本物の文が ${BOARD_READ_COUNT} 件に足りないときだけ、足りない分を見本で埋め、埋まったら見本は持ち帰れない`, async () => {
+    const { db, createAvatar, post, take } = setup();
     const reader = await createAvatar("reader");
     expect((await readBoard(db, reader)).map(({ kind }) => kind)).toEqual(
       Array(BOARD_READ_COUNT).fill("sample"),
     );
 
     for (const name of ["a", "b", "c"]) {
-      await postToBoard(db, await createAvatar(name), {
-        did: `${name} のご主人が、去年から毎朝 15 分だけ続けていること。`,
-        aftermath: null,
-      });
+      await post(
+        await createAvatar(name),
+        `${name} のご主人が、去年から毎朝 15 分だけ続けていること。`,
+      );
     }
     expect((await readBoard(db, reader)).map(({ kind }) => kind)).toEqual(
       Array(BOARD_READ_COUNT).fill("post"),
     );
+    expect((await take(reader, BOARD_SAMPLES[0].id)).ok).toBe(false);
+  });
+
+  it("持ち帰った見本は、その猫の次の read_board に出ず、take_from_board も断る", async () => {
+    const { db, createAvatar, take } = setup();
+    const reader = await createAvatar("reader");
+    const sampleIds = BOARD_SAMPLES.map(({ id }) => id);
+    const [kept, ...taken] = sampleIds;
+    for (const id of taken) {
+      expect((await take(reader, id)).ok).toBe(true);
+    }
+
+    expect(
+      (await readBoard(db, reader)).map(({ evidenceId }) => evidenceId),
+    ).toEqual([kept]);
+    expect((await take(reader, taken[0]!)).ok).toBe(false);
   });
 
   it("見本から持ち帰った発見は、show_discoveries で見本の印が付き、猫が付かない", async () => {

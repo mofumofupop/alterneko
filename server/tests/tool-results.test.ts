@@ -571,9 +571,31 @@ describe("掲示板のツール (ADR-033)", () => {
     expect(result.isError).toBe(true);
   });
 
+  it("相手が見つからなかった出会いがなければ、貼り紙は not_found で断る", async () => {
+    const { db } = setup();
+    const result = await callRaw(db, "own_tama", "post_to_board", { did });
+    expect(result.isError).toBe(true);
+    expect(result.content[0]!.text).toContain("not_found");
+  });
+
   it("相手のいない猫が読んで持ち帰り、貼り、出会いの発見と同じように見せられる", async () => {
     const { db, callTool } = setup();
+    // だれとも話していない猫は、相手が見つからなければ掲示板を読む
+    const findNoPartner = async (ownerId: string) => {
+      const started = await settle(callTool(ownerId, "start_encounter"));
+      const { encounterId } = started.value as { encounterId: string };
+      let failed = started;
+      while ((failed.value as { status: string }).status === "waiting") {
+        failed = await settle(
+          callTool(ownerId, "get_encounter", { encounterId }),
+        );
+      }
+      expect(failed.value).toMatchObject({ failureReason: "no_partner" });
+      expect(failed.guidance.split("\n").at(-1)).toContain("read_board を呼ぶ");
+    };
+    await findNoPartner("own_tama");
     await callTool("own_tama", "post_to_board", { did, aftermath: "" });
+    await findNoPartner("own_mike");
 
     const board = await callTool("own_mike", "read_board");
     const [post] = (
