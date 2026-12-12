@@ -67,7 +67,7 @@ const quotedText = (tag: "p" | "span", className: string, text: string) => {
 
 /**
  * 発見の一覧と詳細の 2 つの画面 (#99)。開くと一覧から始め、行を押すと詳細を出す。
- * 詳細を開いた発見は既読になり、「他の発見を見る」は未読が残っているときだけ出す。
+ * 詳細を開いた発見は既読になって押せなくなり、「他の発見を見る」は未読が残っているときだけ出す。
  * すべて読んだあとは、詳細から一覧に戻る手段を置かない (Figma の UI 決定版の ②)。
  */
 export const renderDiscoveryScreens = (
@@ -82,7 +82,7 @@ export const renderDiscoveryScreens = (
   const sent = new Set<string>();
   let sending = false;
 
-  const showList = (focusId?: string) => {
+  const showList = (focusUnread = false) => {
     const rows = discoveries.map((discovery) => {
       const isRead = read.isRead(discovery.id);
       const item = element("li", "row-item");
@@ -98,9 +98,14 @@ export const renderDiscoveryScreens = (
         partnerIcon("row-icon", portraitOf?.(discovery) ?? null),
         text,
       );
-      // 既読は背景と文字の色だけで分かるので、読み上げにも出す
-      if (isRead) row.append(element("span", "visually-hidden", "既読"));
-      row.addEventListener("click", () => showDetail(discovery));
+      if (isRead) {
+        // 既読の行は押せない (Discord の #step-wb のワイヤーフレーム、12/11)。
+        // 既読は背景と文字の色だけで分かるので、読み上げにも出す
+        row.disabled = true;
+        row.append(element("span", "visually-hidden", "既読"));
+      } else {
+        row.addEventListener("click", () => showDetail(discovery));
+      }
       item.append(row);
       return item;
     });
@@ -108,12 +113,9 @@ export const renderDiscoveryScreens = (
     elements.detail.hidden = true;
     elements.detail.replaceChildren();
     elements.list.hidden = false;
-    if (focusId) {
-      elements.rows
-        .querySelector<HTMLElement>(
-          `[data-discovery-id="${CSS.escape(focusId)}"]`,
-        )
-        ?.focus();
+    // 開いていた行は既読で押せなくなっているので、次に読める行にフォーカスを移す
+    if (focusUnread) {
+      elements.rows.querySelector<HTMLElement>(".row:not(:disabled)")?.focus();
     }
   };
 
@@ -140,7 +142,7 @@ export const renderDiscoveryScreens = (
         "他の発見を見る",
       );
       back.type = "button";
-      back.addEventListener("click", () => showList(discovery.id));
+      back.addEventListener("click", () => showList(true));
       actions.append(back);
     }
     if (onContinue) {
