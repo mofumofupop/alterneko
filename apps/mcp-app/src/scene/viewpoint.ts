@@ -13,8 +13,11 @@ const maxDistanceRatio = 1.6;
 const returnRate = 8;
 
 export type Viewpoint = {
-  /** いまのカメラの位置を、ダブルクリックで戻る先にする。target はカメラが回る中心 */
-  setHome(target: THREE.Vector3): void;
+  /**
+   * placeHome でカメラを置き直し、その位置をダブルクリックで戻る先にする。placeHome はカメラが回る中心を返す。
+   * ご主人が視点を動かしていたら、戻る先からのずれ (向きと距離の比) を保ったまま置き直す
+   */
+  reframe(placeHome: () => THREE.Vector3): void;
   /** 毎フレーム呼ぶ。ドラッグの慣性と、戻る先への移動を進める */
   update(deltaSeconds: number): void;
   dispose(): void;
@@ -41,7 +44,11 @@ export const createViewpoint = (
   controls.cursorStyle = "grab";
 
   const home = new THREE.Vector3();
+  let hasHome = false;
   let returning = false;
+  const homeView = new THREE.Spherical();
+  const currentView = new THREE.Spherical();
+  const offset = new THREE.Vector3();
 
   const returnHome = () => {
     returning = true;
@@ -53,7 +60,15 @@ export const createViewpoint = (
   controls.addEventListener("start", stopReturning);
 
   return {
-    setHome(target) {
+    reframe(placeHome) {
+      // placeHome がカメラの位置を上書きするので、その前にずれを測っておく
+      if (hasHome) {
+        homeView.setFromVector3(offset.copy(home).sub(controls.target));
+        currentView.setFromVector3(
+          offset.copy(camera.position).sub(controls.target),
+        );
+      }
+      const target = placeHome();
       home.copy(camera.position);
       controls.target.copy(target);
       const distance = home.distanceTo(target);
@@ -62,7 +77,16 @@ export const createViewpoint = (
       const azimuth = Math.atan2(home.x - target.x, home.z - target.z);
       controls.minAzimuthAngle = azimuth - azimuthRange;
       controls.maxAzimuthAngle = azimuth + azimuthRange;
-      returning = false;
+      if (hasHome) {
+        const view = new THREE.Spherical().setFromVector3(
+          offset.copy(home).sub(target),
+        );
+        view.radius *= currentView.radius / homeView.radius;
+        view.phi += currentView.phi - homeView.phi;
+        view.theta += currentView.theta - homeView.theta;
+        camera.position.setFromSpherical(view).add(target);
+      }
+      hasHome = true;
       controls.update();
     },
 

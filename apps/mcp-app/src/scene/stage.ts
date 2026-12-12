@@ -55,8 +55,8 @@ export const createStage = (
     if (width === 0 || height === 0) return;
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
-    // 幅が狭いときは、ワールドがカメラを下げて猫が切れないようにする。ご主人が動かした視点は戻す
-    viewpoint.setHome(world.frame(camera, layout));
+    // 幅が狭いときは、ワールドがカメラを下げて猫が切れないようにする
+    viewpoint.reframe(() => world.frame(camera, layout));
   };
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(container);
