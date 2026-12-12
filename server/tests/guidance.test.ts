@@ -766,7 +766,15 @@ describe("ご主人への報告", () => {
     expect(REPORT_TO_OWNER).toContain(
       "最初の 1 文で、いちばん驚いたことを、相手のご主人が何をしたか",
     );
-    expect(REPORT_TO_OWNER).toContain("相手の猫に話したご主人のこと");
+    expect(REPORT_TO_OWNER).toContain("相手の猫に話したご主人のことは、");
+    // ご主人が自分の何を話されたかを確かめられるよう、書くかどうかをモデルに任せない (PR #108 のレビュー)
+    expect(REPORT_TO_OWNER).not.toContain("分かるときは");
+  });
+
+  it("自己紹介で話した事実を、言い直しただけの発見にさせない (PR #108 のレビュー)", () => {
+    expect(DISCOVERY_EVIDENCE_GUIDE).toContain(
+      "自己紹介で話したことでもよいが、言い直しただけにしない",
+    );
   });
 
   // 問いだけを持ち帰ったときに、相手のご主人の行動を作らせない (PR #66 のレビュー)。
