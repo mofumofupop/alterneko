@@ -2,7 +2,7 @@ import {
   DiscoveryCollectionSchema,
   type DiscoveryCollection,
 } from "@alterneko/contracts";
-import { App } from "@modelcontextprotocol/ext-apps";
+import { App, type McpUiTheme } from "@modelcontextprotocol/ext-apps";
 import { canContinueInChat, type ChatBridge } from "./continue-in-chat.ts";
 
 export type CollectionResult =
@@ -29,9 +29,11 @@ export const parseCollection = (value: unknown): CollectionResult => {
 /**
  * ホストと初期化 (ui/initialize と ui/notifications/initialized) をしてから、ツールの結果を待つ。
  * 初期化をしないと、ホストは App に何も送れず、ChatGPT ではタイムアウトする (#41)。
+ * ホストのテーマは、初期化のあとと、ホストの状態が変わるたびに onTheme に渡す。ホストが渡さなければ undefined (ADR-038)。
  */
 export const connectToHost = async (
   onResult: (result: CollectionResult, chat: ChatBridge | null) => void,
+  onTheme: (theme: McpUiTheme | undefined) => void,
 ) => {
   const app = new App({ name: "Alterneko", version: "0.1.0" });
   // 初期化より前に結果が届いても取りこぼさないよう、connect() の前に登録する
@@ -46,6 +48,10 @@ export const connectToHost = async (
       canContinueInChat(app) ? app : null,
     );
   };
+  // 通知には変わった項目しか入らないので、ext-apps がまとめた getHostContext() から読む
+  const notifyTheme = () => onTheme(app.getHostContext()?.theme);
+  app.addEventListener("hostcontextchanged", notifyTheme);
   await app.connect();
+  notifyTheme();
   return app;
 };
