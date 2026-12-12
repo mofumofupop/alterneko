@@ -17,9 +17,16 @@ import {
   renderError,
   renderGreeting,
 } from "./discovery/view.ts";
-import { fixtureFor } from "./mocks/fixtures.ts";
+import { consoleChatBridge, fixtureFor } from "./mocks/fixtures.ts";
 import { canUseWebGL, createStage, type Stage } from "./scene/stage.ts";
 import type { Spot } from "./scene/world.ts";
+import {
+  continueInChat,
+  singleFlight,
+  toContinuedDiscovery,
+  type ChatBridge,
+  type ContinuedDiscovery,
+} from "./tools/continue-in-chat.ts";
 import {
   connectToHost,
   parseCollection,
@@ -46,6 +53,12 @@ const config = resolveAssetConfig({
   location: window.location,
 });
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+// 一覧を描き直しても、チャットに送るのは同時に 1 件だけにする (updateModelContext は前の文脈を上書きする)
+const sendToChat = singleFlight(
+  (chat: ChatBridge, discovery: ContinuedDiscovery) =>
+    continueInChat(chat, discovery),
+);
 
 let stage: Stage | null = null;
 let actors: Actor[] = [];
@@ -135,7 +148,7 @@ const showStage = (collection: DiscoveryCollection) => {
   }
 };
 
-const show = (result: CollectionResult) => {
+const show = (result: CollectionResult, chat: ChatBridge | null = null) => {
   if (!result.ok) {
     stage?.dispose();
     stage = null;
@@ -146,10 +159,22 @@ const show = (result: CollectionResult) => {
   }
   const { collection } = result;
   renderGreeting(greetingElement, collection.discoveries.length);
+  const labelFor = (presetId: string) =>
+    resolveAppearance(presetId, config).label;
   renderDiscoveries(
     discoveriesElement,
     collection,
-    (presetId) => resolveAppearance(presetId, config).label,
+    labelFor,
+    chat
+      ? (discovery) =>
+          sendToChat(
+            chat,
+            toContinuedDiscovery(
+              discovery,
+              labelFor(discovery.sourceAvatar.appearancePresetId),
+            ),
+          )
+      : undefined,
   );
   showStage(collection);
 };
@@ -164,10 +189,11 @@ reducedMotion.addEventListener("change", () => {
 if (isStandalone) {
   // fixture は開発サーバーで開いたときだけ読む。本番のビルドで出すと、起きていない発見が本物に見える (AGENTS.md)
   if (import.meta.env.DEV) {
+    const params = new URLSearchParams(window.location.search);
     show(
-      parseCollection(
-        fixtureFor(new URLSearchParams(window.location.search).get("fixture")),
-      ),
+      parseCollection(fixtureFor(params.get("fixture"))),
+      // ?chat=mock で「話し続ける」のボタンを出し、ホストに送る中身をコンソールに出す
+      params.get("chat") === "mock" ? consoleChatBridge : null,
     );
   } else {
     // 親のウィンドウがないので、ホストと初期化できない
