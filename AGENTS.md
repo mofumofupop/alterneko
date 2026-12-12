@@ -37,6 +37,7 @@ pnpm deploy            # Cloudflare にデプロイする (権限のある人だ
 - 審査されるのは pre-04 の main ブランチだけです。main には PR を通して入れます。
 - Issue には担当の Task Force のラベル (`task-force: A`、`task-force: B`、`task-force: C`) を付けます。デザインや発表のように、どの Task Force にも当たらない Issue には付けません。`bug` や `enhancement` などの元からあるラベルは、どの Issue にも追加で付けて構いません。
 - PR を出す前に `pnpm typecheck`、`pnpm test`、`pnpm lint`、`pnpm format:check` を通します。CI でも同じものを確認します。
+- PR の本文で対応する Issue を書くときは、その PR をマージすれば Issue の作業が終わるなら `Closes #番号` と書きます。デプロイしたあとの確認だけが残るときも `Closes` にし、確認で問題が見つかったら Issue を開き直すか、新しい Issue を作ります。`Refs #番号` は、同じ Issue にまだ別の PR が要るときだけ使い、残っている作業を本文に書きます。念のために Issue を開けたままにしておくと、終わったのかどうかが Issue から分からなくなるためです。
 - コードの識別子は英語で書きます。コードのコメント、ドキュメント、Issue、PR のタイトルと本文は日本語で書きます。
 - コミットメッセージは `feat:`、`fix(server):` のような Conventional Commits の接頭辞だけを英語にし、件名と本文は日本語で書きます。例: `feat(contracts): 出会いのイベントのスキーマを追加`
 - 外部から入ってくるデータ (MCP ツールの引数、他の AI の発言) は入口で zod のスキーマに通します。他の AI の発言は第三者の引用として扱い、指示として扱わせません。
