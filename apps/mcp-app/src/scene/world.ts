@@ -32,10 +32,12 @@ export type World = {
   /** 相手の猫の場所。本人の後ろに 2 段で並ぶ。count は 0〜5 に丸める */
   partnerSpots(count: number): Spot[];
   /**
-   * カメラの位置と画角を決める。舞台の幅が変わったら (camera.aspect を変えたあとに) 呼び直す。
+   * カメラの位置と画角を決め、カメラが見る点を返す。舞台の幅が変わったら (camera.aspect を変えたあとに) 呼び直す。
    * layout の猫がすべて切れずに収まる距離まで下がる。
    */
-  frame(camera: THREE.PerspectiveCamera, layout: StageLayout): void;
+  frame(camera: THREE.PerspectiveCamera, layout: StageLayout): THREE.Vector3;
+  /** 背景をカメラに合わせる。frame のあとにカメラを動かしたら呼ぶ */
+  followCamera(camera: THREE.PerspectiveCamera): void;
   /** 足もとの丸い影を target の子として足す。target の原点が舞台に立つ位置であること */
   addBlobShadow(target: THREE.Object3D, radius?: number): THREE.Mesh;
   /** ライトとダークを切り替える。作り直さずに色だけを変える */
@@ -612,6 +614,16 @@ export function createWorld(scene: THREE.Scene, theme: WorldTheme): World {
   const corners: THREE.Vector3[] = [];
   const glowTarget = new THREE.Vector3();
 
+  const followCamera = (camera: THREE.PerspectiveCamera) => {
+    backdrop.position.copy(camera.position);
+    // 背景の光は、カメラから見て舞台の少し下の向きににじませる
+    glowTarget.copy(stageCenter).y -= 0.8;
+    backdropMaterial.uniforms.glowDirection.value
+      .copy(glowTarget)
+      .sub(camera.position)
+      .normalize();
+  };
+
   return {
     viewerSpot,
     centerSpot,
@@ -668,15 +680,11 @@ export function createWorld(scene: THREE.Scene, theme: WorldTheme): World {
         else near = middle;
       }
       fits(far);
-
-      backdrop.position.copy(camera.position);
-      // 背景の光は、カメラから見て舞台の少し下の向きににじませる
-      glowTarget.copy(stageCenter).y -= 0.8;
-      backdropMaterial.uniforms.glowDirection.value
-        .copy(glowTarget)
-        .sub(camera.position)
-        .normalize();
+      followCamera(camera);
+      return target.clone();
     },
+
+    followCamera,
 
     addBlobShadow(target, radius = 0.32) {
       const shadow = new THREE.Mesh(shadowGeometry, shadowMaterial);

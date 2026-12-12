@@ -45,6 +45,7 @@
 | [040](040-avatar-palette.md) | 共通モデルの5色を自然言語で選ぶ | Proposed |
 | [041](041-avatar-preview-in-app.md) | 配色のプレビューを `preview_avatar` で App に見せる | Proposed |
 | [042](042-greet-on-open-and-group-photo.md) | カードを開いたら相手の猫が手を振り、猫は集合写真の形に並べる | Proposed |
+| [043](043-camera-controls.md) | 舞台のカメラを、ドラッグで回し、ホイールとピンチで寄せたり引いたりできるようにする | Proposed |
 
 書き方は context.md 13 の案に合わせます。
 
