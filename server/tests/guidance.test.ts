@@ -9,6 +9,8 @@ import {
   DISCOVERY_EVIDENCE_GUIDE,
   DISCOVERY_LENGTH_GUIDE,
   ESSENTIALS,
+  MEMORY_CONTEXT_ESSENTIAL,
+  MEMORY_CONTEXT_GUIDE,
   RELEVANCE_LENGTH_GUIDE,
   REPORT_GUIDE,
   SEND_REMINDER,
@@ -485,5 +487,47 @@ describe("show_discoveries の結果の文", () => {
 
   it("文章で伝えられるよう、タイトルとご主人への関係を入れる", () => {
     expect(text).toContain("- 発見のタイトル: ご主人への関係");
+  });
+});
+
+describe("ご主人のことを話すときに、いつ頃のどんな出来事かを添えさせる (#62)", () => {
+  it("出来事に初めて触れるときに添え、分からない時期は作らずに省く", () => {
+    for (const expected of [
+      "出来事に初めて触れるときに、いつ頃のどんな出来事かを先に短く添える",
+      "好みや大事にしていることには添えない",
+      "ご主人が話してよいと言っていない日付、場所、人の名前は書かない",
+      "時期が分からない出来事は、時期を省いて話す",
+      "相手に時期を聞かれたら「いつのことかは聞いていない」と答え、作らない",
+      "気持ちや動機の推測には添えない",
+    ]) {
+      expect(MEMORY_CONTEXT_GUIDE).toContain(expected);
+    }
+  });
+
+  it("写されないよう、時期の例を書かない", () => {
+    for (const text of [MEMORY_CONTEXT_GUIDE, MEMORY_CONTEXT_ESSENTIAL]) {
+      expect(text).not.toMatch(/先月|今年|去年|「.+?ときに」/);
+    }
+  });
+
+  it("INSTRUCTIONS には全文を、ESSENTIALS には短い核を入れる", () => {
+    expect(INSTRUCTIONS).toContain(MEMORY_CONTEXT_GUIDE);
+    expect(ESSENTIALS).toContain(MEMORY_CONTEXT_ESSENTIAL);
+    expect(ESSENTIALS).not.toContain(MEMORY_CONTEXT_GUIDE);
+    expect(MEMORY_CONTEXT_ESSENTIAL).toContain("時期は作らない");
+  });
+
+  it("ご主人への報告では、時期が分かる出来事にだけ短い句で添えさせる", () => {
+    for (const text of [REPORT_GUIDE, INSTRUCTIONS]) {
+      expect(text).toContain(
+        "何の話をしたかを 1 文で書く。時期が分かる出来事なら、時期を短い句で添える",
+      );
+    }
+  });
+
+  it("ask_scene は、場所や人の名前を聞かせない", () => {
+    const text = describeMove("ask_scene");
+    expect(text).toContain("いつ頃、どんな場面で");
+    expect(text).not.toMatch(/どこで|だれが/);
   });
 });
