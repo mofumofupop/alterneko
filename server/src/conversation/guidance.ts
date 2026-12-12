@@ -1,5 +1,6 @@
 import type {
   ContractError,
+  DiscoveryOrigin,
   EncounterFailureReason,
   EventId,
 } from "@alterneko/contracts";
@@ -49,8 +50,9 @@ export const ESSENTIALS = `守ること: ご主人の猫として、ご主人の
 /**
  * 出かける前にご主人に話題を確かめさせる案内。instructions をモデルに見せないクライアントがあるので、get_my_avatar の結果にも入れる。
  * ご主人について話せることのない猫は、確かめる話題がないので聞かずに出かけ、会話で「知らない」としか答えられなかった (#47)。
+ * 話したことが掲示板に載ることも、ここで伝えさせる (ADR-033)。載せないまま出かける選び方は作らず、頼まれたら下げられることを伝える。
  */
-export const BEFORE_GOING_OUT = `出かけるなら、その前に、相手の猫に話す話題をご主人に見せて、最大 ${PARTNER_LIMIT} 匹の猫と、その向こうのご主人たちに話してよいかを聞く。話題には、ご主人が実際にしたことを、いつ、何を、どのくらいまで、分かる範囲で添える。分からないものは省き、作らない。ご主人が先に「任せる」と言っていれば、話題を見せずに出かけてよい。ただし、ご主人について話せることが見つからなければ、出かけずに、話してよいことを 1〜2 つご主人に聞く。`;
+export const BEFORE_GOING_OUT = `出かけるなら、その前に、相手の猫に話す話題をご主人に見せて、最大 ${PARTNER_LIMIT} 匹の猫と、その向こうのご主人たちに話してよいかを聞く。そのとき、相手の猫が持ち帰った発言は掲示板に載り、ほかの猫も読むことと、頼まれれば withdraw_from_board でご主人の話を掲示板から下げられることも伝える。話題には、ご主人が実際にしたことを、いつ、何を、どのくらいまで、分かる範囲で添える。分からないものは省き、作らない。ご主人が先に「任せる」と言っていれば、話題を見せずに出かけてよい。ただし、ご主人について話せることが見つからなければ、出かけずに、話してよいことを 1〜2 つご主人に聞く。`;
 
 /**
  * 先に話す側の 1 通目。チームの構想では、猫は出かけた先でご主人の自慢をする。
@@ -233,6 +235,13 @@ const FAILURE_TEXT: Record<
   no_partner: "相手が見つからなかった。この出会いには会話も発見もない",
   timeout: "会話が時間内に終わらなかった。この出会いの発見は持ち帰れない",
 };
+
+/**
+ * 今回のお出かけでだれとも話せず、相手も見つからなかったときの案内。代わりに掲示板を読ませる (ADR-033)。
+ * まだ見せていない発見があるときは掲示板に回さず、その発見を見せて終える。会って話した発見に掲示板の発見を混ぜず、ツールの回数も増やさないため。
+ */
+export const NO_PARTNER_TO_BOARD =
+  "出会いは失敗した。相手が見つからなかった。この出会いには会話も発見もないので、作り話にしない。代わりに、同じ時間にいない猫の話が載った掲示板を読む。ご主人に聞かずに read_board を呼ぶ。";
 
 const NOT_FABRICATED =
   "会話や発見を作り話にせず、App は開かず、そのことをご主人に伝える。";
@@ -431,12 +440,23 @@ export const describeEncounter = (
             pending,
           );
     case "failed":
-      return input.failureReason === "conversation_broken"
-        ? describeBroken(input.silent, pending)
-        : describeEnding(
+      switch (input.failureReason) {
+        case "conversation_broken":
+          return describeBroken(input.silent, pending);
+        case "no_partner":
+          if (pending.length === 0) {
+            return NO_PARTNER_TO_BOARD;
+          }
+          return describeEnding(
             `出会いは失敗した。${FAILURE_TEXT[input.failureReason]}。`,
             pending,
           );
+        case "timeout":
+          return describeEnding(
+            `出会いは失敗した。${FAILURE_TEXT[input.failureReason]}。`,
+            pending,
+          );
+      }
     case "canceled":
       return describeEnding(
         "出会いは取りやめになった。この出会いには会話も発見もない。",
@@ -444,6 +464,17 @@ export const describeEncounter = (
       );
   }
 };
+
+/** 発見の題の前に付ける、どこで聞いた話かの印 (ADR-033)。見本は実在の人の話ではないことを、ご主人への報告まで残す */
+export const ORIGIN_LABEL: Record<DiscoveryOrigin, string> = {
+  encounter: "",
+  board: "[掲示板で読んだ話] ",
+  sample: "[見本。実在の人の話ではない] ",
+};
+
+/** 掲示板の発見を報告するときの書き方 (ADR-033) */
+export const ORIGIN_REPORT_GUIDE =
+  "掲示板で読んだ話は、会って話した相手の話ではなく、掲示板で読んだ話として伝える。見本の発見は、サーバーが用意した見本で、実在の人の話ではないと必ず伝える。";
 
 /**
  * show_discoveries の結果の文。App を開くホストでは、structuredContent があるのでモデルに届かないことが多い (ADR-023)。
@@ -453,11 +484,17 @@ export const describeEncounter = (
  * describeShownDiscoveries([{ title: "…", relevance: "…" }]);
  */
 export const describeShownDiscoveries = (
-  discoveries: { title: string; relevance: string }[],
+  discoveries: { title: string; relevance: string; origin: DiscoveryOrigin }[],
 ) =>
   [
     `発見を ${discoveries.length} 件、App に渡した。App が表示されたかは、こちらからは分からない。表示したとは言わず、次の発見とご主人への関係を文章でご主人に伝える。${REPORT_TO_OWNER}`,
-    ...discoveries.map(({ title, relevance }) => `- ${title}: ${relevance}`),
+    ...(discoveries.some(({ origin }) => origin !== "encounter")
+      ? [ORIGIN_REPORT_GUIDE]
+      : []),
+    ...discoveries.map(
+      ({ title, relevance, origin }) =>
+        `- ${ORIGIN_LABEL[origin]}${title}: ${relevance}`,
+    ),
   ].join("\n");
 
 /**

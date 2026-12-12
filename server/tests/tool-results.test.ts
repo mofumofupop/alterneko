@@ -1,3 +1,4 @@
+import { registerBoardTools } from "../src/board/board-tools.ts";
 import { OwnerIdSchema } from "@alterneko/contracts";
 import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
@@ -72,6 +73,7 @@ const rpc = async (
       registerAvatarTools(server, context);
       registerEncounterTools(server, context);
       registerDiscoveryTools(server, context);
+      registerBoardTools(server, context);
       registerConnectionTools(server, context);
       return server;
     },
@@ -452,6 +454,8 @@ describe("出会いのツールは、相手を待ってから返す", () => {
       status: "failed",
       failureReason: "no_partner",
     });
+    // 先に持ち帰った発見があるときは、掲示板に回さずにすぐ見せさせる (ADR-033)。
+    expect(next.guidance).not.toContain("read_board");
     const discoveryId = /^(disc_[^:]+): 雨の日も朝に走る人$/m.exec(
       next.guidance,
     )![1];
@@ -532,5 +536,124 @@ describe("出会いのツールは、相手を待ってから返す", () => {
       encounterId: "enc_ongoing",
       status: "active",
     });
+  });
+});
+
+describe("掲示板のツール (ADR-033)", () => {
+  const did =
+    "去年の春から、出勤前の 15 分だけ毎日コードを書き、半年でアプリを 1 本出した。";
+  const callRaw = async (
+    db: D1Database,
+    ownerId: string,
+    name: string,
+    args: Record<string, unknown>,
+  ) =>
+    (await rpc(db, ownerId, "tools/call", {
+      name,
+      arguments: args,
+    })) as ToolResult;
+
+  it.each([
+    { name: "したことが短すぎる", args: { did: "毎朝走った。" } },
+    { name: "したことが長すぎる", args: { did: "あ".repeat(201) } },
+    {
+      name: "理由とその後が長すぎる",
+      args: { did, aftermath: "あ".repeat(201) },
+    },
+    {
+      name: "電話番号が入っている",
+      args: { did: `${did}連絡は 090-1234-5678 まで。` },
+    },
+  ])("$name 貼り紙は貼れない", async ({ args }) => {
+    const { db } = setup();
+    const result = await callRaw(db, "own_tama", "post_to_board", args);
+    expect(result.isError).toBe(true);
+  });
+
+  it("相手が見つからなかった出会いがなければ、貼り紙は not_found で断る", async () => {
+    const { db } = setup();
+    const result = await callRaw(db, "own_tama", "post_to_board", { did });
+    expect(result.isError).toBe(true);
+    expect(result.content[0]!.text).toContain("not_found");
+  });
+
+  it("相手のいない猫が読んで持ち帰り、貼り、出会いの発見と同じように見せられる", async () => {
+    const { db, callTool } = setup();
+    // だれとも話していない猫は、相手が見つからなければ掲示板を読む
+    const findNoPartner = async (ownerId: string) => {
+      const started = await settle(callTool(ownerId, "start_encounter"));
+      const { encounterId } = started.value as { encounterId: string };
+      let failed = started;
+      while ((failed.value as { status: string }).status === "waiting") {
+        failed = await settle(
+          callTool(ownerId, "get_encounter", { encounterId }),
+        );
+      }
+      expect(failed.value).toMatchObject({ failureReason: "no_partner" });
+      expect(failed.guidance.split("\n").at(-1)).toContain("read_board を呼ぶ");
+    };
+    await findNoPartner("own_tama");
+    await callTool("own_tama", "post_to_board", { did, aftermath: "" });
+    await findNoPartner("own_mike");
+
+    const board = await callTool("own_mike", "read_board");
+    const [post] = (
+      board.value as { entries: { evidenceId: string; kind: string }[] }
+    ).entries.filter(({ kind }) => kind === "post");
+    // 貼り紙の文は引用の中だけに出し、JSON には入れない。書いた猫がだれかも返さない。
+    expect(board.guidance).toContain(`> したこと: ${did}`);
+    expect(JSON.stringify(board.value)).not.toContain("15 分");
+    expect(board.guidance).not.toMatch(/own_|av_|名無しの猫/);
+    expect(board.guidance).toContain("take_from_board");
+
+    const taken = await callTool("own_mike", "take_from_board", {
+      evidenceId: post!.evidenceId,
+      title: "朝の 15 分で半年に 1 本",
+      summary:
+        "相手のご主人は「出勤前の 15 分だけ毎日コードを書き」、半年でアプリを出した。",
+    });
+    const { discoveryId } = taken.value as { discoveryId: string };
+    expect(taken.guidance).toContain("post_to_board");
+
+    const posted = await callTool("own_mike", "post_to_board", {
+      did: "今年の夏から、週に 2 回、近所の川沿いを 5 キロ走るのを続けている。",
+    });
+    expect(posted.guidance).toContain(discoveryId);
+    expect(posted.guidance).toContain("[掲示板で読んだ話]");
+    expect(posted.guidance).toContain("show_discoveries に渡す");
+
+    const shown = await callRaw(db, "own_mike", "show_discoveries", {
+      items: [{ discoveryId, relevance: "朝の短い時間の使い方が近い" }],
+    });
+    expect(shown.structuredContent).toMatchObject({
+      discoveries: [
+        {
+          id: discoveryId,
+          origin: "board",
+          sourceAvatar: { displayName: "名無しの猫" },
+        },
+      ],
+    });
+    expect(shown.content[0]!.text).toContain("掲示板で読んだ話として伝える");
+
+    const withdrawn = await callTool("own_tama", "withdraw_from_board");
+    expect(withdrawn.guidance).toContain("掲示板から下げた");
+    const again = await callTool("own_mike", "read_board");
+    expect(
+      (again.value as { entries: { kind: string }[] }).entries.map(
+        ({ kind }) => kind,
+      ),
+    ).not.toContain("post");
+  });
+
+  it("持ち帰れない evidenceId は not_found で断る", async () => {
+    const { db } = setup();
+    const result = await callRaw(db, "own_mike", "take_from_board", {
+      evidenceId: "post_unknown",
+      title: "題",
+      summary: "要約",
+    });
+    expect(result.isError).toBe(true);
+    expect(result.content[0]!.text).toContain("not_found");
   });
 });

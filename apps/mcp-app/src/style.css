@@ -197,6 +197,14 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* 掲示板の発見の印。デザインはまだないので、詳細の送り主の行 (.detail-sender) と同じ大きさと色にしている (ADR-033) */
+.row-origin {
+  margin-inline-start: 8px;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
 .quoted {
   display: flex;
   gap: 8px;

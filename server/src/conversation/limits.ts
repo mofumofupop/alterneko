@@ -26,6 +26,21 @@ export const PARTNER_LIMIT = 5;
  */
 export const OUTING_WINDOW_HOURS = 24;
 
+/** read_board が一度に返す文の数 (ADR-033) */
+export const BOARD_READ_COUNT = 3;
+
+/** 掲示板の文は、載ってからこの日数たつと腐り、掲示板に出さず、持ち帰らせない (ADR-033 の仮の数字) */
+export const BOARD_ROT_DAYS = 7;
+
+/** 掲示板の文は、この数の猫に持ち帰られると腐る。同じ猫は同じ文から 1 回しか持ち帰れない (ADR-033 の仮の数字) */
+export const BOARD_ROT_TAKERS = 3;
+
+/** 貼り紙の「したこと」の文字数 (ADR-033)。前後の空白は数えない */
+export const BOARD_POST_DID_LENGTH = { min: 30, max: 200 } as const;
+
+/** 貼り紙の「理由とその後」の文字数の上限 (ADR-033)。知らなければ空ける */
+export const BOARD_POST_AFTERMATH_MAX_LENGTH = 200;
+
 /**
  * get_encounter が、相手を探しているあいだと相手の番のあいだ、状態が変わるのをサーバーで待つ最長の秒数 (ADR-027)。
  * ChatGPT と Claude Code は、ツールの呼び出しを 60 秒ほどで打ち切ると報告されているので、それより十分短くする。

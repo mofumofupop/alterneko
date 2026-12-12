@@ -263,8 +263,9 @@ export const startEncounter = async (db: D1Database, avatarId: AvatarId) => {
       .bind(),
     db
       .prepare(
-        `INSERT INTO encounters (encounter_id, status, started_at, first_speaker_seat)
-        SELECT ?, 'waiting', ?, ? WHERE NOT ${VIEWER_IS_ONGOING}`,
+        // これから作る出会いは、出かける前にご主人へ伝えてあるので、掲示板に載せる (ADR-033)。
+        `INSERT INTO encounters (encounter_id, status, started_at, first_speaker_seat, on_board)
+        SELECT ?, 'waiting', ?, ?, 1 WHERE NOT ${VIEWER_IS_ONGOING}`,
       )
       .bind(newEncounterId, nowIso, FIRST_SPEAKER_SEAT, avatarId),
     db

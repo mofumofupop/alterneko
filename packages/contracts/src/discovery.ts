@@ -30,3 +30,22 @@ export const DiscoverySchema = z.strictObject({
   createdAt: TimestampSchema,
 });
 export type Discovery = z.infer<typeof DiscoverySchema>;
+
+/**
+ * 発見をどこで聞いたか (ADR-033)。encounter は出会った相手の発言、board は掲示板に載った発言か貼り紙、
+ * sample はサーバーが用意した見本で、実在の人の話ではない。
+ */
+export const DiscoveryOriginSchema = z.enum(["encounter", "board", "sample"]);
+export type DiscoveryOrigin = z.infer<typeof DiscoveryOriginSchema>;
+
+/** 掲示板から持ち帰った発見 (ADR-033)。出会ってはいないので encounterId はなく、根拠は発言、貼り紙、見本のどれか */
+export const BoardDiscoverySchema = z.strictObject({
+  id: DiscoveryIdSchema,
+  /** だれに持ち帰るか */
+  forAvatarId: AvatarIdSchema,
+  title: DiscoverySchema.shape.title,
+  summary: DiscoverySchema.shape.summary,
+  origin: DiscoveryOriginSchema.exclude(["encounter"]),
+  createdAt: TimestampSchema,
+});
+export type BoardDiscovery = z.infer<typeof BoardDiscoverySchema>;

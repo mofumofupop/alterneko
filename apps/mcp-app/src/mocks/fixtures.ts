@@ -1,11 +1,12 @@
 import single from "@alterneko/contracts/fixtures/discovery-collection-single.json";
 import two from "@alterneko/contracts/fixtures/discovery-collection.json";
 import five from "@alterneko/contracts/fixtures/discovery-collection-five.json";
+import board from "@alterneko/contracts/fixtures/discovery-collection-board.json";
 import type { ChatBridge } from "../tools/continue-in-chat.ts";
 
 /**
  * ホストの外で開いたときだけ使う、contracts の fixture。
- * `?fixture=single|two|five|invalid|unknown-preset` で切り替える。省くと single。
+ * `?fixture=single|two|five|board|invalid|unknown-preset` で切り替える。省くと single。
  * ホストの中ではここを読まない。
  */
 export const fixtureFor = (name: string | null): unknown => {
@@ -14,6 +15,8 @@ export const fixtureFor = (name: string | null): unknown => {
       return two;
     case "five":
       return five;
+    case "board":
+      return board;
     case "invalid":
       return { discoveries: "スキーマに合わない入力" };
     case "unknown-preset":

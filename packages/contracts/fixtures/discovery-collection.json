@@ -9,6 +9,7 @@
         "title": "衣装のシルエット設計",
         "summary": "服飾の、シルエットから決める考え方を 3D の衣装づくりに応用できるかもしれない"
       },
+      "origin": "encounter",
       "sourceAvatar": {
         "avatarId": "av_shiro",
         "displayName": "しろ",
@@ -24,6 +25,7 @@
         "title": "締め切りから逆算した作業の分け方",
         "summary": "発表の日から逆に、1 日ごとに見せられるものを決めて作業を分けている"
       },
+      "origin": "encounter",
       "sourceAvatar": {
         "avatarId": "av_yuki",
         "displayName": "ゆき",
