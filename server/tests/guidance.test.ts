@@ -16,6 +16,7 @@ import {
   WHEN_UNKNOWN,
   describeDiscoveries,
   describeShownDiscoveries,
+  describeLeftover,
   describeSubmitted,
   describeEncounter,
   DISCOVERY_EVIDENCE_GUIDE,
@@ -950,4 +951,29 @@ describe("最大 5 人と続けて話す案内 (ADR-034)", () => {
       expect(text).not.toContain("start_encounter");
     },
   );
+
+  // 1 匹に話すつもりの許可で、5 人に届いていた (PR #85 のレビュー)。
+  it("出かける前に、話す相手の最大の人数も伝えて許可を聞かせる", () => {
+    for (const text of [BEFORE_GOING_OUT, INSTRUCTIONS]) {
+      expect(text).toContain(
+        `最大 ${PARTNER_LIMIT} 匹の猫と、その向こうのご主人たちに話してよいかを聞く`,
+      );
+    }
+  });
+
+  it("見せていない発見が残っていれば、先に見せるか続けて出かけるかをご主人に聞かせる", () => {
+    expect(describeLeftover([])).toBeUndefined();
+    const some = describeLeftover(pendingOf(3));
+    expect(some).toContain("3 件ある");
+    expect(some).toContain("続けて出かけるかをご主人に聞く");
+    expect(some).toContain(`あと ${PARTNER_LIMIT - 3} 人`);
+    const full = describeLeftover(pendingOf(PARTNER_LIMIT));
+    expect(full).not.toContain("続けて出かける");
+    expect(full).toContain("show_discoveries");
+    expect(INSTRUCTIONS).toContain("見せていない発見があると書いてあれば");
+  });
+
+  it("INSTRUCTIONS でも、取りやめた出会いから発見を作らせない", () => {
+    expect(INSTRUCTIONS).toContain("取りやめた出会いには、発見がない");
+  });
 });

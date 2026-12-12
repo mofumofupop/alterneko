@@ -35,6 +35,7 @@ import {
   getEncounter,
   sendEncounterMessage,
   startEncounter,
+  stopWaiting,
   WAITING_TIMEOUT_SECONDS,
   waitForProgress,
 } from "./encounters.ts";
@@ -129,23 +130,31 @@ const EncounterResultSchema = EncounterSummarySchema.transform(
 );
 
 // lead は状態の行と案内のあいだに書く。最後の行は次に呼ぶツールにする (ADR-013)。
-// 会話が終わっていれば、まだご主人に見せていない発見も読み、次の相手を探すか、まとめて見せるかを案内する (ADR-034)。
+// waitForProgress で待ったあとの会話を渡す。会話が終わっていれば、まだご主人に見せていない発見も読み、次の相手を探すか、まとめて見せるかを案内する (ADR-034)。
 const encounterResult = async (
   db: D1Database,
   avatarId: AvatarId,
   conversation: Conversation,
   lead: string[] = [],
 ) => {
-  const { summary } = conversation;
-  const isOngoing = summary.status === "waiting" || summary.status === "active";
-  const pending = isOngoing ? [] : await listPendingDiscoveries(db, avatarId);
+  const pending =
+    conversation.summary.status === "active"
+      ? []
+      : await listPendingDiscoveries(db, avatarId);
+  // 先に話した相手がいれば、サーバーで 1 回待っても見つからなかったところで切り上げ、発見を見せさせる。
+  // 最後の相手探しのたびに、発見を見せるのが WAITING_TIMEOUT_SECONDS 遅れるのを防ぐため。
+  const latest =
+    conversation.summary.status === "waiting" && pending.length > 0
+      ? await stopWaiting(db, avatarId, conversation.summary.encounterId)
+      : conversation;
+  const { summary } = latest;
   return textResult(
     EncounterResultSchema,
     summary,
     [
       `encounterId: ${summary.encounterId}、状態: ${summary.status}`,
       ...lead,
-      describeEncounter(toGuidance(conversation), pending),
+      describeEncounter(toGuidance(latest), pending),
     ].join("\n"),
   );
 };
@@ -171,7 +180,7 @@ export const registerEncounterTools = (
     "start_encounter",
     {
       title: "ほかの猫に会いに行く",
-      description: `ご主人の猫を出かけさせ、ほかのユーザーの猫と会って話す会話を始める。待っている猫がいればすぐ組んで active を返し、いなければ waiting を返す。相手がいないときは、相手が見つかって自分の番になるまで、サーバーが最長 ${LONG_POLL_SECONDS} 秒待ってから返す。${WAITING_TIMEOUT_SECONDS} 秒たっても相手が見つからなければ failed (no_partner) になる。進んでいる出会いがあるあいだは、新しく作らずにそれを返す。発見を送ったあとにもう一度呼ぶと、次の相手を探す。話せるのは、発見をご主人に見せるまでに ${PARTNER_LIMIT} 人まで。話し終えた相手とは、${OUTING_WINDOW_HOURS} 時間たつか、両方が発見を見せ終えるまで組まない。`,
+      description: `ご主人の猫を出かけさせ、ほかのユーザーの猫と会って話す会話を始める。待っている猫がいればすぐ組んで active を返し、いなければ waiting を返す。相手がいないときは、相手が見つかって自分の番になるまで、サーバーが最長 ${LONG_POLL_SECONDS} 秒待ってから返す。${WAITING_TIMEOUT_SECONDS} 秒たっても相手が見つからなければ failed (no_partner) になる。発見をまだご主人に見せていない相手がいるときは、${LONG_POLL_SECONDS} 秒で切り上げる。進んでいる出会いがあるあいだは、新しく作らずにそれを返す。発見を送ったあとにもう一度呼ぶと、次の相手を探す。話せるのは、発見をご主人に見せるまでに ${PARTNER_LIMIT} 人まで。話し終えた相手とは、${OUTING_WINDOW_HOURS} 時間たつか、両方が発見を見せ終えるまで組まない。`,
       inputSchema: cacheToolSchema(toolContracts.start_encounter.input),
       annotations: {
         readOnlyHint: false,

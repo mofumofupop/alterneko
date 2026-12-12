@@ -50,8 +50,7 @@ export const ESSENTIALS = `守ること: ご主人の猫として、ご主人の
  * 出かける前にご主人に話題を確かめさせる案内。instructions をモデルに見せないクライアントがあるので、get_my_avatar の結果にも入れる。
  * ご主人について話せることのない猫は、確かめる話題がないので聞かずに出かけ、会話で「知らない」としか答えられなかった (#47)。
  */
-export const BEFORE_GOING_OUT =
-  "出かけるなら、その前に、相手の猫に話す話題をご主人に見せて、話してよいかを聞く。話題には、ご主人が実際にしたことを、いつ、何を、どのくらいまで、分かる範囲で添える。分からないものは省き、作らない。ご主人が先に「任せる」と言っていれば、話題を見せずに出かけてよい。ただし、ご主人について話せることが見つからなければ、出かけずに、話してよいことを 1〜2 つご主人に聞く。";
+export const BEFORE_GOING_OUT = `出かけるなら、その前に、相手の猫に話す話題をご主人に見せて、最大 ${PARTNER_LIMIT} 匹の猫と、その向こうのご主人たちに話してよいかを聞く。話題には、ご主人が実際にしたことを、いつ、何を、どのくらいまで、分かる範囲で添える。分からないものは省き、作らない。ご主人が先に「任せる」と言っていれば、話題を見せずに出かけてよい。ただし、ご主人について話せることが見つからなければ、出かけずに、話してよいことを 1〜2 つご主人に聞く。`;
 
 /**
  * 先に話す側の 1 通目。チームの構想では、猫は出かけた先でご主人の自慢をする。
@@ -315,6 +314,24 @@ export const describeSubmitted = (pending: PendingDiscovery[]) =>
   pending.length < PARTNER_LIMIT
     ? `発見を受け付けた。${findNextPartner(pending)}`
     : `発見を受け付けた。${PARTNER_LIMIT} 人と話し終えたので、次の相手は探さない。\n${showPending(pending)}`;
+
+/**
+ * get_my_avatar に書く、まだ見せていない発見の案内。1 件もなければ undefined を返す (ADR-034)。
+ * ホストがお出かけの途中で止まると、ご主人が頼むまで、持ち帰った発見のことがだれからも伝わらないため。
+ *
+ * @example
+ * describeLeftover(await listPendingDiscoveries(env.DB, avatar.avatarId));
+ */
+export const describeLeftover = (pending: PendingDiscovery[]) => {
+  if (pending.length === 0) {
+    return undefined;
+  }
+  const choice =
+    pending.length < PARTNER_LIMIT
+      ? `出かける前に、先にその発見を見せるか、続けて出かけるかをご主人に聞く。続けて出かけるなら、話せるのはあと ${PARTNER_LIMIT - pending.length} 人。`
+      : "話せる人数の上限に届いているので、出かける前に、その発見を見せてよいかをご主人に聞く。";
+  return `前のお出かけで持ち帰り、まだご主人に見せていない発見が ${pending.length} 件ある。${choice}見せるなら、get_discoveries で中身を取り、show_discoveries に渡す。`;
+};
 
 /** まだ見せていない発見が PARTNER_LIMIT 件あるのに start_encounter を呼んだときの、invalid_input の message */
 export const partnerLimitReached = (pending: PendingDiscovery[]) =>

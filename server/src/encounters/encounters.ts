@@ -413,6 +413,32 @@ export const waitForProgress = async (
 };
 
 /**
+ * 相手を探すのを、WAITING_TIMEOUT_SECONDS を待たずに切り上げ、failed (no_partner) にする (ADR-034)。
+ * 切り上げる直前に相手と組めていたら何も変えず、その会話を返す。
+ *
+ * @example
+ * const conversation = await stopWaiting(env.DB, avatar.avatarId, encounterId);
+ */
+export const stopWaiting = async (
+  db: D1Database,
+  avatarId: AvatarId,
+  encounterId: EncounterId,
+) => {
+  const now = new Date();
+  await db
+    .prepare(
+      `UPDATE encounters SET status = 'failed', failure_reason = 'no_partner', ended_at = ?
+      WHERE encounter_id = ? AND status = 'waiting' AND EXISTS (
+        SELECT 1 FROM encounter_participants AS p
+        WHERE p.encounter_id = encounters.encounter_id AND p.avatar_id = ?
+      )`,
+    )
+    .bind(now.toISOString(), encounterId, avatarId)
+    .run();
+  return readExisting(db, encounterId, avatarId, now);
+};
+
+/**
  * 閲覧者の番の発言を 1 通保存する。sequence と createdAt はサーバーが付け、操作は sequence から決める (ADR-009)。
  * 最後の 1 通 (MESSAGE_LIMIT 通目) か、end が true の発言で出会いを completed にする。1 通目の end は無視する。
  * EARLY_END_FROM_SEQUENCE 通目より前の end は、endReason が unsafe でなければ invalid_input にする (ADR-027)。

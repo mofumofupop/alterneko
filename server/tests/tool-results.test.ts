@@ -16,6 +16,7 @@ import {
 } from "../src/conversation/limits.ts";
 import { registerDiscoveryTools } from "../src/discoveries/discovery-tools.ts";
 import { registerEncounterTools } from "../src/encounters/encounter-tools.ts";
+import { WAITING_TIMEOUT_SECONDS } from "../src/encounters/encounters.ts";
 import { registerAvatarTools } from "../src/identity/avatar-tools.ts";
 import { registerConnectionTools } from "../src/identity/connection-tools.ts";
 import { grantUserId } from "../src/identity/grants.ts";
@@ -190,6 +191,7 @@ describe("ツールの結果の返し方", () => {
       revision: 0,
     });
     expect(result.guidance).toContain("表示名がまだ決まっていない");
+    expect(result.guidance).not.toContain("まだご主人に見せていない発見");
   });
 
   // instructions をモデルに見せないクライアントでも、出かける前にご主人に話題を確かめさせる (#47)。
@@ -398,7 +400,7 @@ describe("出会いのツールは、相手を待ってから返す", () => {
 
   // 2 人目が見つからないと「App は開かず」と案内し、1 人目から持ち帰った発見を見せずに終わっていた (#84)。
   it("発見を送ると次の相手を探させ、相手が見つからなければ、持ち帰った発見を見せさせる", async () => {
-    const { db, callTool, encounterId, mikeSendsFirst } = await pair();
+    const { db, sqlite, callTool, encounterId, mikeSendsFirst } = await pair();
     await mikeSendsFirst();
     await callTool("own_tama", "send_encounter_message", {
       encounterId,
@@ -424,19 +426,27 @@ describe("出会いのツールは、相手を待ってから返す", () => {
     expect(submitted.guidance).toContain("start_encounter");
     expect(submitted.guidance).not.toContain(SHOW_DISCOVERIES);
 
-    let next = await settle(callTool("own_mike", "start_encounter"));
+    // ホストがここで止まっても、次に呼ばれたときに、残った発見のことをご主人に伝えられる。
+    const avatar = await callTool("own_mike", "get_my_avatar");
+    expect(avatar.guidance).toContain(
+      "まだご主人に見せていない発見が 1 件ある",
+    );
+
+    // 先に話した相手がいるので、WAITING_TIMEOUT_SECONDS を待たず、1 回の呼び出しで切り上げる。
+    const startedAt = Date.now();
+    const searching = callTool("own_mike", "start_encounter");
+    await waitInRealTime(
+      () =>
+        sqlite
+          .prepare("SELECT 1 FROM encounters WHERE status = 'waiting'")
+          .get() !== undefined,
+    );
     // 探している途中でご主人に「帰っておいで」と頼まれたときに、見せる発見が分かる。
     const listed = await callTool("own_mike", "get_discoveries");
     expect(listed.guidance).toContain("帰るよう頼まれたなら");
     expect(listed.guidance).toContain(SHOW_DISCOVERIES);
-    expect(next.guidance).not.toContain(SHOW_DISCOVERIES);
-    while (next.value.status === "waiting") {
-      next = await settle(
-        callTool("own_mike", "get_encounter", {
-          encounterId: next.value.encounterId,
-        }),
-      );
-    }
+    const next = await settle(searching);
+    expect(Date.now() - startedAt).toBeLessThan(WAITING_TIMEOUT_SECONDS * 1000);
 
     expect(next.value).toMatchObject({
       status: "failed",

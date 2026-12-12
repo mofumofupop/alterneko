@@ -15,6 +15,7 @@ import {
   getEncounter,
   sendEncounterMessage,
   startEncounter,
+  stopWaiting,
   WAITING_TIMEOUT_SECONDS,
 } from "../src/encounters/encounters.ts";
 import { getOrCreateAvatar } from "../src/identity/avatars.ts";
@@ -344,5 +345,31 @@ describe("findOngoingEncounter", () => {
     advanceSeconds(WAITING_TIMEOUT_SECONDS);
 
     expect(await findOngoingEncounter(db, mike)).toBeNull();
+  });
+});
+
+describe("stopWaiting", () => {
+  it("相手を探している出会いを no_partner で終える", async () => {
+    const { db, createAvatar } = setup();
+    const mike = await createAvatar("mike");
+    const { summary } = await startEncounter(db, mike);
+
+    const stopped = await stopWaiting(db, mike, summary.encounterId);
+
+    expect(stopped.summary).toMatchObject({
+      status: "failed",
+      failureReason: "no_partner",
+    });
+  });
+
+  it("切り上げる直前に相手と組めていたら、会話を続ける", async () => {
+    const { db, createAvatar } = setup();
+    const mike = await createAvatar("mike");
+    const { summary } = await startEncounter(db, mike);
+    await startEncounter(db, await createAvatar("tama"));
+
+    const stopped = await stopWaiting(db, mike, summary.encounterId);
+
+    expect(stopped.summary.status).toBe("active");
   });
 });
