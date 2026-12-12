@@ -1,7 +1,7 @@
 /*
  * 色は Figma「UI 決定版」の変数「UI 現状」に合わせ、名前は変数の / を - にする。
  * /authorize (server/src/identity/authorize.ts) と同じ値にそろえる。
- * モックのチャットの地 (page/*)、3D の仮の絵 (stage/floor、stage/cat-*)、ロゴの SVG が持つ色 (logo/*) は入れない。
+ * モックのチャットの地 (page/*)、3D の仮の絵 (stage/floor、stage/cat-*) は入れない。
  * テーマは theme.ts が決め、<html> の data-theme で切り替える (ADR-038)。
  */
 :root {
@@ -25,9 +25,8 @@
   --button-secondary-bg: #f3fafa;
   --button-secondary-text: #07333f;
   --button-secondary-border: #07333f;
-  /* ヘッダーのロゴ。背景の画像として使う */
-  --brand-symbol: url("../../../assets/brand/alterneko-symbol-light.svg");
-  --brand-wordmark: url("../../../assets/brand/alterneko-wordmark-light.svg");
+  --logo-ink: #07333f;
+  --logo-main: #01dfca;
 }
 
 :root[data-theme="dark"] {
@@ -51,8 +50,8 @@
   --button-secondary-bg: #517079;
   --button-secondary-text: #f3fafa;
   --button-secondary-border: transparent;
-  --brand-symbol: url("../../../assets/brand/alterneko-symbol-dark.svg");
-  --brand-wordmark: url("../../../assets/brand/alterneko-wordmark-dark.svg");
+  --logo-ink: #f3fafa;
+  --logo-main: #01dfca;
 }
 
 :root {

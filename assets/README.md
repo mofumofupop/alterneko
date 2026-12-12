@@ -8,7 +8,7 @@
 | `avatars/motions/` | 猫の動きの `.vrma` (VRM Animation)。自前で作ったものだけを入れる |
 | `avatars/scripts/` | 検証用の VRM と VRMA を作る Blender のスクリプト |
 | `avatars/source/` | 編集元の `.vroid`。コミットしない |
-| `brand/` | ロゴなど、作品の見た目に関わる素材。`alterneko-icon.png` は server が `/icon.png` と `/favicon.ico` で配り、MCP サーバーのアイコンになる ([ADR-028](../docs/decisions/028-server-icon-and-title.md))。`alterneko-symbol-*.svg` と `alterneko-wordmark-*.svg` は Figma「Alterneko-Systems」の App ヘッダーから書き出したロゴのライト版とダーク版で、server が `/brand/` の下で配り、ログインの画面 (`/authorize`) のヘッダーで使う。App は `style.css` の `--brand-symbol` と `--brand-wordmark` から、ビルドのときに HTML に埋め込む ([ADR-038](../docs/decisions/038-app-theme-from-host.md)) |
+| `brand/` | ロゴなど、作品の見た目に関わる素材。`alterneko-icon.png` は server が `/icon.png` と `/favicon.ico` で配り、MCP サーバーのアイコンになる ([ADR-028](../docs/decisions/028-server-icon-and-title.md))。`alterneko-symbol-*.svg` と `alterneko-wordmark-*.svg` は Figma「Alterneko-Systems」の App ヘッダーから書き出したロゴのライト版とダーク版で、server が `/brand/` の下で配り、ログインの画面 (`/authorize`) のヘッダーで使う |
 
 ## アバター
 

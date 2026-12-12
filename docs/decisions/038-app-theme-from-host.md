@@ -10,7 +10,7 @@
   - 色は `apps/mcp-app/src/style.css` の CSS 変数で持つ。名前は Figma の変数の `/` を `-` にしたもので、`/authorize` の画面とそろえる。ホストが渡す色は使わない
   - テーマは、ホストの `hostContext.theme`、端末の `prefers-color-scheme` の順に、最初に決まったものを使う。開発サーバーを直接開いたときだけ、`?theme=` を最優先にする
   - ホストの通知 (`ui/notifications/host-context-changed`) か端末の設定が変わったら、`<html>` の `data-theme` と `color-scheme`、3D の舞台を切り替える。舞台は作り直さず、`world.setTheme()` で色だけを変える
-  - ロゴはライト用とダーク用の SVG を CSS 変数 `--brand-symbol` と `--brand-wordmark` に入れ、App の HTML に埋め込む
+  - ロゴはライト版の SVG だけを App の HTML に埋め込み、塗りを CSS 変数 `--logo-ink` と `--logo-main` で差し替える。変数はここで持ち、ロゴを置くのは #102 でする
 - 理由: ホストと端末の設定は違うことがあるので、App を囲むホストの画面に合わせるには `hostContext.theme` を先に見る必要がある。色までホストに合わせると、ホストごとに見た目が変わり、3D の舞台や `/authorize` の画面とそろわない。舞台を作り直すと、VRM を読み直し、モーションも最初に戻ってしまう
-- 代償: 同じ色を App と `/authorize` の 2 か所に書くので、Figma の値が変わったら両方を直す。ロゴの埋め込みで App の HTML が約 60 KB 増える
+- 代償: 同じ色を App と `/authorize` の 2 か所に書くので、Figma の値が変わったら両方を直す。ロゴの塗りは SVG に書かれた色の値を目印に差し替えるので、SVG を書き出し直して値の書き方が変わると、ダークでもライトの色のまま出る
 - 次に検証すること: Claude と ChatGPT で、ホストをダークにしたときと、App を開いたまま切り替えたときに、App の色と舞台が変わるか。iframe の地に、ホストと違う色が出ないか
