@@ -18,7 +18,7 @@ export type Spot = {
 export type World = {
   /** 本人の猫の場所。手前に立ち、カメラ (ご主人) のほうを向く */
   readonly viewerSpot: Spot;
-  /** 相手の猫の場所。奥に並ぶ。count は 0〜5 に丸める */
+  /** 相手の猫の場所。本人の後ろに 2 段で並ぶ。count は 0〜5 に丸める */
   partnerSpots(count: number): Spot[];
   /**
    * カメラの位置と画角を決める。舞台の幅が変わったら (camera.aspect を変えたあとに) 呼び直す。
@@ -36,11 +36,14 @@ export type World = {
 
 /** 猫 1 体が収まる箱の大きさ。耳と、手を振ったときの腕の分を含めて少し大きめに取る */
 const actorHalfWidth = 0.4;
-const actorHeight = 1.6;
+const actorHeight = 1.2;
 const actorHalfDepth = 0.3;
 
-/** カメラが猫を見る向き (注視点からカメラへの向き)。わずかに右上から、ほぼ目の高さで見る */
-const cameraDirection = new THREE.Vector3(0.1, 0.09, 1).normalize();
+/**
+ * カメラが猫を見る向き (注視点からカメラへの向き)。正面のわずかに右から、20° ほど見下ろす。
+ * 後ろの段の猫の顔が、前の段の猫の頭の上に出るようにする
+ */
+const cameraDirection = new THREE.Vector3(0.05, 0.38, 1).normalize();
 const cameraFov = 30;
 /** 画面の端からこの割合の内側に収める */
 const frameMargin = 0.9;
@@ -52,34 +55,66 @@ const stageCenter = new THREE.Vector3(0.2, 0, -0.7);
 const stageRadius = 2.35;
 const stageDepth = 0.22;
 
-const viewerSpot: Spot = { position: new THREE.Vector3(-0.3, 0, 0.6), yaw: 0 };
+/** 並びの中心の x。舞台の中心に合わせる */
+const lineupCenterX = stageCenter.x;
+/** 本人の猫の場所。集合写真の前の段の真ん中に立ち、カメラ (ご主人) のほうを向く */
+const viewerSpot: Spot = {
+  position: new THREE.Vector3(lineupCenterX, 0, 0.7),
+  yaw: 0,
+};
 
 /** 相手の猫が向く先。ご主人 (カメラ) のあたり */
 const partnerFacingTarget = new THREE.Vector3(0, 0, 8);
 
-// 相手の猫が 2〜5 体のときの並べ方は未決 (#51)。いまは奥に浅い弧で並べる仮の案
+/** 相手の猫が立つ段の奥行き (z)。中の段は本人のすぐ後ろ、後ろの段はそのさらに後ろ */
+const middleRowZ = -0.2;
+const backRowZ = -1.3;
+/** 中の段の左右のずれ。本人の肩と重ならない幅 */
+const middleRowX = 0.75;
+
+/**
+ * 相手の人数ごとの並び (集合写真)。x は並びの中心からのずれで、出会った順に埋める。
+ * 先に出会った相手ほど本人に近い中の段に立つ。後ろの段の猫は、前の段の猫のすき間か頭の上に顔が出る位置に置く
+ */
+const partnerRows: Record<number, { x: number; z: number }[]> = {
+  0: [],
+  1: [{ x: middleRowX, z: middleRowZ }],
+  2: [
+    { x: -middleRowX, z: middleRowZ },
+    { x: middleRowX, z: middleRowZ },
+  ],
+  3: [
+    { x: -middleRowX, z: middleRowZ },
+    { x: middleRowX, z: middleRowZ },
+    { x: 0, z: backRowZ },
+  ],
+  4: [
+    { x: -middleRowX, z: middleRowZ },
+    { x: middleRowX, z: middleRowZ },
+    { x: -0.45, z: backRowZ },
+    { x: 0.45, z: backRowZ },
+  ],
+  5: [
+    { x: -middleRowX, z: middleRowZ },
+    { x: middleRowX, z: middleRowZ },
+    { x: -1.2, z: backRowZ },
+    { x: 0, z: backRowZ },
+    { x: 1.2, z: backRowZ },
+  ],
+};
+
 function computePartnerSpots(count: number): Spot[] {
   const n = Math.max(0, Math.min(5, Math.floor(count)));
-  if (n === 0) return [];
-  if (n === 1) return [spotFacingFront(new THREE.Vector3(0.55, 0, -1.5))];
-  const halfSpread = Math.min(1.6, 0.55 * (n - 1));
-  return Array.from({ length: n }, (_, i) => {
-    const t = i / (n - 1);
-    const x = THREE.MathUtils.lerp(-halfSpread, halfSpread, t) + 0.2;
-    // 真ん中ほど少し奥に下げて弧にする
-    const z = -1.5 - 0.35 * Math.sin(Math.PI * t);
-    return spotFacingFront(new THREE.Vector3(x, 0, z));
+  return (partnerRows[n] ?? []).map(({ x, z }) => {
+    const position = new THREE.Vector3(lineupCenterX + x, 0, z);
+    return {
+      position,
+      yaw: Math.atan2(
+        partnerFacingTarget.x - position.x,
+        partnerFacingTarget.z - position.z,
+      ),
+    };
   });
-}
-
-function spotFacingFront(position: THREE.Vector3): Spot {
-  return {
-    position,
-    yaw: Math.atan2(
-      partnerFacingTarget.x - position.x,
-      partnerFacingTarget.z - position.z,
-    ),
-  };
 }
 
 /** シェーダーの最後に入れる、トーンマッピングと色空間の変換 */

@@ -4,7 +4,11 @@ import type { DiscoveryCollection } from "@alterneko/contracts";
 import { fixtureFor } from "../mocks/fixtures.ts";
 import type { ContinueResult } from "../tools/continue-in-chat.ts";
 import { parseCollection } from "../tools/host.ts";
-import { renderDiscoveryCards, type ContinueHandler } from "./view.ts";
+import {
+  renderDiscoveryCards,
+  type ContinueHandler,
+  type OpenHandler,
+} from "./view.ts";
 
 const collectionOf = (name: string): DiscoveryCollection => {
   const result = parseCollection(fixtureFor(name));
@@ -21,12 +25,13 @@ const find = <T extends HTMLElement>(root: ParentNode, selector: string) => {
 const render = (
   collection: DiscoveryCollection,
   onContinue?: ContinueHandler,
+  onOpen?: OpenHandler,
 ) => {
   // index.html の一覧と同じ並び
   document.body.innerHTML =
     '<section id="list"><div id="stage"></div><ul id="rows"></ul></section>';
   const rows = find(document, "#rows");
-  renderDiscoveryCards(rows, collection, { onContinue });
+  renderDiscoveryCards(rows, collection, { onContinue, onOpen });
   return [...rows.querySelectorAll<HTMLElement>(".card")].map((item) => ({
     item,
     row: find<HTMLButtonElement>(item, ".row"),
@@ -112,6 +117,19 @@ describe("発見のカードの開閉", () => {
       expect(openIndexes(cards)).toEqual([index]);
       expect(find(document, "#stage").closest("[hidden]")).toBeNull();
     }
+  });
+
+  it("開くたびに onOpen をその発見で呼び、閉じたときは呼ばない", () => {
+    const collection = collectionOf("five");
+    const onOpen = vi.fn<OpenHandler>();
+    const cards = render(collection, undefined, onOpen);
+    at(cards, 1).row.click();
+    at(cards, 1).close.click();
+    at(cards, 1).row.click();
+    at(cards, 3).row.click();
+    expect(onOpen.mock.calls.map(([discovery]) => discovery.id)).toEqual(
+      [1, 1, 3].map((index) => collection.discoveries[index]?.id),
+    );
   });
 
   it("見本の発見には、概要にも詳細にも、実在の人の話ではないと添える", () => {

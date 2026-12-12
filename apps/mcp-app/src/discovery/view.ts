@@ -14,6 +14,9 @@ export type PortraitSource = (
   discovery: CollectionDiscovery,
 ) => Promise<string> | null;
 
+/** カードを開いたときの処理。開き直すたびに呼ぶ。閉じたときは呼ばない */
+export type OpenHandler = (discovery: CollectionDiscovery) => void;
+
 /** 発見 1 件のカード。概要 (row) と詳細 (detail) のどちらか一方だけを出す */
 type Card = {
   discovery: CollectionDiscovery;
@@ -87,9 +90,13 @@ const scrollToCard = (item: HTMLElement) => {
 export const renderDiscoveryCards = (
   rows: HTMLElement,
   collection: DiscoveryCollection,
-  options: { onContinue?: ContinueHandler; portraitOf?: PortraitSource } = {},
+  options: {
+    onContinue?: ContinueHandler;
+    portraitOf?: PortraitSource;
+    onOpen?: OpenHandler;
+  } = {},
 ) => {
-  const { onContinue, portraitOf } = options;
+  const { onContinue, portraitOf, onOpen } = options;
   // 送り終えた発見は、詳細を開き直しても「話し続ける」を押せないままにする
   const sent = new Set<string>();
   let sending = false;
@@ -123,6 +130,7 @@ export const renderDiscoveryCards = (
       ? "チャットで続きを話そう"
       : "";
     setExpanded(card, true);
+    onOpen?.(card.discovery);
     // 詳細に変わったことを、キーボードと読み上げに伝える
     card.title.focus({ preventScroll: true });
     scrollToCard(card.item);

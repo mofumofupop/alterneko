@@ -22,6 +22,7 @@ import { mountLogo } from "./brand/logo.ts";
 import { renderDiscoveryCards, renderError } from "./discovery/view.ts";
 import { consoleChatBridge, fixtureFor } from "./mocks/fixtures.ts";
 import { canUseWebGL, createStage, type Stage } from "./scene/stage.ts";
+import { partnersOnStage } from "./scene/cast.ts";
 import type { Spot } from "./scene/world.ts";
 import { parseThemeParam, resolveTheme } from "./theme.ts";
 import {
@@ -83,6 +84,8 @@ const portraits = canUseWebGL() ? createPortraits() : null;
 
 let stage: Stage | null = null;
 let actors: Actor[] = [];
+/** 発見の id から、その発見を持ち帰った相手の猫を引く。舞台に立たない発見 (掲示板と見本) は入らない */
+let partnerActors = new Map<string, Actor>();
 
 const prefersDark = window.matchMedia("(prefers-color-scheme: dark)");
 const themeOverride =
@@ -143,6 +146,7 @@ const showStage = (collection: DiscoveryCollection) => {
   stage?.dispose();
   stage = null;
   actors = [];
+  partnerActors = new Map();
   stageElement.hidden = false;
   // WebGL がなくても舞台の場所は残し、3D を出せないことを伝える (Figma の UI 決定版の ③)
   if (!canUseWebGL()) {
@@ -159,13 +163,7 @@ const showStage = (collection: DiscoveryCollection) => {
     collection.viewerAvatar.appearancePresetId,
     config,
   );
-  // いまは最初の相手 1 体だけを描く (#46)。2 体目以降は一覧の場面で扱う
-  // 掲示板で読んだ猫には会っていないので、ワールドには出会った相手だけを立たせる (ADR-033)
-  const partners = collection.discoveries
-    .flatMap((discovery) =>
-      discovery.origin === "encounter" ? [discovery] : [],
-    )
-    .slice(0, 1);
+  const partners = partnersOnStage(collection);
   const currentStage = createStage(
     stageElement,
     partners.length,
@@ -192,9 +190,16 @@ const showStage = (collection: DiscoveryCollection) => {
     );
     const spot = partnerSpots[index];
     if (!spot) throw new Error("相手の猫の場所が足りません");
-    return { actor: place(new Actor(appearance.label), spot), appearance };
+    return {
+      discoveryId: discovery.id,
+      actor: place(new Actor(appearance.label), spot),
+      appearance,
+    };
   });
   actors = [viewer, ...partnerCasts.map(({ actor }) => actor)];
+  partnerActors = new Map(
+    partnerCasts.map(({ discoveryId, actor }) => [discoveryId, actor]),
+  );
   currentStage.onFrame((delta) => {
     for (const actor of actors) actor.update(delta);
   });
@@ -206,9 +211,21 @@ const showStage = (collection: DiscoveryCollection) => {
   }
 };
 
+/**
+ * カードを開いたら、その発見を持ち帰った相手の猫が手を振る (ADR-041)。
+ * 会話の再生ではなく、ご主人の操作に応える演出。掲示板と見本の発見には舞台の猫がいないので、何もしない。
+ * VRM や VRMA をまだ読めていないときも、play が何もしないだけで済む
+ */
+const greetFrom = (discovery: DiscoveryCollection["discoveries"][number]) => {
+  if (reducedMotion.matches) return;
+  partnerActors.get(discovery.id)?.play("wave");
+};
+
 const showError = (reason: string) => {
   stage?.dispose();
   stage = null;
+  actors = [];
+  partnerActors = new Map();
   stageElement.hidden = true;
   renderError(rowsElement, reason);
 };
@@ -220,6 +237,7 @@ const show = (result: CollectionResult, chat: ChatBridge | null = null) => {
   }
   const { collection } = result;
   renderDiscoveryCards(rowsElement, collection, {
+    onOpen: greetFrom,
     onContinue: chat
       ? (discovery) => sendToChat(chat, toContinuedDiscovery(discovery))
       : undefined,
