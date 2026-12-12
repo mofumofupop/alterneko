@@ -151,7 +151,7 @@ R2 は server から `env.AVATARS` で使います。バケットの名前は `s
 pnpm avatars:upload:local
 ```
 
-`assets/avatars/` の `.vrm` と `.vrma` を足したり替えたりしたときは、権限のある人が `pnpm avatars:upload:remote` と `pnpm avatars:upload:preview` で本番とプレビュー用の R2 にも上げます。Workers Builds は R2 に上げません。上げるファイルは、静的アセットに写すファイルと同じく `server/scripts/served-avatars.ts` で決めています。
+`assets/avatars/` の `.vrm` と `.vrma` を足したり替えたりしたときは、権限のある人が `pnpm avatars:upload:remote` と `pnpm avatars:upload:preview` で本番とプレビュー用の R2 にも上げます。Workers Builds は R2 に上げません。上げるファイルは、静的アセットに写すファイルと同じく `server/scripts/served-avatars.ts` で決めています。リポジトリから消したファイルは、R2 からは消しません。ファイル名に版を付けるので、古い版が R2 に残っても、キャッシュを持つクライアントが古い URL を読めるほうが安全だからです。
 
 ## デプロイ
 
