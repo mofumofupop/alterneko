@@ -152,6 +152,7 @@ pnpm avatars:upload:local
 ```
 
 `assets/avatars/` の `.vrm` と `.vrma` を足したり替えたりしたときは、権限のある人が `pnpm avatars:upload:remote` と `pnpm avatars:upload:preview` で本番とプレビュー用の R2 にも上げます。Workers Builds は R2 に上げません。上げるファイルは、静的アセットに写すファイルと同じく `server/scripts/served-avatars.ts` で決めています。
+
 ## デプロイ
 
 server は Cloudflare の Workers Builds が GitHub の push を受けてデプロイします。手でデプロイする必要はありません。
