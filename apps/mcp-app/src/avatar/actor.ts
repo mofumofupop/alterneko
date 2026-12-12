@@ -10,6 +10,7 @@ import type { MotionRole } from "../config.ts";
 /** 繰り返す役割。ほかの役割は 1 回だけ再生して、終わったら idle に戻す */
 const LOOPING: ReadonlySet<MotionRole> = new Set(["idle"]);
 const FADE_SECONDS = 0.3;
+const TRANSLUCENT_OPACITY = 0.45;
 
 /** 腕を下ろした静止の姿勢。VRMA がないときに、T ポーズのまま立たせないため */
 const applyRestPose = (vrm: VRM) => {
@@ -37,9 +38,31 @@ export class Actor {
   private current: THREE.AnimationAction | null = null;
   private silhouette: THREE.Mesh | null = null;
 
-  constructor(readonly label: string) {
+  /**
+   * @param translucent 掲示板で読んだだけで会っていない猫なら true。出会った相手と見分けられるよう半透明で立たせる (ADR-033)
+   */
+  constructor(
+    readonly label: string,
+    private readonly translucent = false,
+  ) {
     this.root.name = label;
     this.showSilhouette();
+  }
+
+  // VRM のマテリアルは体ごとに parse したものなので (loader.ts)、ほかの猫には影響しない
+  private applyTranslucency(object: THREE.Object3D) {
+    if (!this.translucent) return;
+    object.traverse((child) => {
+      if (!(child instanceof THREE.Mesh)) return;
+      const materials: THREE.Material[] = Array.isArray(child.material)
+        ? child.material
+        : [child.material];
+      for (const material of materials) {
+        material.transparent = true;
+        material.opacity = TRANSLUCENT_OPACITY;
+        material.depthWrite = false;
+      }
+    });
   }
 
   get hasVrm() {
@@ -53,6 +76,7 @@ export class Actor {
     const material = new THREE.MeshLambertMaterial({ color: 0xb8b4c8 });
     this.silhouette = new THREE.Mesh(geometry, material);
     this.silhouette.position.y = 0.62;
+    this.applyTranslucency(this.silhouette);
     this.root.add(this.silhouette);
   }
 
@@ -82,6 +106,7 @@ export class Actor {
         this.current = null;
       }
     });
+    this.applyTranslucency(vrm.scene);
     this.root.add(vrm.scene);
   }
 
