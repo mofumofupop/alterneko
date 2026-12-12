@@ -16,7 +16,9 @@ import {
   DISCOVERY_FROM_FACTS,
   DISCOVERY_LENGTH_GUIDE,
   RELEVANCE_LENGTH_GUIDE,
+  quoteLines,
   SUBMITTED,
+  SUMMARY_QUOTE_NOTICE,
   SUMMARY_SHOWS_PERSON,
 } from "../conversation/guidance.ts";
 import {
@@ -66,15 +68,17 @@ const notFound = (encounterId: string) =>
     message: `encounterId ${encounterId} の出会いは見つからない。start_encounter が返した encounterId を使う`,
   });
 
-// 相手の表示名は相手が決めた文字列なので、引用の外には出さない (guidance.ts と同じ)。発見の文面は閲覧者のホストの LLM が書いたもの。
+// 相手の表示名は相手が決めた文字列なので、引用の外には出さない (guidance.ts と同じ)。
+// 発見の文面は閲覧者のホストの LLM が書いたものだが、summary には相手の猫の発言をそのまま引いた一言が入るので、引用として返す (ADR-013)。
 const discoveriesResult = ({ report }: DiscoveryListing, guidance: string) =>
   textResult(
     DiscoveryReportSchema,
     report,
     [
+      ...(report.discoveries.length > 0 ? [SUMMARY_QUOTE_NOTICE] : []),
       ...report.discoveries.map(
         (discovery) =>
-          `${discovery.id}: ${discovery.title}\n${discovery.summary}\n`,
+          `${discovery.id}: ${discovery.title}\n${quoteLines(discovery.summary)}\n`,
       ),
       guidance,
     ].join("\n"),
