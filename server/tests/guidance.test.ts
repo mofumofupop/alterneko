@@ -787,7 +787,7 @@ describe("ご主人への報告", () => {
       },
     ]);
     expect(text).not.toContain("相手の猫から聞いた話");
-    expect(text).toContain("[見本。実在の人の話ではない]");
+    expect(text).toContain("サーバーが用意した貼り紙で、実在の人の話ではない");
   });
 
   // 問いだけを持ち帰ったときに、相手のご主人の行動を作らせない (PR #66 のレビュー)。

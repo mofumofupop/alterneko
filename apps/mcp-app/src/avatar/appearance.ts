@@ -1,8 +1,10 @@
 import {
   AvatarManifestSchema,
+  paletteId,
   readPalette,
   type AvatarParts,
   type AvatarManifest,
+  type DiscoveryCollection,
 } from "@alterneko/contracts";
 import manifestJson from "../../../../assets/avatars/manifest.json";
 import type { AssetConfig } from "../config.ts";
@@ -22,6 +24,17 @@ export type ResolvedAppearance = {
 };
 
 export const UNKNOWN_LABEL = "まだ知らない姿";
+
+/**
+ * 一覧のアイコンに使う配色。見本には書いた猫がいないので、初期配色の猫を出す (#115)。
+ * App の中の演出だけで、contracts と DB に架空の sourceAvatar は作らない (ADR-033)。
+ */
+export const portraitPaletteOf = (
+  discovery: DiscoveryCollection["discoveries"][number],
+) =>
+  discovery.origin === "sample"
+    ? paletteId(manifest.defaults)
+    : discovery.sourceAvatar.appearancePresetId;
 
 /** 保存された配色から、名前と VRM の URL を引く */
 export const resolveAppearance = (
