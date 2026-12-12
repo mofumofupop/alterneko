@@ -37,11 +37,15 @@ const brandImage = (name: string, alt: string) => `<picture>
   <img class="${name}" src="${BRAND_PATH}/alterneko-${name}-light.svg" alt="${alt}">
 </picture>`;
 
+// 共有のコードの欄の色を決める pattern。ShareCodeSchema と同じく、区切りのハイフンと空白、全角と半角、大文字と小文字の違いは数えない。
+// 中身が正しいかは見ず、8 文字かどうかだけを見る。
+const SHARE_CODE_PATTERN = String.raw`[\s\-－]*(?:[0-9A-Za-z０-９Ａ-Ｚａ-ｚ][\s\-－]*){8}`;
+
 // LINE Seed JP は server が静的アセットとして同じオリジンから配る (vite.config.ts の fontAssets)。
 const FONT_STYLESHEET_PATH = "/fonts/line-seed-jp/line-seed-jp.css";
 
 // 値は Figma の「UI 決定版」の部品と変数「UI 現状」(Light と Dark) に合わせ、App と見た目を揃える (#75)。
-// Figma にないコードの入力欄のエラーの色は、パレットの Neon Pink を使う。
+// Figma にない共有のコードの欄の赤と緑は、ライトでもダークでも、欄とカードの地に 4.5:1 以上あるものを選んだ。
 const STYLE = `
 :root {
   color-scheme: light dark;
@@ -50,7 +54,7 @@ const STYLE = `
   --label-bg: #07333f; --label-text: #f3fafa;
   --button-primary-bg: #07333f; --button-primary-text: #ffffff;
   --button-secondary-bg: #ffffff; --button-secondary-text: #07333f; --button-secondary-border: #07333f;
-  --field-bg: #ffffff; --attention: #ff2e88; --focus: #07333f;
+  --field-bg: #ffffff; --code-invalid: #d1242f; --code-valid: #1a7f37; --focus: #07333f;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -59,7 +63,7 @@ const STYLE = `
     --label-bg: #01dfca; --label-text: #07333f;
     --button-primary-bg: #f3fafa; --button-primary-text: #07333f;
     --button-secondary-bg: #30302e; --button-secondary-text: #f3fafa; --button-secondary-border: #f3fafa;
-    --field-bg: #041f26; --focus: #01dfca;
+    --field-bg: #041f26; --code-invalid: #ff7b72; --code-valid: #3fb950; --focus: #01dfca;
   }
 }
 * { box-sizing: border-box; }
@@ -103,11 +107,14 @@ summary { min-height: 40px; display: list-item; padding-block: 8px; font-weight:
 label { display: block; font-size: .875rem; font-weight: 700; color: var(--text-secondary); }
 input[type=text] {
   display: block; width: 100%; max-width: 240px; min-height: 40px; margin-block-start: 6px; padding-inline: 12px;
-  border: 1px solid var(--text-secondary); border-radius: 8px; background: var(--field-bg); color: var(--text-primary);
+  border: 2px solid var(--code-state); border-radius: 8px; background: var(--field-bg); color: var(--text-primary);
   font: inherit; font-size: 1rem; letter-spacing: .1em;
 }
-input[aria-invalid=true] { border: 2px solid var(--attention); }
+input[type=text]:invalid { --code-state: var(--code-invalid); }
+input[type=text]:valid { --code-state: var(--code-valid); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* 枠と違う色のフォーカスの輪を重ねないよう、欄の輪は枠と同じ色にする。 */
+input[type=text]:focus-visible { outline-color: var(--code-state); }
 @media (max-width: 480px) {
   body { padding-block: 16px; }
   main { padding: 16px; }
@@ -153,6 +160,7 @@ const consentPage = (
     ? ' aria-invalid="true" aria-describedby="code-error" autofocus'
     : "";
   // コードの欄で Enter を押したときに「Alterneko をはじめる」が送られないよう、コードのフォームを分ける。
+  // pattern は欄の色のためだけに使い、送るのは止めない (novalidate)。違うコードはサーバーが確かめて文で知らせる。
   return page(
     `${details.clientName} で Alterneko をはじめる`,
     `<h1>${name} で Alterneko をはじめますか？</h1>
@@ -173,10 +181,10 @@ ${loopback}
   <summary>コードを持っている</summary>
   <p class="prompt">ほかの端末やホストで使っている猫と、同じ猫ではじめます。元の端末のチャットで「共有のコードを出して」と頼むと、コードが出ます。</p>
   ${error}
-  <form method="post">
+  <form method="post" novalidate>
     <input type="hidden" name="handle" value="${escape(handle)}">
     <label>共有のコード (8 文字)
-      <input type="text" name="code" maxlength="64" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false"${codeErrorAttributes}>
+      <input type="text" name="code" maxlength="64" required pattern="${SHARE_CODE_PATTERN}" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false"${codeErrorAttributes}>
     </label>
     <div class="actions">
       <button name="decision" value="code">コードではじめる</button>
