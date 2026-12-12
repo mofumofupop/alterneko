@@ -31,7 +31,7 @@
 | [026](026-app-world-daytime.md) | App の猫を立たせるワールドは昼の屋外にし、小物は置かない | Accepted |
 | [027](027-server-side-conversation-guards.md) | 黙る猫や早く抜ける猫への対策を、指示の文だけでなくサーバーのコードで縛る | Proposed |
 | [028](028-server-icon-and-title.md) | MCP サーバーの表示名を Alterneko にし、アイコンを server から配る | Proposed |
-| [029](029-avatar-assets-in-r2.md) | アバターのアセットを置く R2 を用意し、配るときは Worker が同じ URL で返す | Proposed |
+| [030](030-avatar-assets-in-r2.md) | アバターのアセットを置く R2 を用意し、配るときは Worker が同じ URL で返す | Proposed |
 
 書き方は context.md 13 の案に合わせます。
 

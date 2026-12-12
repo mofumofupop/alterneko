@@ -141,7 +141,7 @@ pnpm exec cf d1 raw <データベースの id> --local --sql "SELECT * FROM avat
 
 ## アバターの R2
 
-アバターの `.vrm` と `.vrma` は、リポジトリの `assets/avatars/` に置き、server が静的アセットとして `/avatars/` の下で配っています (ADR-025)。本番のモデルができたら R2 から配る予定で、その準備として R2 のバケットにも同じファイルを置いています (#68、ADR-029)。いまの server は R2 から配らないので、`pnpm dev` を動かすだけなら R2 にファイルを入れなくても困りません。
+アバターの `.vrm` と `.vrma` は、リポジトリの `assets/avatars/` に置き、server が静的アセットとして `/avatars/` の下で配っています (ADR-025)。本番のモデルができたら R2 から配る予定で、その準備として R2 のバケットにも同じファイルを置いています (#68、ADR-030)。いまの server は R2 から配らないので、`pnpm dev` を動かすだけなら R2 にファイルを入れなくても困りません。
 
 R2 は server から `env.AVATARS` で使います。バケットの名前は `server/cloudflare-resources.ts` にあります。オブジェクトのキーは、server が配る URL のパスと同じです (例: `avatars/runtime/test-v1.vrm`)。
 
