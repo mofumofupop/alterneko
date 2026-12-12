@@ -8,7 +8,7 @@
   - 案 B: App が読まないツールでは `outputSchema` を宣言せず、`structuredContent` を返さない。`content` のテキストだけで返す
 - 決定:
   - 案 B にする。App が読む `show_discoveries` だけは、これまでどおり `outputSchema` を宣言して `structuredContent` を返す ([ADR-008](008-app-shows-discoveries.md))
-  - そのため、Claude Code と ChatGPT では、`show_discoveries` の `content` の文 (表示した発見の件数と題) がモデルに届かない。それでも困らないので、このままにする。題は `structuredContent` の `DiscoveryCollection` にも入っていて、モデルはそこから読める。`show_discoveries` のあとに呼ぶツールはなく、`content` にだけ書いた案内もない。`show_discoveries` の `content` に、モデルが従う必要のある案内を足さない
+  - Claude Code と ChatGPT では、`show_discoveries` の `content` がモデルに届かない場合がある。発見の題、`summary`、`relevance` は `structuredContent` の `DiscoveryCollection` から読める。Gemini のカスタムアプリのように App を開かず `content` を読むホストでも報告できるように、同じ値をテキストにも引用として載せる。この結果のあとに呼ぶツールはない
   - ほかの 11 個のツールは、`content` のテキストの 1 行目に、これまで `structuredContent` で返していた値を JSON で書く。案内の文はそのあとに続ける。案内の最後の行は次に呼ぶツールにするので (ADR-013)、JSON を末尾ではなく先頭に置く
   - `outputSchema` がなくなると、SDK が結果をスキーマで確かめなくなる。そのため、サーバーは値をスキーマに通してから JSON にする。通らなければ `internal_error` を返す
   - 出会いの結果 (`start_encounter`、`get_encounter`、`send_encounter_message`) の JSON では、`participants` から `displayName` を外し、`avatarId` だけにする。相手の表示名は相手が決めた文なので、引用の外に出さない (ADR-009)。外すのは `EncounterSummarySchema` に通したあと

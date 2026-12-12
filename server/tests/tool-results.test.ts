@@ -552,6 +552,9 @@ describe("出会いのツールは、相手を待ってから返す", () => {
       name: "show_discoveries",
       arguments: { items: [{ discoveryId, relevance: "朝の習慣が近い" }] },
     })) as ToolResult;
+    expect(shown.content[0]!.text).toContain(
+      "> summary: 相手のご主人は、雨の日も朝に走っている。",
+    );
     expect(shown.structuredContent).toMatchObject({
       discoveries: [
         { id: discoveryId, sourceAvatar: { displayName: "名無しの猫" } },
