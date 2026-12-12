@@ -13,9 +13,13 @@ import {
   describeDiscoveries,
   describeShownDiscoveries,
   DISCOVERY_EVIDENCE_GUIDE,
+  DISCOVERY_FROM_FACTS,
   DISCOVERY_LENGTH_GUIDE,
   RELEVANCE_LENGTH_GUIDE,
+  quoteLines,
   SUBMITTED,
+  SUMMARY_QUOTE_NOTICE,
+  SUMMARY_SHOWS_PERSON,
 } from "../conversation/guidance.ts";
 import {
   MESSAGE_LIMIT,
@@ -64,15 +68,17 @@ const notFound = (encounterId: string) =>
     message: `encounterId ${encounterId} の出会いは見つからない。start_encounter が返した encounterId を使う`,
   });
 
-// 相手の表示名は相手が決めた文字列なので、引用の外には出さない (guidance.ts と同じ)。発見の文面は閲覧者のホストの LLM が書いたもの。
+// 相手の表示名は相手が決めた文字列なので、引用の外には出さない (guidance.ts と同じ)。
+// 発見の文面は閲覧者のホストの LLM が書いたものだが、summary には相手の猫の発言をそのまま引いた一言が入るので、引用として返す (ADR-013)。
 const discoveriesResult = ({ report }: DiscoveryListing, guidance: string) =>
   textResult(
     DiscoveryReportSchema,
     report,
     [
+      ...(report.discoveries.length > 0 ? [SUMMARY_QUOTE_NOTICE] : []),
       ...report.discoveries.map(
         (discovery) =>
-          `${discovery.id}: ${discovery.title}\n${discovery.summary}\n`,
+          `${discovery.id}: ${discovery.title}\n${quoteLines(discovery.summary)}\n`,
       ),
       guidance,
     ].join("\n"),
@@ -92,7 +98,7 @@ export const registerDiscoveryTools = (
     "submit_discoveries",
     {
       title: "発見を持ち帰る",
-      description: `会話を終えた出会いから、ご主人に持ち帰る発見を 1 件だけ、出会いごとに 1 回だけ送る。新しい発見が見当たらないときは、相手の具体的な経験や、相手から出た問いを 1 件にしてよい。相手の発言にないことは作らない。evidenceEventIds には、根拠にした相手の発言の eventId を入れる。${DISCOVERY_EVIDENCE_GUIDE}根拠に使った発言は、ほかの発見の根拠には使えない。${DISCOVERY_LENGTH_GUIDE}`,
+      description: `会話を終えた出会いから、ご主人に持ち帰る発見を 1 件だけ、出会いごとに 1 回だけ送る。${DISCOVERY_FROM_FACTS}新しい発見が見当たらないときは、相手の具体的な経験や、相手から出た問いを 1 件にしてよい。相手の発言にないことは作らない。evidenceEventIds には、根拠にした相手の発言の eventId を入れる。${DISCOVERY_EVIDENCE_GUIDE}根拠に使った発言は、ほかの発見の根拠には使えない。${SUMMARY_SHOWS_PERSON}${DISCOVERY_LENGTH_GUIDE}`,
       inputSchema: cacheToolSchema(SubmitDiscoveriesInputSchema),
       annotations: {
         readOnlyHint: false,
@@ -177,7 +183,7 @@ export const registerDiscoveryTools = (
     "show_discoveries",
     {
       title: "持ち帰った発見を見せる",
-      description: `持ち帰った発見を、MCP App を開くホストでは一覧にして見せる。relevance には、その発見がご主人にどう関係するかを ${RELEVANCE_MAX_LENGTH} 文字以内で書く。${RELEVANCE_LENGTH_GUIDE}渡すのは話した相手 1 人につき 1 件で、最大 ${PARTNER_LIMIT} 件。同じ出会いや同じ相手の発見を 2 件渡さず、ほかの相手の発見とまとめない。`,
+      description: `持ち帰った発見を、MCP App を開くホストでは一覧にして見せる。relevance には、その発見がご主人のいまの作業や暮らしのどこにつながるかを、${RELEVANCE_MAX_LENGTH} 文字以内で具体的に書く。${RELEVANCE_LENGTH_GUIDE}渡すのは話した相手 1 人につき 1 件で、最大 ${PARTNER_LIMIT} 件。同じ出会いや同じ相手の発見を 2 件渡さず、ほかの相手の発見とまとめない。`,
       inputSchema: cacheToolSchema(toolContracts.show_discoveries.input),
       outputSchema: cacheToolSchema(toolContracts.show_discoveries.output),
       annotations: {

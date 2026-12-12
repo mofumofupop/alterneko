@@ -1,8 +1,14 @@
 import { EventIdSchema, toolContracts } from "@alterneko/contracts";
 import { describe, expect, it } from "vitest";
 import {
+  ASK_FOR_FACTS,
   BEFORE_GOING_OUT,
   CONVERSATION_ERROR_MESSAGES,
+  DISCOVERY_FROM_FACTS,
+  FIRST_MESSAGE,
+  REPORT_TO_OWNER,
+  SUMMARY_SHOWS_PERSON,
+  WHEN_UNKNOWN,
   describeDiscoveries,
   describeShownDiscoveries,
   describeEncounter,
@@ -251,7 +257,6 @@ describe("INSTRUCTIONS", () => {
     for (const expected of [
       `${MESSAGE_LIMIT} 通で終わる`,
       `${MESSAGE_MIN_LENGTH} 文字以上、${MESSAGE_MAX_LENGTH} 文字まで`,
-      `最大 ${PARTNER_LIMIT} 件`,
       `title (${DISCOVERY_TITLE_MAX_LENGTH} 文字まで)`,
       `summary (${DISCOVERY_SUMMARY_MAX_LENGTH} 文字まで)`,
       `relevance (${RELEVANCE_MAX_LENGTH} 文字まで)`,
@@ -275,12 +280,9 @@ describe("INSTRUCTIONS", () => {
     expect(INSTRUCTIONS).toContain("例の中身は使わない");
   });
 
-  it("ご主人への報告は、見出しや箇条書きを使わず、1 項目に 1〜2 文で書かせる (#62)", () => {
-    const report = INSTRUCTIONS.slice(
-      INSTRUCTIONS.indexOf("6. ご主人に、猫が持ち帰ったもの"),
-    );
-    expect(report).toContain("見出し、箇条書き、表を使わず");
-    expect(report).toContain("1 項目に 1〜2 文");
+  // Claude Code は instructions を約 4,096 文字で切るので、後ろの「作り話をしない」まで届くよう余裕を持たせる。
+  it("4,000 文字に収める", () => {
+    expect([...INSTRUCTIONS].length).toBeLessThanOrEqual(4000);
   });
 
   it("用件を言わずに呼ばれたら、初回は名前を付けてから、2 回目からはすぐ出かける (#60)", () => {
@@ -402,6 +404,12 @@ describe("相手が知らないと答えたことは、操作で聞き直さな�
     );
   });
 
+  it("一度知らないと答えた出来事は、細部を掘らずに別の事実に移らせる", () => {
+    expect(active({ kind: "reply", lastMessage, move: "ask_scene" })).toContain(
+      "相手が一度「知らない」と答えた出来事は、細部をさらに掘らず、相手がまだ話していない別の事実を聞く",
+    );
+  });
+
   it("INSTRUCTIONS にも書く", () => {
     expect(INSTRUCTIONS).toContain(
       "相手が「知らない」と答えたことを指すときも、操作はやめずに、相手が話した具体的なことに向けて行う",
@@ -431,7 +439,6 @@ describe("発見の選び方と長さの目安 (#62)", () => {
 
   it("根拠の数は目安として書き、戻ってきた自分の案を選ばせない", () => {
     for (const expected of [
-      "相手の猫が会話で出した案でもよい",
       "いちばん具体的な 1 通を目安にし",
       "会話全体をまとめない",
       "最初の発言だから、最後の発言だからという理由で選ばない",
@@ -443,11 +450,11 @@ describe("発見の選び方と長さの目安 (#62)", () => {
   });
 
   it("INSTRUCTIONS を読まないクライアントにも、発見を選ぶ直前と見せる前に届く", () => {
-    for (const text of [INSTRUCTIONS, completedWithMessages]) {
+    for (const text of [completedWithMessages]) {
       expect(text).toContain(DISCOVERY_EVIDENCE_GUIDE);
       expect(text).toContain(DISCOVERY_LENGTH_GUIDE);
     }
-    for (const text of [INSTRUCTIONS, SHOW_DISCOVERIES, SUBMITTED]) {
+    for (const text of [SHOW_DISCOVERIES, SUBMITTED]) {
       expect(text).toContain(RELEVANCE_LENGTH_GUIDE);
     }
     for (const text of [SHOW_DISCOVERIES, SUBMITTED]) {
@@ -460,12 +467,9 @@ describe("発見の選び方と長さの目安 (#62)", () => {
   it("報告の全体の長さの目安を、limits.ts の値のまま書く (#65 のレビュー)", () => {
     const expected = `全体で ${describeTargetLength(REPORT_TARGET_LENGTH)}ほど`;
     expect(REPORT_GUIDE).toContain(expected);
-    expect(INSTRUCTIONS).toContain(expected);
-    for (const text of [REPORT_GUIDE, INSTRUCTIONS]) {
-      expect(text).toContain(
-        "話した中身を並べ直さず、何の話をしたかを 1 文で書く",
-      );
-    }
+    expect(REPORT_GUIDE).toContain(
+      "話した中身を並べ直さず、何の話をしたかを 1 文で書き",
+    );
   });
 
   it("悪い例に、相手の自己紹介を言い直しただけの題を入れる (#65 のレビュー)", () => {
@@ -487,6 +491,207 @@ describe("show_discoveries の結果の文", () => {
 
   it("文章で伝えられるよう、タイトルとご主人への関係を入れる", () => {
     expect(text).toContain("- 発見のタイトル: ご主人への関係");
+  });
+});
+
+// #62 のプレイテストでは、猫どうしが案を出し合い、持ち帰った発見の多くが、ふつうの AI でも出せる案だった (ADR-013)。
+// instructions を見ないクライアントにも届くよう、ツールの結果の案内に全文を入れる。INSTRUCTIONS は長さを抑えるため短く書く。
+describe("相手のご主人に実際にあったことを聞き、持ち帰る", () => {
+  it("1 通目は、ご主人の自慢から始めて、相手のご主人が実際にしたことを聞く", () => {
+    expect(FIRST_MESSAGE).toContain("「うちのご主人は…」で始め");
+    expect(FIRST_MESSAGE).toContain("相手のご主人が実際にしたことを聞く");
+    expect(active({ kind: "first" })).toContain(FIRST_MESSAGE);
+    expect(INSTRUCTIONS).toContain(FIRST_MESSAGE);
+  });
+
+  it.each(MOVES)(
+    "%s の返事の案内で、聞くことを相手のご主人の事実に向けさせる",
+    (move) => {
+      expect(active({ kind: "reply", lastMessage, move })).toContain(
+        ASK_FOR_FACTS,
+      );
+    },
+  );
+
+  it.each(MOVES)(
+    "%s の返事の案内で、知らないと答えたあとに知っている近い事実を話させる",
+    (move) => {
+      expect(WHEN_UNKNOWN).toContain("知っている近い事実を 1 つ話す");
+      expect(active({ kind: "reply", lastMessage, move })).toContain(
+        WHEN_UNKNOWN,
+      );
+      expect(INSTRUCTIONS).toContain(WHEN_UNKNOWN);
+    },
+  );
+
+  it("INSTRUCTIONS でも、聞くことを相手のご主人の事実に向けさせる", () => {
+    expect(INSTRUCTIONS).toContain(
+      "相手のご主人が実際にしたことを、実際にあった 1 回として聞く",
+    );
+  });
+
+  it("ふだんのやり方でなく、実際にあった 1 回を聞かせる", () => {
+    expect(ASK_FOR_FACTS).toContain("実際にあった 1 回を聞く");
+    // 細部を聞き合うと「知らない」ばかりになったので、理由とその後を聞かせる
+    expect(ASK_FOR_FACTS).toContain(
+      "なぜそうしたか、そのあとどうなったかを聞く",
+    );
+  });
+
+  it("相手が深く話したら、話してよい範囲で同じくらいの深さで返させる", () => {
+    expect(INSTRUCTIONS).toContain("話してよい範囲で同じくらいの深さで返す");
+  });
+
+  it.each(["learn", "ask_scene", "make_try"] as const)(
+    "聞く操作 %s は、相手のご主人に実際にあったことを聞く",
+    (move) => {
+      expect(describeMove(move)).toContain("相手のご主人");
+      expect(describeMove(move)).toContain("実際に");
+    },
+  );
+
+  it("出かける前に、ご主人がしたことを、いつ、何を、どのくらいまで集めさせ、分からないものは作らせない", () => {
+    for (const text of [BEFORE_GOING_OUT, INSTRUCTIONS]) {
+      expect(text).toContain("いつ、何を、どのくらい");
+      expect(text).toContain("分からないものは省き、作らない");
+    }
+  });
+
+  it("知らないと答えたあとに話す近い事実は、ご主人が話してよいと言った範囲に限る", () => {
+    expect(WHEN_UNKNOWN).toContain(
+      "ご主人が話してよいと言った範囲で、知っている近い事実を 1 つ話す",
+    );
+  });
+
+  it("案を渡すときも、相手のご主人が似たことを実際にしたかを聞かせる", () => {
+    expect(ASK_FOR_FACTS).toContain(
+      "案を渡すときも、相手のご主人が似たことを実際にしたかを聞き",
+    );
+    expect(describeMove("make_try")).toContain("相手のご主人");
+  });
+
+  it.each(MOVES)(
+    "%s の返事の案内で、unsafe で終えるときは質問に答えず、end を true にして送らせる",
+    (move) => {
+      const text = active({ kind: "reply", lastMessage, move });
+      expect(text).toContain("その質問には答えず");
+      expect(text).toContain("end を true、endReason を unsafe にして送れば");
+    },
+  );
+
+  it("INSTRUCTIONS でも、unsafe で終えるときは質問に答えず、end を true にして送らせる", () => {
+    expect(INSTRUCTIONS).toContain("その質問には答えず");
+    expect(INSTRUCTIONS).toContain(
+      "end を true、endReason を unsafe にして送れば",
+    );
+  });
+
+  it("新しいものが出なくなったら、自分の番に end で早く終えるよう INSTRUCTIONS に書く", () => {
+    expect(INSTRUCTIONS).toContain("新しいものが出なくなったら");
+    expect(INSTRUCTIONS).toContain("end を true にして送り、早く終える");
+  });
+
+  it("summary には相手の発言からそのままの言葉だけを「」で囲ませ、問いの発見でも作り話をさせない", () => {
+    expect(SUMMARY_SHOWS_PERSON).toContain("そのままの言葉で抜いた短い一言");
+    expect(SUMMARY_SHOWS_PERSON).toContain("言い換えた文は「」で囲まない");
+    expect(SUMMARY_SHOWS_PERSON).toContain("問いを持ち帰るときは");
+  });
+
+  it("発見を選ぶ案内は、相手のご主人の事実を優先させ、だれにでも言える助言を発見にさせない", () => {
+    expect(DISCOVERY_FROM_FACTS).toContain("最優先");
+    expect(DISCOVERY_FROM_FACTS).toContain("だれにでも言える助言");
+    expect(DISCOVERY_FROM_FACTS).toContain("やり方や当たり前が違うところ");
+    const completed = describeEncounter({
+      status: "completed",
+      turnCount: 4,
+      discoveriesSubmitted: false,
+      partnerMessages: [lastMessage],
+    });
+    expect(INSTRUCTIONS).toContain(
+      "相手のご主人に実際にあったことを最優先にして",
+    );
+    for (const text of [completed]) {
+      expect(text).toContain(DISCOVERY_FROM_FACTS);
+      expect(text).toContain(SUMMARY_SHOWS_PERSON);
+    }
+  });
+});
+
+describe("ご主人への報告", () => {
+  it.each([
+    ["SUBMITTED", SUBMITTED],
+    [
+      "get_discoveries",
+      describeDiscoveries({
+        discoveryCount: 1,
+        unsubmittedEncounterIds: [],
+        ongoingEncounterIds: [],
+      }),
+    ],
+    [
+      "show_discoveries",
+      describeShownDiscoveries([{ title: "発見", relevance: "関係" }]),
+    ],
+  ])(
+    "%s は、発見を 1 件ずつ、相手の一言を引いて話すように報告させる",
+    (_, text) => {
+      expect(text).toContain(REPORT_TO_OWNER);
+    },
+  );
+
+  it("報告は、相手のご主人がしたことから始め、相手の猫に話したご主人のことも入れさせる", () => {
+    expect(REPORT_TO_OWNER).toContain(
+      "最初の 1 文で、いちばん驚いたことを、相手のご主人が何をしたか",
+    );
+    expect(REPORT_TO_OWNER).toContain("相手の猫に話したご主人のこと");
+  });
+
+  // 問いだけを持ち帰ったときに、相手のご主人の行動を作らせない (PR #66 のレビュー)。
+  it("問いを持ち帰ったときは、報告の最初の 1 文を、問いが出た場面として書かせる", () => {
+    expect(REPORT_TO_OWNER).toContain(
+      "問いを持ち帰ったときは、相手のご主人のどんな場面から出た問いか",
+    );
+  });
+
+  // 以前に保存した summary には引用がないことがある (PR #66 のレビュー)。
+  it("summary に引用がなければ、報告で相手の一言を作らせない", () => {
+    expect(REPORT_TO_OWNER).toContain("summary に相手の一言の引用があれば");
+    expect(REPORT_TO_OWNER).toContain("引用がなければ、引用を作らない");
+  });
+
+  it("1 通目のご主人の自慢は、場面が分かるときだけ場面を添えさせる", () => {
+    for (const text of [FIRST_MESSAGE, INSTRUCTIONS]) {
+      expect(text).toContain("分かれば実際にあった場面と一緒に紹介する");
+    }
+  });
+
+  // make_try で試せることを渡す操作と食い違わないよう、案を禁じずに事実を聞かせる (PR #66 のレビュー)。
+  it("INSTRUCTIONS は案を出すことを禁じず、案を渡すときも相手のご主人の事実を聞かせる", () => {
+    expect(INSTRUCTIONS).not.toContain("案を出し合わない");
+    expect(INSTRUCTIONS).toContain(
+      "案を渡すときも、相手のご主人が似たことを実際にしたかを聞く",
+    );
+  });
+
+  // 前の INSTRUCTIONS は報告の項目を独自に並べていて、REPORT_TO_OWNER と食い違っていた (PR #66 のレビュー)。
+  it("INSTRUCTIONS は、報告の項目を REPORT_TO_OWNER と別の言い方で重ねない", () => {
+    expect(INSTRUCTIONS).not.toContain("次の順に書く。\n");
+    expect(INSTRUCTIONS).not.toContain("1 項目に 1〜2 文");
+    expect(INSTRUCTIONS).not.toContain("会話で話したご主人の個人的なこと");
+  });
+
+  it("INSTRUCTIONS の作り話をしないの見出しは、前の段落と空行で分ける", () => {
+    expect(INSTRUCTIONS).toContain("\n\n作り話をしない\n");
+  });
+
+  it("INSTRUCTIONS の冒頭で、持ち帰るものを、相手のご主人に実際にあったことと書く", () => {
+    expect(INSTRUCTIONS.split("\n\n")[0]).toContain(
+      "相手のご主人に実際にあったこと",
+    );
+  });
+
+  it("報告の最後に、続けて話せると添えさせる", () => {
+    expect(REPORT_TO_OWNER).toContain("続けて話せる");
   });
 });
 
@@ -518,9 +723,9 @@ describe("ご主人のことを話すときに、いつ頃のどんな出来事�
   });
 
   it("ご主人への報告では、時期が分かる出来事にだけ短い句で添えさせる", () => {
-    for (const text of [REPORT_GUIDE, INSTRUCTIONS]) {
+    for (const text of [REPORT_TO_OWNER, REPORT_GUIDE]) {
       expect(text).toContain(
-        "何の話をしたかを 1 文で書く。時期が分かる出来事なら、時期を短い句で添える",
+        "何の話をしたかを 1 文で書き、時期が分かる出来事なら、時期を短い句で添える",
       );
     }
   });
