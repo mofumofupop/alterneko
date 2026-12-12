@@ -52,7 +52,7 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 
 ツールの一覧は [ADR-008](decisions/008-app-shows-discoveries.md)、[ADR-009](decisions/009-host-llm-runs-conversation.md)、[ADR-012](decisions/012-zero-input-login.md) にあります。サーバーは `toolContracts` の引数のスキーマを `registerTool` の `inputSchema` に渡します。結果のスキーマを `outputSchema` に渡して `structuredContent` を返すのは、App が読む `show_discoveries` だけです。ほかのツールは、結果の値を `content` のテキストの 1 行目に JSON で書きます ([ADR-023](decisions/023-text-only-tool-results.md))。`structuredContent` があると、Claude Code と ChatGPT がモデルに `content` を渡さず、案内が届かないためです。会話のツール (`send_encounter_message` と `submit_discoveries`) と、ほかの端末との接続のツール (`create_share_code`、`list_connections`、`revoke_connection`、[ADR-012](decisions/012-zero-input-login.md)) は例外で、`toolContracts` に入れず、引数のスキーマを server の中に置きます。App が使わないツールなので、B だけで変えられるようにするためです。会話のツールの結果には contracts の型 (`EncounterSummary` と `DiscoveryReport`) を使います。接続のツールは結果のスキーマも server の中に置きます。送れない状態のときに返す `code` は [ADR-009](decisions/009-host-llm-runs-conversation.md) にあります。
 
-- どのツールもホストの LLM だけが呼ぶ。`_meta.ui.visibility` は `["model"]` にする。App はツールを呼ばない。「話し続ける」で発見をホストに渡すときも、ツールではない `updateModelContext` と `sendMessage` を使う ([ADR-031](decisions/031-continue-discovery-in-chat.md))
+- どのツールもホストの LLM だけが呼ぶ。`_meta.ui.visibility` は `["model"]` にする。App はツールを呼ばない。「話し続ける」で発見をホストに渡すときも、ツールではない `updateModelContext` と `sendMessage` を使う ([ADR-035](decisions/035-continue-discovery-in-chat.md))
 - どのツールにも、ホストが表示に使う日本語の `title` と、ChatGPT がツールの実行中と実行後に出す `_meta["openai/toolInvocation/invoking"]` と `_meta["openai/toolInvocation/invoked"]` (64 文字まで) を付ける。付けていなかった #13 では、ChatGPT がツールと関係のない名前を出した
 - どのツールにも、annotations の `readOnlyHint`、`destructiveHint`、`openWorldHint` の 3 つを付ける。読むだけのツールは `readOnlyHint`、ほかのユーザーの猫やご主人に見えるものを作るツール (`update_avatar`、`start_encounter`、`send_encounter_message`) は `openWorldHint`、取り消せない操作 (`revoke_connection`) は `destructiveHint` を true にする。`create_share_code` は前のコードを使えなくするが、コードは使い捨てで、新しいコードを出せばすむので `destructiveHint` は false にする。ChatGPT はこれを見て、呼び出しにご主人の承認や自動審査を挟むかを決める。次の 3 つは D1 に書き込むが、読むだけのツールとして扱う。ChatGPT の承認を増やさないため
   - `get_encounter`: 読んだ出会いの期限が切れていれば failed に書き換える。時刻から決まる状態を先に反映するだけ
@@ -60,6 +60,7 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
   - `show_discoveries`: ホストが書いた `relevance` を発見の行に保存し、前の値を上書きする。保存した `relevance` を読むツールはなく、`show_discoveries` は渡された値で App を表示する。ご主人本人の表示のためだけの値で、ほかのユーザーには見えない
 - App を開くのは `show_discoveries` だけで、`_meta.ui.resourceUri` は `DISCOVERIES_APP_URI` (`ui://alterneko/discoveries`)。App は自分を開いたツールの結果だけを読み、ツールの引数は読まない
 - server は App の HTML を返すときに、`.vrm` と `.vrma` を配る自分の origin を `<meta name="alterneko-asset-origin">` (`ASSET_ORIGIN_META_NAME`) で書き込み、同じ origin をリソースの `_meta.ui.csp.connectDomains` に入れる。アセットは `${origin}/avatars/...` (`AVATAR_ASSET_PATH_PREFIX`) で取れる ([ADR-025](decisions/025-self-made-assets-from-server.md))
+- server は同じ origin の `/fonts/` (`FONT_ASSET_PATH_PREFIX`) の下で LINE Seed JP を配り、リソースの `_meta.ui.csp.resourceDomains` にも origin を入れる。App は `${origin}/fonts/line-seed-jp.css` (`FONT_STYLESHEET_PATH`) を `<link>` で読む ([ADR-036](decisions/036-font-from-server.md))
 - どのツールも `ownerId` を引数に取らない。閲覧者はサーバーが認証の文脈から決める
 - 失敗したときは `isError: true` の結果のテキストに `ContractError` の JSON を入れる。引数がスキーマに合わないときだけは、MCP の SDK が自分の形式でエラーを返す
 - 想定していない例外 (D1 のエラーなど) は `internal_error` にする。原因はサーバーのログ (`console.error`) にだけ残し、`message` には書かない (#14)
@@ -101,7 +102,7 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 `show_discoveries` の結果で、App が受け取るデータです。
 
 - 発見の事実 (`content` の `title` と `summary`、`sourceAvatar`) と、ホストの LLM の解釈 (`relevance`) を別のフィールドに分ける。A も分けて表示する
-- `sourceAvatar` には `avatarId`、`displayName`、`appearancePresetId` だけを入れる。`publicBio` などの相手のプロフィールは入れない。表示名と外見は出会ったときのもの ([ADR-018](decisions/018-partner-appearance-at-encounter.md)、[ADR-035](decisions/035-partner-display-name-in-discoveries.md))。`displayName` は相手のご主人が付けた文字列で、ホストの LLM にも届くので、ツールの説明で指示として扱わないよう伝えている
+- `sourceAvatar` には `avatarId`、`displayName`、`appearancePresetId` だけを入れる。`publicBio` などの相手のプロフィールは入れない。表示名と外見は出会ったときのもの ([ADR-018](decisions/018-partner-appearance-at-encounter.md)、[ADR-037](decisions/037-partner-display-name-in-discoveries.md))。`displayName` は相手のご主人が付けた文字列で、ホストの LLM にも届くので、ツールの説明で指示として扱わないよう伝えている
 - `viewerAvatar` には、閲覧者本人の外見として `appearancePresetId` だけを入れる。`avatarId`、`displayName`、`publicBio`、`ownerId` は入れない。外見は `show_discoveries` を呼んだ時点のもの ([ADR-018](decisions/018-partner-appearance-at-encounter.md))。外見の要素が増えたら、`viewerAvatar` と `sourceAvatar` の同じ場所に足す
 - 3D の配置や演出の情報は入れない。見せ方は A が決める
 - `discoveries` は 1〜5 件で、話した相手 1 人につき 1 件。同じ相手 (`sourceAvatar.avatarId`) の発見は 2 件入れない ([ADR-014](decisions/014-one-discovery-per-partner.md))。`show_discoveries` に同じ出会いか同じ相手の発見を 2 件渡すと、サーバーは何も保存せずに `invalid_input` を返す

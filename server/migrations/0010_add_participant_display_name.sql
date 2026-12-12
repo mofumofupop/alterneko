@@ -1,6 +1,6 @@
 -- Migration number: 0010 	 2026-12-12T09:00:00.000Z
 
--- show_discoveries で、相手の猫の表示名を出会ったときのもので返す (ADR-035)。外見と同じく、あとで相手が update_avatar で名前を変えても、App には出会ったときの名前を出す (ADR-018)。
+-- show_discoveries で、相手の猫の表示名を出会ったときのもので返す (ADR-037)。外見と同じく、あとで相手が update_avatar で名前を変えても、App には出会ったときの名前を出す (ADR-018)。
 -- 移行前の出会いに当時の名前は残っていないので、既存の行は移行時点の表示名で埋める。
 ALTER TABLE encounter_participants ADD COLUMN display_name TEXT CHECK (length(display_name) BETWEEN 1 AND 32);
 

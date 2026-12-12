@@ -22,7 +22,7 @@ const duplicatesOf = (values: string[]) =>
 /**
  * 閲覧者に持ち帰った発見を、ホストの LLM が書いた relevance と合わせて DiscoveryCollection にする (ADR-008)。
  * relevance は閲覧者の発見の行に保存し、呼ばれるたびに上書きする。並びは出会った順 (ADR-014)。
- * 相手の表示名と外見は出会いに入ったときのもの、本人の外見は呼んだ時点のもの (ADR-018、ADR-035)。
+ * 相手の表示名と外見は出会いに入ったときのもの、本人の外見は呼んだ時点のもの (ADR-018、ADR-037)。
  * 閲覧者が次の相手を探している途中 (waiting) なら、その出会いを canceled にする (ADR-034)。
  * 閲覧者の発見でない ID があれば not_found、同じ出会いか同じ相手の発見が 2 件あれば invalid_input を返し、何も保存しない。
  *

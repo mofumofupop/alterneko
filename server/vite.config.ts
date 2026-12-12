@@ -14,6 +14,11 @@ import {
   SERVED_AVATAR_DIRS,
   servedAvatarFiles,
 } from "./scripts/served-avatars.ts";
+import {
+  FONT_PACKAGE_DIR,
+  fontFilesDir,
+  readServedFonts,
+} from "./scripts/served-fonts.ts";
 
 /** 静的アセットにするファイルを写しておく場所。リポジトリには入らない */
 const STAGED_ASSETS_DIR = join(
@@ -47,6 +52,38 @@ const avatarAssets = (): Plugin => ({
       }
     }
     return { publicDir: STAGED_ASSETS_DIR };
+  },
+});
+
+/**
+ * LINE Seed JP を /fonts/ の下で配る (#90、ADR-036)。
+ * /fonts/line-seed-jp.css は版で変えないパスに置き、woff2 と LICENSE は /fonts/line-seed-jp/<版>/ に置く。
+ * 古い版のフォルダは、アバターと同じく写し先を丸ごと消さずに、いまの版のほかだけを消す。
+ */
+const fontAssets = (): Plugin => ({
+  name: "alterneko-font-assets",
+  config: () => {
+    const { version, stylesheet, files } = readServedFonts();
+    const fontsDir = join(STAGED_ASSETS_DIR, "fonts");
+    const to = join(fontsDir, fontFilesDir(version));
+    mkdirSync(to, { recursive: true });
+    for (const file of files) {
+      cpSync(join(FONT_PACKAGE_DIR, "files", file), join(to, file));
+    }
+    // SIL OFL 1.1 は、フォントと一緒に著作権の表示とライセンスを配ることを求める
+    cpSync(join(FONT_PACKAGE_DIR, "LICENSE"), join(to, "LICENSE.txt"));
+    for (const file of readdirSync(to)) {
+      if (file !== "LICENSE.txt" && !files.includes(file)) {
+        rmSync(join(to, file), { force: true });
+      }
+    }
+    const familyDir = join(fontsDir, "line-seed-jp");
+    for (const dir of readdirSync(familyDir)) {
+      if (dir !== version) {
+        rmSync(join(familyDir, dir), { recursive: true, force: true });
+      }
+    }
+    writeFileSync(join(fontsDir, "line-seed-jp.css"), stylesheet);
   },
 });
 
@@ -95,42 +132,6 @@ const brandAssets = (): Plugin => ({
       join(STAGED_ASSETS_DIR, "favicon.ico"),
       pngToIco(readFileSync(ICON_FILE)),
     );
-  },
-});
-
-const LINE_SEED_JP_DIR = join(
-  import.meta.dirname,
-  "node_modules/@fontsource/line-seed-jp",
-);
-const SERVED_FONT_WEIGHTS = ["400", "700"];
-
-/**
- * Figma の UI と同じ LINE Seed JP を、/authorize のために /fonts/ の下で同じオリジンから配る。
- * 外のフォントのサービスを使うと、CSP やログインの画面を開いた人の情報の扱いを考え直すことになるため。
- * Fontsource の woff2 は文字の範囲ごとに分かれていて、ブラウザは画面の文字を含むファイルだけを取りに来る。
- * 使う太さの woff2 だけを写すので、CSS から woff の指定を外す。ライセンス (OFL 1.1) の文も一緒に置く。
- */
-const fontAssets = (): Plugin => ({
-  name: "alterneko-font-assets",
-  config: () => {
-    const to = join(STAGED_ASSETS_DIR, "fonts", "line-seed-jp");
-    mkdirSync(join(to, "files"), { recursive: true });
-    const css = SERVED_FONT_WEIGHTS.map((weight) =>
-      readFileSync(join(LINE_SEED_JP_DIR, `${weight}.css`), "utf8").replace(
-        /, url\([^)]+\.woff\) format\('woff'\)/g,
-        "",
-      ),
-    ).join("\n");
-    writeFileSync(join(to, "line-seed-jp.css"), css);
-    for (const file of readdirSync(join(LINE_SEED_JP_DIR, "files")).filter(
-      (name) =>
-        SERVED_FONT_WEIGHTS.some((weight) =>
-          name.endsWith(`-${weight}-normal.woff2`),
-        ),
-    )) {
-      cpSync(join(LINE_SEED_JP_DIR, "files", file), join(to, "files", file));
-    }
-    cpSync(join(LINE_SEED_JP_DIR, "LICENSE"), join(to, "OFL.txt"));
   },
 });
 

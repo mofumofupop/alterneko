@@ -38,7 +38,8 @@ export const injectAssetOrigin = (html: string, origin: string): string => {
 
 /**
  * DISCOVERIES_APP_URI のリソースを読まれたときに返す contents を作る。
- * ホストは `_meta.ui.csp` で許した宛先にしか App から通信させないので、アセットを配る自分の origin を connectDomains に入れる (#39)。
+ * ホストは `_meta.ui.csp` で許した宛先にしか App から通信させないので、アセットを配る自分の origin を入れる。
+ * VRM は fetch で読むので connectDomains に (#39)、フォントの CSS と woff2 は fetch ではないので resourceDomains に入れる (#90)。
  *
  * @example
  * discoveriesAppContents(html, "https://alterneko.mfmf.moe");
@@ -48,6 +49,8 @@ export const discoveriesAppContents = (html: string, origin: string) => [
     uri: DISCOVERIES_APP_URI,
     mimeType: MCP_APP_MIME_TYPE,
     text: injectAssetOrigin(html, origin),
-    _meta: { ui: { csp: { connectDomains: [origin] } } },
+    _meta: {
+      ui: { csp: { connectDomains: [origin], resourceDomains: [origin] } },
+    },
   },
 ];

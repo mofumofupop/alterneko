@@ -1,6 +1,7 @@
 :root {
   color-scheme: light dark;
-  font-family: system-ui, sans-serif;
+  /* LINE Seed JP は server から読む (ADR-036)。読めなければ後ろの書体で出す */
+  font-family: "LINE Seed JP", system-ui, sans-serif;
   line-height: 1.7;
 }
 
