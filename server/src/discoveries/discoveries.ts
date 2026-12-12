@@ -59,11 +59,16 @@ const readDiscoveries = async (
         ORDER BY ev.sequence`,
         )
         .bind(viewerAvatarId, encounterId ?? null),
+      // unsafe で終わった出会いは、終えられた側にも送るよう催促しない。送るかは会話の終わりの案内で選ばせる (ADR-032)。
       db
         .prepare(
           `SELECT p.encounter_id FROM encounter_participants AS p JOIN encounters AS e USING (encounter_id)
         WHERE p.avatar_id = ?1 AND (?2 IS NULL OR p.encounter_id = ?2)
           AND e.status = 'completed' AND p.discoveries_submitted_at IS NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM events AS ev
+            WHERE ev.encounter_id = p.encounter_id AND ev.end_reason = 'unsafe'
+          )
         ORDER BY e.started_at`,
         )
         .bind(viewerAvatarId, encounterId ?? null),
@@ -162,6 +167,9 @@ export const submitDiscovery = async (
   }
   if (summary.discoveriesSubmitted === true) {
     return { ok: false, reason: "already_submitted" } as const;
+  }
+  if (conversation.endedUnsafeBy === "self") {
+    return { ok: false, reason: "ended_unsafe_by_self" } as const;
   }
   const evidenceIds = discovery.evidenceEventIds;
   if (new Set(evidenceIds).size !== evidenceIds.length) {

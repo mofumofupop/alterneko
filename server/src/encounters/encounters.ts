@@ -45,6 +45,7 @@ type EventRow = {
   sequence: number;
   seat: number;
   text: string;
+  end_reason: string | null;
 };
 
 // 出会いに入った時点の閲覧者の外見。show_discoveries で相手の外見として返す (ADR-018)。
@@ -131,7 +132,7 @@ const readConversation = async (
       .bind(encounterId),
     db
       .prepare(
-        `SELECT e.event_id, e.sequence, p.seat, e.text
+        `SELECT e.event_id, e.sequence, p.seat, e.text, e.end_reason
         FROM events AS e JOIN encounter_participants AS p
           ON p.encounter_id = e.encounter_id AND p.avatar_id = e.author_avatar_id
         WHERE e.encounter_id = ? ORDER BY e.sequence`,
@@ -148,14 +149,13 @@ const readConversation = async (
   if (encounter === undefined || viewer === undefined) {
     return null;
   }
-  const events: ConversationEvent[] = (eventResult.results as EventRow[]).map(
-    (row) => ({
-      eventId: EventIdSchema.parse(row.event_id),
-      sequence: row.sequence,
-      seat: row.seat,
-      text: row.text,
-    }),
-  );
+  const eventRows = eventResult.results as EventRow[];
+  const events: ConversationEvent[] = eventRows.map((row) => ({
+    eventId: EventIdSchema.parse(row.event_id),
+    sequence: row.sequence,
+    seat: row.seat,
+    text: row.text,
+  }));
   const summary = EncounterSummarySchema.parse({
     encounterId: encounter.encounter_id,
     status: encounter.status,
@@ -180,12 +180,21 @@ const readConversation = async (
         ? ("self" as const)
         : ("partner" as const)
       : undefined;
+  // unsafe で会話を終えた人には発見を求めない (ADR-032)。
+  const unsafeEnder = eventRows.find((row) => row.end_reason === "unsafe");
+  const endedUnsafeBy =
+    unsafeEnder === undefined
+      ? undefined
+      : unsafeEnder.seat === viewer.seat
+        ? ("self" as const)
+        : ("partner" as const);
   return {
     summary,
     viewerSeat: viewer.seat,
     firstSpeakerSeat: encounter.first_speaker_seat,
     events,
     silent,
+    endedUnsafeBy,
   };
 };
 
@@ -439,7 +448,8 @@ export const sendEncounterMessage = async (
   }
   const eventId = `evt_${crypto.randomUUID()}`;
   // 1 通目で終えると、送った側には根拠にできる相手の発言が 1 つもなく、発見を送れない (ADR-014)。そのため 1 通目の end は無視する。
-  const ends = (end && sequence > 1) || sequence >= MESSAGE_LIMIT;
+  const endsByEnd = end && sequence > 1;
+  const ends = endsByEnd || sequence >= MESSAGE_LIMIT;
   const move = (() => {
     if (sequence === 1) {
       return "first";
@@ -453,8 +463,8 @@ export const sendEncounterMessage = async (
   const [inserted] = await db.batch([
     db
       .prepare(
-        `INSERT INTO events (event_id, encounter_id, sequence, author_avatar_id, text, move, ends_conversation, created_at)
-        SELECT ?, ?, ?, ?, ?, ?, ?, ? FROM encounters WHERE encounter_id = ? AND status = 'active'
+        `INSERT INTO events (event_id, encounter_id, sequence, author_avatar_id, text, move, ends_conversation, end_reason, created_at)
+        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? FROM encounters WHERE encounter_id = ? AND status = 'active'
         ON CONFLICT (encounter_id, sequence) DO NOTHING
         RETURNING event_id`,
       )
@@ -466,6 +476,7 @@ export const sendEncounterMessage = async (
         text,
         move,
         ends ? 1 : 0,
+        endsByEnd ? endReason : null,
         nowIso,
         encounterId,
       ),
