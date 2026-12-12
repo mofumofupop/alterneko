@@ -92,6 +92,9 @@ importers:
       '@cloudflare/vite-plugin':
         specifier: 2.0.1
         version: 2.0.1(@types/node@26.6.11)(vite@8.4.2(@types/node@26.6.11)(yaml@2.9.1))(workerd@1.20261207.1)
+      '@fontsource/line-seed-jp':
+        specifier: 5.3.3
+        version: 5.3.3
       cf:
         specifier: 1.0.0
         version: 1.0.0(@types/node@26.6.11)
@@ -176,6 +179,9 @@ packages:
 
   '@emnapi/runtime@1.11.3':
     resolution: {integrity: sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==}
+
+  '@fontsource/line-seed-jp@5.3.3':
+    resolution: {integrity: sha512-OivTLcqGk27Pmr51bG1mKn+Iig/SzjgJKTaH3yV7QbG29VKIwq0wFNdOGEOOuJAWH1DajwHmgcG5kOWrwlXZ6g==}
 
   '@hono/node-server@2.1.11':
     resolution: {integrity: sha512-KzKz9vl4vvr1vgLHamj+g5uonbrj5NwAdO3yzOS6cd2HjALVeOgTgeZOyAzNxejbkfOOPIcvuf/Tg8l1pEFLog==}
@@ -1946,6 +1952,8 @@ snapshots:
     dependencies:
       tslib: 2.9.1
     optional: true
+
+  '@fontsource/line-seed-jp@5.3.3': {}
 
   '@hono/node-server@2.1.11(hono@4.13.24)':
     dependencies:
