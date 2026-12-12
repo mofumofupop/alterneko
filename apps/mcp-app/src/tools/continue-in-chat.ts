@@ -111,10 +111,11 @@ export const BUSY_REASON = "ほかの発見をチャットに送っていると�
  */
 export const singleFlight = <Args extends unknown[]>(
   task: (...args: Args) => Promise<ContinueResult>,
+  busyReason = BUSY_REASON,
 ) => {
   let running = false;
   return async (...args: Args): Promise<ContinueResult> => {
-    if (running) return { ok: false, reason: BUSY_REASON };
+    if (running) return { ok: false, reason: busyReason };
     running = true;
     try {
       return await task(...args);

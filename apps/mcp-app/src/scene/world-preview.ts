@@ -141,7 +141,7 @@ async function main() {
     if (width === 0 || height === 0) return;
     renderer.setSize(width, height);
     camera.aspect = width / height;
-    world.frame(camera, partnerCount);
+    world.frame(camera, { kind: "encounter", partnerCount });
   };
   new ResizeObserver(fit).observe(stage);
   fit();

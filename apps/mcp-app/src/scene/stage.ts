@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { createWorld, type World } from "./world.ts";
+import { createWorld, type StageLayout, type World } from "./world.ts";
 import type { WorldTheme } from "./world-look.ts";
 
 export type Stage = {
@@ -24,12 +24,12 @@ export const canUseWebGL = () => {
 
 /**
  * 3D の舞台を container に作る。カメラは固定し、自由には回せない (handoff の案)。
- * カメラの位置と画角はワールドが、本人の猫と相手の猫 partnerCount 体が収まるように決める。
+ * カメラの位置と画角はワールドが、layout の猫がすべて収まるように決める。
  * 舞台が画面の外にあるか、タブが隠れているあいだは描画を止める。
  */
 export const createStage = (
   container: HTMLElement,
-  partnerCount: number,
+  layout: StageLayout,
   theme: WorldTheme,
 ): Stage => {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
@@ -50,7 +50,7 @@ export const createStage = (
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     // 幅が狭いときは、ワールドがカメラを下げて猫が切れないようにする
-    world.frame(camera, partnerCount);
+    world.frame(camera, layout);
   };
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(container);
