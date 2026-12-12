@@ -1,0 +1,22 @@
+# ADR-036: App の文字は LINE Seed JP にし、server が /fonts/ の下で配る
+
+- 日付: 2026-12-12
+- ステータス: Proposed (#79 で決めたことを、A 担当の usamimi39 が #90 で進めた。server の配信と CSP は B の範囲なので、PR で B 担当のまろん｡のレビューを受ける)
+- 背景: #79 で、App の文字を LINE Seed JP で出すことにした。LINE Seed JP は SIL OFL 1.1 で、自分で配ってよい。App の HTML は server に埋め込んでいて (約 1.07 MB、[ADR-020](020-embed-app-html.md))、日本語のフォントを入れると Worker のサイズに響く。Google Fonts などの外部のサービスは使わず、VRM と同じく server が配る ([ADR-025](025-self-made-assets-from-server.md))
+- 選択肢:
+  - フォントの出どころ: npm の `@fontsource/line-seed-jp` / 配布元のフォントを自分で分割する
+  - 配り方: 静的アセット / R2 ([ADR-030](030-avatar-assets-in-r2.md))
+  - App での読み方: server が配る CSS を `<link>` で読む / App が `FontFace` で woff2 を 1 つずつ読む
+  - 版の付け方: CSS と woff2 の両方のパスに版を付ける / woff2 のフォルダだけに版を付け、CSS は版で変えないパスに置く
+- 決定:
+  - `@fontsource/line-seed-jp` (OFL-1.1) を server の devDependencies に入れ、版を固定する。太さは Regular (400) と Bold (700) の 2 つ。`unicode-range` で分割した woff2 だけを配り、woff は配らない
+  - server のビルド (`server/vite.config.ts`) で、fontsource の `400.css` と `700.css` を 1 つにまとめた CSS を作り、`/fonts/line-seed-jp.css` で配る。woff2 と、OFL のライセンス (`LICENSE.txt`) は `/fonts/line-seed-jp/<fontsource の版>/` に置く。CSS の中の URL は、このフォルダへの相対パスにする
+  - アバターと同じく静的アセットで配る。R2 から配るようにするときは、フォントも同じ扱いにする
+  - `/fonts/` の下は Worker が先に受け (`runWorkerFirst`)、`/avatars/` と同じく `Access-Control-Allow-Origin: *` を付ける。woff2 と LICENSE には 1 年の `immutable` のキャッシュを付ける。版で変えない CSS には `no-cache` を付け、使うたびに server に確かめさせる。静的アセットには、いまの版のフォルダしかないので、CSS を期限付きで覚えさせると、版を上げたあとに消えた版の woff2 を指したままになる (PR #93 のレビュー)
+  - App のリソースの `_meta.ui.csp` に `resourceDomains: [origin]` を足す。フォントの CSS と woff2 は fetch ではないので、`connectDomains` では許されない
+  - 配るパスの接頭辞 `/fonts/` (`FONT_ASSET_PATH_PREFIX`) と CSS のパス `/fonts/line-seed-jp.css` (`FONT_STYLESHEET_PATH`) を `packages/contracts` の定数にする。版は server だけが知り、App は知らなくてよい
+  - server の `/authorize` の画面 (#86) も、同じ `/fonts/line-seed-jp.css` を同じ origin から読む。#86 で入った `/fonts/line-seed-jp/line-seed-jp.css` と `files/` の配り方は、この形にまとめた
+  - App は、server が `<meta name="alterneko-asset-origin">` で渡す origin から CSS の URL を作り、`<link rel="stylesheet">` で読む。`font-family` は `"LINE Seed JP", system-ui, sans-serif` にし、読めないとき (origin がない、ホストの CSP が止めた、など) は端末の書体で出す。fontsource の CSS は `font-display: swap` なので、読み込みのあいだも文字は出る
+- 理由: fontsource は `unicode-range` での分割と CSS を用意してくれているので、自分で分割しなくてよい。CSS を server が作れば、App は woff2 のファイル名も版も知らずにすみ、fontsource の版を上げても App を作り直さなくてよい。`<link>` で読めば、ブラウザが `unicode-range` を見て、画面に出る文字のファイルだけを取る。woff2 のフォルダに版を付ければ、woff2 は長くキャッシュできる。CSS を毎回確かめさせれば、版を上げたデプロイのあとすぐに新しい版の woff2 を指す。古い版も配り続ける案もあるが、Workers Builds はビルドのたびにまっさらな環境で動くので、古い版のファイルを残すには別の置き場所が要る
+- 代償: 静的アセットのファイルが約 250 個 (約 4.8 MB) 増える。Workers の無料プランの静的アセットの上限 (20,000 ファイル、1 ファイル 25 MiB) には余裕がある。CSS の取得が 1 回増え、そのあと woff2 を取るので、最初の表示はしばらく端末の書体で出る。App を開くたびに CSS を確かめる通信が 1 回あり、Worker のリクエストも 1 回増える (中身が同じなら 304 で、本文は返らない)。デプロイのちょうどその瞬間に CSS と woff2 を読んでいる App は、1 回だけ端末の書体で出ることがある。開発サーバー (5174) を直接開いたときは、`VITE_AVATAR_URL` に `pnpm dev` の server を入れないと LINE Seed JP で出ない
+- 次に検証すること: Claude と ChatGPT の iframe の中で、CSP で止められずにフォントが読めるか。最初の表示で読むファイルの数と大きさ

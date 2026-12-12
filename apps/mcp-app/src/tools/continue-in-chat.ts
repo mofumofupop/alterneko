@@ -19,7 +19,7 @@ export type ContinuedDiscovery = {
 };
 
 /**
- * チャットに送る文。発見の文章は入れない定型文にする (ADR-031)。
+ * チャットに送る文。発見の文章は入れない定型文にする (ADR-035)。
  * user の発言として送るので、相手の発言に由来する文を混ぜると、ご主人が言ったように見えてしまう。
  */
 export const CONTINUE_MESSAGE =
@@ -27,7 +27,7 @@ export const CONTINUE_MESSAGE =
 
 /**
  * ホストが ui/update-model-context と ui/message の両方でテキストを受け取れるときだけ true を返す。
- * 片方だけでは話題を引き継げないので、ボタンを出さない (ADR-031)。
+ * 片方だけでは話題を引き継げないので、ボタンを出さない (ADR-035)。
  */
 export const canContinueInChat = (
   bridge: Pick<ChatBridge, "getHostCapabilities">,

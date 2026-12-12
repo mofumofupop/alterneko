@@ -6,6 +6,7 @@ import {
   type ConsentDescription,
   type OAuthHelpers,
 } from "@cloudflare/workers-oauth-provider";
+import { FONT_STYLESHEET_PATH } from "@alterneko/contracts";
 import { Hono } from "hono";
 import * as z from "zod/v4";
 import { ICON_PATH } from "../mcp/server-info.ts";
@@ -41,8 +42,8 @@ const brandImage = (name: string, alt: string) => `<picture>
 // 中身が正しいかは見ず、8 文字かどうかだけを見る。
 const SHARE_CODE_PATTERN = String.raw`[\s\-－]*(?:[0-9A-Za-z０-９Ａ-Ｚａ-ｚ][\s\-－]*){8}`;
 
-// LINE Seed JP は server が静的アセットとして同じオリジンから配る (vite.config.ts の fontAssets)。
-const FONT_STYLESHEET_PATH = "/fonts/line-seed-jp/line-seed-jp.css";
+// LINE Seed JP は server が静的アセットとして同じオリジンから配る (vite.config.ts の fontAssets、ADR-036)。
+// App と同じ CSS を読む。パスは contracts の FONT_STYLESHEET_PATH (/fonts/line-seed-jp.css)。
 
 // 値は Figma の「UI 決定版」の部品と変数「UI 現状」(Light と Dark) に合わせ、App と見た目を揃える (#75)。
 // ダークの枠だけのボタン (許可しない、コードではじめる) は、Figma の変数と違って枠の線を付けない。線の幅は残してライトと寸法を揃える。

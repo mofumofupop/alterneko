@@ -6,7 +6,7 @@ import {
 import { createMcpHonoApp } from "@modelcontextprotocol/hono";
 import { type AuthInfo, createMcpHandler } from "@modelcontextprotocol/server";
 import { env } from "cloudflare:workers";
-import { isAvatarAssetPath, serveAvatarAsset } from "./assets/avatar-assets.ts";
+import { publicAssetKind, servePublicAsset } from "./assets/public-assets.ts";
 import {
   type AuthorizeEnv,
   type AuthProps,
@@ -135,7 +135,7 @@ const providerFor = (origin: string): OAuthProvider<AuthorizeEnv> => {
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-/** Worker が受け取る env。ASSETS は /avatars/ の .vrm と .vrma を配る静的アセット (ADR-025) */
+/** Worker が受け取る env。ASSETS は /avatars/ の .vrm と .vrma と、/fonts/ のフォントを配る静的アセット (ADR-025、ADR-036) */
 type WorkerEnv = AuthorizeEnv & { ASSETS: Fetcher };
 
 export default {
@@ -145,10 +145,11 @@ export default {
     ctx: ExecutionContext,
   ): Promise<Response> => {
     const url = new URL(request.url);
-    // cloudflare.config.ts の runWorkerFirst で、/avatars/ の下だけは静的アセットより先にここへ届く。
+    // cloudflare.config.ts の runWorkerFirst で、/avatars/ と /fonts/ の下だけは静的アセットより先にここへ届く。
     // ログインは要らない。リポジトリで公開している自前のアセットだけを配る。
-    if (isAvatarAssetPath(url.pathname)) {
-      return serveAvatarAsset(request, env.ASSETS);
+    const assetKind = publicAssetKind(url.pathname);
+    if (assetKind) {
+      return servePublicAsset(request, env.ASSETS, assetKind);
     }
     // OAuth は https か、ループバックの http でしか使えない。ほかの http は OAuthProvider を作るときに例外になる。
     if (url.protocol !== "https:" && !LOOPBACK_HOSTS.has(url.hostname)) {

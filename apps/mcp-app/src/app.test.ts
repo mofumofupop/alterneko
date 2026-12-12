@@ -2,6 +2,7 @@ import { ASSET_ORIGIN_META_NAME } from "@alterneko/contracts";
 import { describe, expect, it } from "vitest";
 import { resolveAppearance, UNKNOWN_LABEL } from "./avatar/appearance.ts";
 import {
+  fontStylesheetUrl,
   motionUrl,
   readAssetOriginMeta,
   resolveAssetConfig,
@@ -123,6 +124,32 @@ describe("resolveAssetConfig", () => {
       location: location("?motions=none"),
     });
     expect(motionUrl(config, "idle")).toBeNull();
+  });
+});
+
+describe("fontStylesheetUrl", () => {
+  it("取得元の /fonts/line-seed-jp.css を返す", () => {
+    const config = resolveAssetConfig({
+      metaOrigin: "https://alterneko.example.com",
+      envBaseUrl: undefined,
+      isDev: false,
+      isStandalone: false,
+      location: location(),
+    });
+    expect(fontStylesheetUrl(config)?.href).toBe(
+      "https://alterneko.example.com/fonts/line-seed-jp.css",
+    );
+  });
+
+  it("取得元がなければ読まない", () => {
+    const config = resolveAssetConfig({
+      metaOrigin: undefined,
+      envBaseUrl: undefined,
+      isDev: false,
+      isStandalone: false,
+      location: location(),
+    });
+    expect(fontStylesheetUrl(config)).toBeNull();
   });
 });
 
