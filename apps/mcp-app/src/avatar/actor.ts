@@ -75,7 +75,7 @@ export class Actor {
   private silhouette: THREE.Mesh | null = null;
 
   /**
-   * @param translucent 掲示板で読んだだけで会っていない猫なら true。出会った相手と見分けられるよう半透明で立たせる (ADR-033)
+   * @param translucent true なら半透明で立たせる。体の内側や奥の面は透けない
    */
   constructor(
     readonly label: string,

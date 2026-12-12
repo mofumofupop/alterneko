@@ -160,15 +160,14 @@ const showStage = (collection: DiscoveryCollection) => {
     config,
   );
   // いまは最初の相手 1 体だけを描く (#46)。2 体目以降は一覧の場面で扱う
-  // 出会った相手がいなければ、掲示板で読んだ話の書き手を半透明で立たせる。会ってはいないので、出会った相手と見分けられるようにする (#112、ADR-033)
+  // 出会った相手がいなければ、掲示板で読んだ話の書き手を、出会った相手と同じ見た目で立たせる (#112、ADR-033)
   const met = collection.discoveries.flatMap((discovery) =>
     discovery.origin === "encounter" ? [discovery] : [],
   );
   const readOnBoard = collection.discoveries.flatMap((discovery) =>
     discovery.origin === "board" ? [discovery] : [],
   );
-  const onlyReadOnBoard = met.length === 0;
-  const partners = (onlyReadOnBoard ? readOnBoard : met).slice(0, 1);
+  const partners = (met.length === 0 ? readOnBoard : met).slice(0, 1);
   const currentStage = createStage(
     stageElement,
     partners.length,
@@ -196,7 +195,7 @@ const showStage = (collection: DiscoveryCollection) => {
     const spot = partnerSpots[index];
     if (!spot) throw new Error("相手の猫の場所が足りません");
     return {
-      actor: place(new Actor(appearance.label, onlyReadOnBoard), spot),
+      actor: place(new Actor(appearance.label), spot),
       appearance,
     };
   });
