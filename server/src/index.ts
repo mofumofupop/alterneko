@@ -97,6 +97,11 @@ mcpApp.all(MCP_PATH, (c) =>
 // 型の引数に Env を使うと、cloudflare.config.ts がこのファイルの型から Env を作るので型が循環する。
 const providers = new Map<string, OAuthProvider<AuthorizeEnv>>();
 
+// 既定の 1 時間だと、つないだクライアントが毎時リフレッシュし、そのたびに KV に 2 回書く。
+// KV の書き込みは無料プランで 1 日 1,000 回までなので、24 時間に伸ばす (#76)。
+// 接続を取り消すと revokeGrant がアクセストークンも消すので、伸ばしても取り消しはすぐ効く。
+const ACCESS_TOKEN_TTL_SECONDS = 24 * 60 * 60;
+
 const providerFor = (origin: string): OAuthProvider<AuthorizeEnv> => {
   let provider = providers.get(origin);
   if (provider === undefined) {
@@ -109,6 +114,7 @@ const providerFor = (origin: string): OAuthProvider<AuthorizeEnv> => {
       // MCP Inspector など、Client ID Metadata Document に対応していないクライアントのため。
       clientRegistrationEndpoint: "/oauth/register",
       clientIdMetadataDocumentEnabled: true,
+      accessTokenTTL: ACCESS_TOKEN_TTL_SECONDS,
       resourceMetadata: {
         resource: `${origin}${MCP_PATH}`,
         authorization_servers: [origin],
