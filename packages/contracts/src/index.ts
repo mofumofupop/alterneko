@@ -4,8 +4,18 @@ export {
   InternalAvatarSchema,
   PublicAvatarSchema,
 } from "./avatar.ts";
-export type { Discovery, Verification } from "./discovery.ts";
-export { DiscoverySchema, VerificationSchema } from "./discovery.ts";
+export type {
+  BoardDiscovery,
+  Discovery,
+  DiscoveryOrigin,
+  Verification,
+} from "./discovery.ts";
+export {
+  BoardDiscoverySchema,
+  DiscoveryOriginSchema,
+  DiscoverySchema,
+  VerificationSchema,
+} from "./discovery.ts";
 export type { EncounterStatus, EncounterSummary } from "./encounter.ts";
 export { EncounterStatusSchema, EncounterSummarySchema } from "./encounter.ts";
 export type { ContractError, EncounterFailureReason } from "./errors.ts";

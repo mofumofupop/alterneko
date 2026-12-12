@@ -9,6 +9,7 @@
         "title": "衣装のシルエット設計",
         "summary": "服飾の、シルエットから決める考え方を 3D の衣装づくりに応用できるかもしれない"
       },
+      "origin": "encounter",
       "sourceAvatar": {
         "avatarId": "av_shiro",
         "displayName": "しろ",
@@ -24,6 +25,7 @@
         "title": "締め切りから逆算した作業の分け方",
         "summary": "発表の日から逆に、1 日ごとに見せられるものを決めて作業を分けている"
       },
+      "origin": "encounter",
       "sourceAvatar": {
         "avatarId": "av_yuki",
         "displayName": "ゆき",
@@ -39,6 +41,7 @@
         "title": "失敗した録音を残しておく理由",
         "summary": "うまくいかなかった録音も消さずに残し、あとで聞き比べて癖を見つけている"
       },
+      "origin": "encounter",
       "sourceAvatar": {
         "avatarId": "av_kuro",
         "displayName": "くろ",
@@ -54,6 +57,7 @@
         "title": "毎朝 15 分だけ描く",
         "summary": "上手く描こうとせず、毎朝 15 分だけ手を動かすことを 1 年続けている"
       },
+      "origin": "encounter",
       "sourceAvatar": {
         "avatarId": "av_tora",
         "displayName": "とら",
@@ -69,6 +73,7 @@
         "title": "説明しないと伝わらない UI は失敗か",
         "summary": "相手から出た問い: 使い方を説明しないと伝わらない画面は、作り直すべきなのか"
       },
+      "origin": "encounter",
       "sourceAvatar": {
         "avatarId": "av_hachi",
         "displayName": "はち",
