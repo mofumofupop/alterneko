@@ -1,6 +1,7 @@
 import {
   type AvatarId,
   type EncounterId,
+  EncounterIdSchema,
   EncounterSummarySchema,
   EventIdSchema,
 } from "@alterneko/contracts";
@@ -286,6 +287,35 @@ export const getEncounter = (
   avatarId: AvatarId,
   encounterId: EncounterId,
 ) => readConversation(db, encounterId, avatarId, new Date());
+
+/**
+ * 閲覧者の進んでいる出会い (waiting か active) を返す。なければ null を返す。期限を過ぎていた出会いは failed にして、ないものとして扱う。
+ *
+ * @example
+ * const ongoing = await findOngoingEncounter(env.DB, avatar.avatarId);
+ */
+export const findOngoingEncounter = async (
+  db: D1Database,
+  avatarId: AvatarId,
+) => {
+  const row = await db
+    .prepare(
+      `SELECT p.encounter_id FROM encounter_participants AS p JOIN encounters AS e USING (encounter_id)
+      WHERE p.avatar_id = ? AND e.status IN ('waiting', 'active') LIMIT 1`,
+    )
+    .bind(avatarId)
+    .first<{ encounter_id: string }>();
+  if (row === null) {
+    return null;
+  }
+  const conversation = await getEncounter(
+    db,
+    avatarId,
+    EncounterIdSchema.parse(row.encounter_id),
+  );
+  const status = conversation?.summary.status;
+  return status === "waiting" || status === "active" ? conversation : null;
+};
 
 const FIRST_PROGRESS_CHECK_MILLISECONDS = 2000;
 const PROGRESS_CHECK_INTERVAL_MILLISECONDS = 4000;

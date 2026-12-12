@@ -813,4 +813,66 @@ describe("最大 5 人と続けて話す案内 (ADR-034)", () => {
     expect(INSTRUCTIONS).toContain("次の相手と話す");
     expect(INSTRUCTIONS).not.toContain("start_encounter を 1 回呼び");
   });
+
+  it("取りやめたときと、相手の発言が 1 つもないときも、先に持ち帰った発見を見せさせる", () => {
+    for (const text of [
+      describeEncounter({ status: "canceled" }, pendingOf(2)),
+      describeEncounter(
+        {
+          status: "completed",
+          turnCount: 1,
+          discoveriesSubmitted: false,
+          partnerMessages: [],
+        },
+        pendingOf(2),
+      ),
+    ]) {
+      expect(text).toContain("disc_2");
+      expect(text).toContain(SHOW_DISCOVERIES);
+      expect(text).not.toContain("App は開かず");
+    }
+  });
+
+  it("前のお出かけの残りが混ざっていても、外さずに見せさせる", () => {
+    expect(noPartner(2)).toContain("外さず、この 2 件を 1 回でまとめて見せる");
+    expect(noPartner(2)).not.toContain("今回の交流で話した相手の発見だけ");
+  });
+
+  describe("get_discoveries", () => {
+    const listed = (
+      count: number,
+      input: Partial<Parameters<typeof describeDiscoveries>[0]> = {},
+    ) =>
+      describeDiscoveries({
+        discoveryCount: count,
+        unsubmittedEncounterIds: [],
+        ongoingEncounterIds: [],
+        pending: pendingOf(count),
+        ...input,
+      });
+
+    it("次の相手を探している途中でも、ご主人に頼まれたら見せさせる", () => {
+      const text = listed(1, { ongoingEncounterIds: ["enc_001"] });
+      expect(text).toContain("帰るよう頼まれたなら");
+      expect(text).toContain("disc_1");
+      expect(text).toContain(SHOW_DISCOVERIES);
+    });
+
+    it("指定した出会いに発見がなくても、ほかに見せていない発見があれば、ないとは言わない", () => {
+      const text = listed(1, { discoveryCount: 0 });
+      expect(text).not.toContain("持ち帰った発見はない");
+      expect(text).toContain("disc_1");
+    });
+
+    it("お出かけの途中なら次の相手を探させ、上限に届いていれば探させない", () => {
+      expect(listed(1)).toContain("start_encounter を呼んで次の相手を探す");
+      expect(listed(PARTNER_LIMIT)).not.toContain("start_encounter");
+    });
+  });
+
+  it("発見を送り直したときは、途中の人数で見せる案内に進ませない", () => {
+    expect(CONVERSATION_ERROR_MESSAGES.already_submitted).toContain(
+      "get_encounter",
+    );
+  });
 });

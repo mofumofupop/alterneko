@@ -30,6 +30,7 @@ import { catchUnexpectedFailure } from "../mcp/unexpected-failure.ts";
 import {
   type Conversation,
   CONVERSATION_IDLE_SECONDS,
+  findOngoingEncounter,
   getEncounter,
   sendEncounterMessage,
   startEncounter,
@@ -172,7 +173,12 @@ export const registerEncounterTools = (
     catchUnexpectedFailure("start_encounter", async () => {
       const avatar = await getOrCreateAvatar(env.DB, viewer.ownerId);
       const pending = await listPendingDiscoveries(env.DB, avatar.avatarId);
-      if (pending.length >= PARTNER_LIMIT) {
+      const reachedLimit = pending.length >= PARTNER_LIMIT;
+      // 進んでいる会話があれば、上限に届いていても返す。断ると、相手を待たせたまま会話が切れる。
+      const ongoing = reachedLimit
+        ? await findOngoingEncounter(env.DB, avatar.avatarId)
+        : null;
+      if (reachedLimit && ongoing === null) {
         return failWith({
           code: "invalid_input",
           message: partnerLimitReached(pending),
@@ -181,7 +187,7 @@ export const registerEncounterTools = (
       const conversation = await waitForProgress(
         env.DB,
         avatar.avatarId,
-        await startEncounter(env.DB, avatar.avatarId),
+        ongoing ?? (await startEncounter(env.DB, avatar.avatarId)),
       );
       // 守ることの要点は案内より前に置く。
       return encounterResult(env.DB, avatar.avatarId, conversation, [

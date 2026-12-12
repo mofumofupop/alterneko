@@ -92,7 +92,7 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 | `active` | 会話の途中 |
 | `completed` | 会話が終わった。閲覧者が発見を送ったかどうかは `discoveriesSubmitted` で分かる。発見がなくてもエラーにしない |
 | `failed` | 失敗した。`failureReason` (`no_partner`、`timeout`、`conversation_broken`) が入る |
-| `canceled` | 本人が取りやめた |
+| `canceled` | 本人が取りやめた。相手を探している途中で `show_discoveries` を呼ぶと、サーバーがこの状態にする ([ADR-034](decisions/034-up-to-five-partners.md)) |
 
 `endedAt` は `completed`、`failed`、`canceled` のときだけ、`failureReason` は `failed` のときだけ、`discoveriesSubmitted` は `completed` のときだけ入ります。
 
@@ -148,7 +148,7 @@ pnpm test
 ## 決まっていないこと
 
 - `Verification` の `supported` を何をもって付けるか (context.md 6-6)
-- `canceled` をどのツールで起こすか (`no_partner` の秒数は [ADR-016](decisions/016-encounter-matching.md)、`timeout` と `conversation_broken` の秒数は [ADR-017](decisions/017-message-turns-and-timeouts.md) で決めた)
+- 会話の途中の出会いを `canceled` にする手段 (相手を探している途中は [ADR-034](decisions/034-up-to-five-partners.md)、`no_partner` の秒数は [ADR-016](decisions/016-encounter-matching.md)、`timeout` と `conversation_broken` の秒数は [ADR-017](decisions/017-message-turns-and-timeouts.md) で決めた)
 - マニフェストの実際の中身
 - 出会いを再生する P2 の Scene の形
 

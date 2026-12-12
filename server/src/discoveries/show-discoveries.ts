@@ -22,6 +22,7 @@ const duplicatesOf = (values: string[]) =>
  * 閲覧者に持ち帰った発見を、ホストの LLM が書いた relevance と合わせて DiscoveryCollection にする (ADR-008)。
  * relevance は閲覧者の発見の行に保存し、呼ばれるたびに上書きする。並びは出会った順 (ADR-014)。
  * 相手の外見は出会いに入ったときのもの、本人の外見は呼んだ時点のもの (ADR-018)。
+ * 閲覧者が次の相手を探している途中 (waiting) なら、その出会いを canceled にする (ADR-034)。
  * 閲覧者の発見でない ID があれば not_found、同じ出会いか同じ相手の発見が 2 件あれば invalid_input を返し、何も保存しない。
  *
  * @example
@@ -88,29 +89,37 @@ export const showDiscoveries = async (
   const relevanceById = new Map<string, string>(
     items.map((item) => [item.discoveryId, item.relevance]),
   );
-  await db.batch(
-    items.map((item) =>
+  const viewer = (viewerResult.results as { preset_id: string }[])[0];
+  // relevance は見せた印にもなるので (ADR-034)、結果を組み立てられたときだけ保存する。
+  const collection = DiscoveryCollectionSchema.parse({
+    viewerAvatar: { appearancePresetId: viewer?.preset_id },
+    discoveries: rows.map((row) => ({
+      id: row.discovery_id,
+      content: { title: row.title, summary: row.summary },
+      sourceAvatar: {
+        avatarId: row.source_avatar_id,
+        appearancePresetId: row.source_preset_id,
+      },
+      relevance: { summary: relevanceById.get(row.discovery_id) },
+    })),
+  });
+  await db.batch([
+    ...items.map((item) =>
       db
         .prepare(
           "UPDATE discoveries SET relevance = ? WHERE discovery_id = ? AND for_avatar_id = ?",
         )
         .bind(item.relevance, item.discoveryId, viewerAvatarId),
     ),
-  );
-  const viewer = (viewerResult.results as { preset_id: string }[])[0];
-  return {
-    ok: true,
-    collection: DiscoveryCollectionSchema.parse({
-      viewerAvatar: { appearancePresetId: viewer?.preset_id },
-      discoveries: rows.map((row) => ({
-        id: row.discovery_id,
-        content: { title: row.title, summary: row.summary },
-        sourceAvatar: {
-          avatarId: row.source_avatar_id,
-          appearancePresetId: row.source_preset_id,
-        },
-        relevance: { summary: relevanceById.get(row.discovery_id) },
-      })),
-    }),
-  } as const;
+    // 次の相手を探している途中で帰ってきたら、探すのをやめる。残すと、もう動かない猫とほかの猫が組まれる (ADR-034)。
+    db
+      .prepare(
+        `UPDATE encounters SET status = 'canceled', ended_at = ?
+        WHERE status = 'waiting' AND encounter_id IN (
+          SELECT encounter_id FROM encounter_participants WHERE avatar_id = ?
+        )`,
+      )
+      .bind(new Date().toISOString(), viewerAvatarId),
+  ]);
+  return { ok: true, collection } as const;
 };

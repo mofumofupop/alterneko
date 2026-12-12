@@ -271,7 +271,7 @@ export const RELEVANCE_LENGTH_GUIDE = `relevance の目安は 1〜2 文で ${des
 export const REPORT_GUIDE = `show_discoveries に渡したら、ご主人に、猫が持ち帰ったものとして短く報告する。${REPORT_TO_OWNER}`;
 
 /** 発見を show_discoveries に渡す案内。1 件以上の発見を返したあとに書く (ADR-014) */
-export const SHOW_DISCOVERIES = `それぞれがご主人にどう関係するかを relevance に書いて show_discoveries に渡す。${RELEVANCE_LENGTH_GUIDE}渡すのは、今回の交流で話した相手の発見だけで、話した相手 1 人につき 1 件で、最大 ${PARTNER_LIMIT} 件。ほかの相手の発見とまとめない。${REPORT_GUIDE}`;
+export const SHOW_DISCOVERIES = `それぞれがご主人にどう関係するかを relevance に書いて show_discoveries に渡す。${RELEVANCE_LENGTH_GUIDE}渡すのは、話した相手 1 人につき 1 件で、最大 ${PARTNER_LIMIT} 件。ほかの相手の発見とまとめない。${REPORT_GUIDE}`;
 
 const pendingIds = (pending: PendingDiscovery[]) =>
   pending.map(({ id }) => id).join("、");
@@ -284,7 +284,7 @@ const showPending = (pending: PendingDiscovery[]) =>
       ({ id, title, summary }) => `${id}: ${title}\n${quoteLines(summary)}`,
     ),
     "",
-    `この ${pending.length} 件を 1 回でまとめて見せる。${SHOW_DISCOVERIES}`,
+    `前のお出かけの残りが混ざっていても外さず、この ${pending.length} 件を 1 回でまとめて見せる。${SHOW_DISCOVERIES}`,
   ].join("\n");
 
 const findNextPartner = (pending: PendingDiscovery[]) =>
@@ -410,18 +410,24 @@ export const describeDiscoveries = ({
   /** まだご主人に見せていない発見 (ADR-034) */
   pending?: PendingDiscovery[];
 }): string => {
+  if (ongoingEncounterIds.length > 0 && pending.length > 0) {
+    return `まだ終わっていない出会いがある: ${ongoingEncounterIds.join("、")}。ご主人に発見を見せるよう頼まれたか、帰るよう頼まれたなら、会話の終わりを待たずに次の発見を見せる。頼まれていなければ、App はまだ開かず、get_encounter を呼び直して続ける。\n${showPending(pending)}`;
+  }
   if (ongoingEncounterIds.length > 0) {
     return `まだ終わっていない出会いがある: ${ongoingEncounterIds.join("、")}。発見がないと判断せず、App もまだ開かない。get_encounter を呼び直し、会話が終わってから発見を送る。`;
   }
   if (unsubmittedEncounterIds.length > 0) {
     return `会話を終えて、まだ発見を送っていない出会いがある: ${unsubmittedEncounterIds.join("、")}。show_discoveries より先に、それぞれ get_encounter で相手の発言の一覧を取り、submit_discoveries で発見を 1 件送る。送り終えたら get_discoveries を呼び直す。`;
   }
-  const unseen =
-    pending.length > 0
-      ? `まだご主人に見せていない発見は ${pendingIds(pending)}。ご主人が前の発見を見たいと言ったのでなければ、これを渡す。`
-      : "";
+  if (pending.length > 0) {
+    const keepGoing =
+      pending.length < PARTNER_LIMIT
+        ? "お出かけの途中で、ご主人に頼まれていなければ、show_discoveries はまだ呼ばず、start_encounter を呼んで次の相手を探す。"
+        : "";
+    return `${keepGoing}ご主人に前の発見を見たいと頼まれたなら、上の一覧から選んで show_discoveries に渡す。それ以外は、次の発見を見せる。\n${showPending(pending)}`;
+  }
   return discoveryCount > 0
-    ? `${unseen}${SHOW_DISCOVERIES}`
+    ? SHOW_DISCOVERIES
     : "持ち帰った発見はない。App は開かず、そのことをご主人に伝える。";
 };
 
@@ -450,5 +456,5 @@ export const CONVERSATION_ERROR_MESSAGES: Record<
   encounter_not_completed:
     "会話がまだ終わっていないか、失敗したので、発見を送れない。get_encounter で状態を確かめる。",
   already_submitted:
-    "この出会いの発見はもう受け付けている。送り直さず、get_discoveries で発見を取る。",
+    "この出会いの発見はもう受け付けている。送り直さず、get_encounter で次にすることを確かめる。",
 };

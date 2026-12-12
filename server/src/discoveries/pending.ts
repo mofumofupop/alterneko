@@ -51,8 +51,9 @@ export const listPendingDiscoveries = async (
     )
     .bind(viewerAvatarId, PARTNER_LIMIT)
     .all<PendingRow>();
+  // 時刻は ISO 形式なので、文字列のまま比べれば時刻の順になる。localeCompare は最初の 1 回が重く、CPU 時間の上限に響く。
   return results
-    .toSorted((a, b) => a.started_at.localeCompare(b.started_at))
+    .toSorted((a, b) => (a.started_at < b.started_at ? -1 : 1))
     .map(({ id, title, summary }) =>
       PendingDiscoverySchema.parse({ id, title, summary }),
     );

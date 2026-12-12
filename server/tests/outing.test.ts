@@ -5,6 +5,8 @@ import { submitDiscovery } from "../src/discoveries/discoveries.ts";
 import { listPendingDiscoveries } from "../src/discoveries/pending.ts";
 import { showDiscoveries } from "../src/discoveries/show-discoveries.ts";
 import {
+  findOngoingEncounter,
+  getEncounter,
   sendEncounterMessage,
   startEncounter,
   WAITING_TIMEOUT_SECONDS,
@@ -134,6 +136,29 @@ describe("1 回のお出かけで最大 5 人と話す (ADR-034)", () => {
     expect((await showAll(mike)).ok).toBe(true);
 
     expect(await listPendingDiscoveries(db, mike)).toEqual([]);
+    // 古い発見が残っていても、見せたあとはまた組める。
+    await startEncounter(db, tama);
+    expect((await startEncounter(db, mike)).summary.status).toBe("active");
+  });
+
+  it(`見せていない発見が ${PARTNER_LIMIT} 件を超えたら、新しい ${PARTNER_LIMIT} 件を返す`, async () => {
+    const { db, createAvatar, meet, submit } = setup();
+    const mike = await createAvatar("mike");
+    const encounters = [];
+    for (let count = 0; count <= PARTNER_LIMIT; count++) {
+      encounters.push(await meet(mike, await createAvatar(`partner${count}`)));
+    }
+    for (const encounterId of encounters) {
+      advanceSeconds(1);
+      await submit(mike, encounterId);
+    }
+    const { results } = await db
+      .prepare("SELECT discovery_id FROM discoveries ORDER BY created_at")
+      .all<{ discovery_id: string }>();
+
+    expect(
+      (await listPendingDiscoveries(db, mike)).map(({ id }) => id),
+    ).toEqual(results.slice(1).map((row) => row.discovery_id));
   });
 });
 
@@ -198,6 +223,56 @@ describe("今回もう話した相手とは組まない (ADR-034)", () => {
     const next = await startEncounter(db, mike);
 
     expect(next.summary.encounterId).not.toBe(first.summary.encounterId);
+    const expired = await getEncounter(db, mike, first.summary.encounterId);
+    expect(expired!.summary.failureReason).toBe("no_partner");
     expect(next.summary.status).toBe("waiting");
+  });
+});
+
+// 探している途中で帰ると waiting が残り、もう動かない猫とほかの猫が組まれていた。
+describe("発見を見せたら、次の相手を探すのをやめる (ADR-034)", () => {
+  it("自分の waiting だけを canceled にし、あとから来た猫と組まれない", async () => {
+    const { db, createAvatar, talk, showAll } = setup();
+    const mike = await createAvatar("mike");
+    const tama = await createAvatar("tama");
+    const kuro = await createAvatar("kuro");
+    await talk(mike, tama);
+    const searching = await startEncounter(db, mike);
+    const other = await startEncounter(db, tama);
+
+    await showAll(mike);
+
+    const mine = await getEncounter(db, mike, searching.summary.encounterId);
+    expect(mine!.summary.status).toBe("canceled");
+    const joined = await startEncounter(db, kuro);
+    expect(joined.summary.encounterId).toBe(other.summary.encounterId);
+  });
+
+  it("会話の途中 (active) の出会いは取りやめない", async () => {
+    const { db, createAvatar, talk, showAll } = setup();
+    const mike = await createAvatar("mike");
+    const kuro = await createAvatar("kuro");
+    await talk(mike, await createAvatar("tama"));
+    await startEncounter(db, kuro);
+    await startEncounter(db, mike);
+
+    await showAll(mike);
+
+    expect((await findOngoingEncounter(db, mike))!.summary.status).toBe(
+      "active",
+    );
+  });
+});
+
+describe("findOngoingEncounter", () => {
+  it("期限を過ぎた出会いは、進んでいる出会いとして返さない", async () => {
+    const { db, createAvatar } = setup();
+    const mike = await createAvatar("mike");
+    await startEncounter(db, mike);
+    expect(await findOngoingEncounter(db, mike)).not.toBeNull();
+
+    advanceSeconds(WAITING_TIMEOUT_SECONDS);
+
+    expect(await findOngoingEncounter(db, mike)).toBeNull();
   });
 });

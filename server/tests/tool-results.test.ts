@@ -418,6 +418,10 @@ describe("出会いのツールは、相手を待ってから返す", () => {
     expect(submitted.guidance).not.toContain(SHOW_DISCOVERIES);
 
     let next = await settle(callTool("own_tama", "start_encounter"));
+    // 探している途中でご主人に「帰っておいで」と頼まれたときに、見せる発見が分かる。
+    const listed = await callTool("own_tama", "get_discoveries");
+    expect(listed.guidance).toContain("帰るよう頼まれたなら");
+    expect(listed.guidance).toContain(SHOW_DISCOVERIES);
     expect(next.guidance).not.toContain(SHOW_DISCOVERIES);
     while (next.value.status === "waiting") {
       next = await settle(
@@ -489,5 +493,25 @@ describe("出会いのツールは、相手を待ってから返す", () => {
     expect(result.content[0]!.text).toContain("invalid_input");
     expect(result.content[0]!.text).toContain("show_discoveries");
     expect(result.content[0]!.text).toContain(`disc_${PARTNER_LIMIT}`);
+
+    // 会話が進んでいれば、上限に届いていてもその会話を返す。
+    sqlite
+      .prepare(
+        "INSERT INTO encounters (encounter_id, status, started_at, first_speaker_seat) VALUES ('enc_ongoing', 'active', ?, 1)",
+      )
+      .run(now);
+    const tama = (await callTool("own_tama", "get_my_avatar")).value;
+    for (const [seat, id] of [tama.avatarId, avatarId].entries()) {
+      sqlite
+        .prepare(
+          "INSERT INTO encounter_participants (encounter_id, avatar_id, seat, joined_at) VALUES ('enc_ongoing', ?, ?, ?)",
+        )
+        .run(id as string, seat, now);
+    }
+    const ongoing = await callTool("own_mike", "start_encounter");
+    expect(ongoing.value).toMatchObject({
+      encounterId: "enc_ongoing",
+      status: "active",
+    });
   });
 });
