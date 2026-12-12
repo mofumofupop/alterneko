@@ -543,12 +543,16 @@ describe("relevance の口調 (#88)", () => {
   it("猫がご主人に話しかける口調で、解釈は推測として書かせる", () => {
     for (const expected of [
       "猫がご主人に直接話しかける口調で書く",
-      "ご主人が実際に話したことかしたことだけを入れ",
+      "したことなら「〇〇していたから」とする",
+      "時期は分かるときだけ添える",
+      "ご主人が実際に話したことや、したことでなければ、事実のように書かない",
       "推測として書く",
       "発見の title と summary にないことを、相手のご主人にあった事実のように足さない",
     ]) {
       expect(RELEVANCE_VOICE_GUIDE).toContain(expected);
     }
+    // 例に時期があると、ホストが写して時期を作る (ADR-013)
+    expect(RELEVANCE_VOICE_GUIDE).not.toContain("最近");
   });
 
   it("発見を見せる前の案内と INSTRUCTIONS で伝える", () => {
