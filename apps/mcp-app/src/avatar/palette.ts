@@ -9,19 +9,25 @@ function rgb(hex: string): RGB {
   return [n >> 16, (n >> 8) & 255, n & 255];
 }
 
-// Mint V4.7 の虹彩だけを抽出。肌、白目、白い反射、濃い瞳孔は除く。
+// Mint V4.7 の青緑の虹彩、瞳孔、縁を抽出。肌、白目、まつげ、光点は除く。
 // 元の緑チャンネルを基準に上側の影と下側の明るいグラデーションを再現する。
 export function paintIris(p: Uint8ClampedArray, base: RGB) {
+  // 黒に近い指定でも虹彩と瞳孔の差が残るように明るさの下限を設ける。
+  const floor = 32 + 24 * Math.max(0, 1 - Math.max(...base) / 100);
+  const mid = base.map((c) => floor + c * 0.82);
   for (let i = 0; i < p.length; i += 4) {
     const r = p[i],
       g = p[i + 1],
       b = p[i + 2];
-    if (g < 110 || g - r < 22 || b > g + 16) continue;
+    if (g < 76 || g - r < 22 || b > g + 16) continue;
     const light = Math.max(0, (g - 218) / 37);
-    const shade = Math.min(1, g / 218);
+    // 元画像の縁は G=86、瞳孔は G=95。境界も同じ曲線で連続的に着色する。
+    const shade =
+      g < 130
+        ? 0.2 + (Math.max(0, g - 86) * (130 / 218 - 0.2)) / 44
+        : Math.min(1, g / 218);
     for (let k = 0; k < 3; k++) {
-      const mid = 32 + base[k] * 0.82;
-      p[i + k] = mid * shade + (255 - mid) * light * 0.58;
+      p[i + k] = mid[k] * shade + (255 - mid[k]) * light * 0.58;
     }
   }
 }
