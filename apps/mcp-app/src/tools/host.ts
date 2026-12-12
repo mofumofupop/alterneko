@@ -1,9 +1,10 @@
 import {
+  AppViewSchema,
   DiscoveryCollectionSchema,
+  type AvatarPreview,
   type DiscoveryCollection,
 } from "@alterneko/contracts";
 import { App, type McpUiTheme } from "@modelcontextprotocol/ext-apps";
-import { AvatarPreviewSchema, type AvatarPreview } from "../preview/schema.ts";
 import { canContinueInChat, type ChatBridge } from "./continue-in-chat.ts";
 
 export type CollectionResult =
@@ -36,33 +37,38 @@ export const parseCollection = (value: unknown): CollectionResult => {
   return { ok: true, collection: parsed.data };
 };
 
-/**
- * preview_avatar の structuredContent を確かめてから渡す (#119)。
- * 色はサーバーが #RRGGBB だと確かめた値だが、App でも読める形かを確かめる。
- */
-export const parsePreview = (value: unknown): PreviewResult => {
-  const parsed = AvatarPreviewSchema.safeParse(value);
-  if (!parsed.success) {
-    console.warn("AvatarPreview の検証に失敗しました", parsed.error.issues);
-    return { ok: false, reason: "猫の配色を読めませんでした" };
-  }
-  return { ok: true, preview: parsed.data };
-};
-
-/** kind が avatar-preview なら配色のプレビュー、それ以外は発見の一覧として読む */
+/** kind が avatar-preview の値は、発見の一覧ではなく配色のプレビューとして読もうとしたものとみなす */
 const isPreviewShaped = (value: unknown) =>
   typeof value === "object" &&
   value !== null &&
   (value as { kind?: unknown }).kind === "avatar-preview";
 
 /**
- * ツールの結果を、どの画面で見せるかと一緒に確かめる。
- * App はどのツールの結果かを、structuredContent の形 (kind) で見分ける。
+ * App を開いたツールの結果 (show_discoveries か preview_avatar) を、contracts の AppViewSchema で 1 回だけ確かめる (ADR-041)。
+ * kind があれば配色のプレビュー、なければ発見の一覧として見せる。
  */
-export const parseToolResult = (value: unknown): ToolResult =>
-  isPreviewShaped(value)
-    ? { view: "avatar-preview", ...parsePreview(value) }
-    : { view: "discoveries", ...parseCollection(value) };
+export const parseToolResult = (value: unknown): ToolResult => {
+  const parsed = AppViewSchema.safeParse(value);
+  if (parsed.success) {
+    const view = parsed.data;
+    return "kind" in view
+      ? { view: "avatar-preview", ok: true, preview: view }
+      : { view: "discoveries", ok: true, collection: view };
+  }
+  // 中身はホストの LLM や他人の発言に由来しうるので、画面には出さずコンソールにだけ残す
+  console.warn("ツールの結果の検証に失敗しました", parsed.error.issues);
+  return isPreviewShaped(value)
+    ? {
+        view: "avatar-preview",
+        ok: false,
+        reason: "猫の配色を読めませんでした",
+      }
+    : {
+        view: "discoveries",
+        ok: false,
+        reason: "発見のデータを読めませんでした",
+      };
+};
 
 /**
  * ホストと初期化 (ui/initialize と ui/notifications/initialized) をしてから、ツールの結果を待つ。

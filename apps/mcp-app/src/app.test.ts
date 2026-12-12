@@ -236,8 +236,7 @@ describe("parseToolResult", () => {
     expect(
       parseToolResult({
         kind: "avatar-preview",
-        appearancePresetId: "mint1-FFFFFF",
-        ownerId: "owner_x",
+        appearancePresetId: "not-a-palette",
       }),
     ).toEqual({
       view: "avatar-preview",

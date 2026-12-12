@@ -2,8 +2,7 @@ import single from "@alterneko/contracts/fixtures/discovery-collection-single.js
 import two from "@alterneko/contracts/fixtures/discovery-collection.json";
 import five from "@alterneko/contracts/fixtures/discovery-collection-five.json";
 import board from "@alterneko/contracts/fixtures/discovery-collection-board.json";
-import { paletteId } from "@alterneko/contracts";
-import { manifest } from "../avatar/appearance.ts";
+import avatarPreview from "@alterneko/contracts/fixtures/avatar-preview.json";
 import type { ChatBridge } from "../tools/continue-in-chat.ts";
 
 /**
@@ -19,16 +18,8 @@ export const fixtureFor = (name: string | null): unknown => {
       return five;
     case "board":
       return board;
-    // TODO(#117): contracts の fixture が入ったら、それを読む
     case "avatar-preview":
-      return {
-        kind: "avatar-preview",
-        appearancePresetId: paletteId({
-          ...manifest.defaults,
-          hair: "#FFB7C5",
-          hoodie: "#FFF4E0",
-        }),
-      };
+      return avatarPreview;
     case "invalid":
       return { discoveries: "スキーマに合わない入力" };
     case "unknown-preset":

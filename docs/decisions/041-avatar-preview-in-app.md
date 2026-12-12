@@ -12,7 +12,9 @@
   - App を開くツールは `show_discoveries` と `preview_avatar` の 2 つになる。App のリソースは同じ `DISCOVERIES_APP_URI` を使う
   - App は自分を開いたツールの結果を contracts の `AppViewSchema` (`AvatarPreview` と `DiscoveryCollection` の共用体) で 1 回だけ parse し、`kind` があればプレビュー、なければ発見の一覧として見せる。`DiscoveryCollection` は strictObject なので、`kind` を持つ値は通らず、2 つが同時に通ることはない。`DiscoveryCollection` に `kind` を足すと、いまの結果と fixture をすべて変えることになるので、足さない
   - 結果に `avatarId`、`ownerId`、`revision` は入れない。App は保存しないので使わない
-  - 「いまの色」との比べた表示や、部位ごとの色の一覧は出さない
+  - 「いまの色」と比べる表示や、部位ごとの色の一覧は出さない
+  - App のプレビューの画面は、発見の画面と同じ 3D のワールドを使い、舞台の中心に提案した配色の猫 1 体を待機のモーションで立たせる ([#119](https://github.com/mofumofupop/alterneko/issues/119))
+  - 舞台の下に「この色にする」だけを置く。押すと、App は `updateModelContext` で 5 色の JSON と保存の手順をホストの LLM に渡してから、定型文「この色にして」を `sendMessage` で送る。保存の `update_avatar` を呼ぶのはホストの LLM で、App はツールを呼ばない ([ADR-008](008-app-shows-discoveries.md))。仕組みとボタンを出す条件は「話し続ける」と同じ ([ADR-035](035-continue-discovery-in-chat.md))。プレビューを何度か出したあとでも、押した画面の色を保存させるため、色は送る文ではなく `updateModelContext` で渡す
 - 理由: ご主人は色を言葉で頼むので、保存する前に 3D で見られれば、何度も保存し直さずに済む。App が見分ける方法を contracts に置けば、A と B が同じ 1 つのスキーマを使える
 - 代償:
   - App は発見がないときにも開くようになる。ADR-008 の「App は発見があるときだけ開く」を更新する

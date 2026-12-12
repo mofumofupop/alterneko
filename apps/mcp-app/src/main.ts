@@ -1,4 +1,8 @@
-import { readPalette, type DiscoveryCollection } from "@alterneko/contracts";
+import {
+  readPalette,
+  type AvatarPreview,
+  type DiscoveryCollection,
+} from "@alterneko/contracts";
 import {
   applyDocumentTheme,
   type McpUiTheme,
@@ -24,7 +28,6 @@ import { consoleChatBridge, fixtureFor } from "./mocks/fixtures.ts";
 import { canUseWebGL, createStage, type Stage } from "./scene/stage.ts";
 import type { Spot, StageLayout } from "./scene/world.ts";
 import { applyPalette } from "./preview/apply-palette.ts";
-import type { AvatarPreview } from "./preview/schema.ts";
 import { renderPreviewActions } from "./preview/view.ts";
 import { parseThemeParam, resolveTheme } from "./theme.ts";
 import {
