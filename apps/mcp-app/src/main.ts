@@ -17,10 +17,11 @@ import {
   resolveAssetConfig,
   type MotionRole,
 } from "./config.ts";
+import { mountLogo } from "./brand/logo.ts";
 import {
-  renderDiscoveries,
+  renderDiscoveryScreens,
   renderError,
-  renderGreeting,
+  type ScreenElements,
 } from "./discovery/view.ts";
 import { consoleChatBridge, fixtureFor } from "./mocks/fixtures.ts";
 import { canUseWebGL, createStage, type Stage } from "./scene/stage.ts";
@@ -46,8 +47,12 @@ const query = <T extends HTMLElement>(selector: string) => {
   return node;
 };
 const stageElement = query("#stage");
-const greetingElement = query("#greeting");
-const discoveriesElement = query("#discoveries");
+const screens: ScreenElements = {
+  list: query("#list"),
+  rows: query("#rows"),
+  detail: query("#detail"),
+};
+mountLogo(query("#logo"));
 
 // iframe の外 (開発サーバーを直接開いたとき) だけ、fixture と URL パラメーターを使う
 const isStandalone = window.parent === window;
@@ -136,15 +141,23 @@ const dress = async (
   if (!actor.play(firstRole)) actor.play("idle");
 };
 
+const STAGE_UNSUPPORTED_TEXT = "この環境では 3D を表示できません";
+
 const showStage = (collection: DiscoveryCollection) => {
   stage?.dispose();
   stage = null;
   actors = [];
+  stageElement.hidden = false;
+  // WebGL がなくても舞台の場所は残し、3D を出せないことを伝える (Figma の UI 決定版の ③)
   if (!canUseWebGL()) {
-    stageElement.hidden = true;
+    stageElement.classList.add("is-unsupported");
+    stageElement.removeAttribute("aria-hidden");
+    stageElement.textContent = STAGE_UNSUPPORTED_TEXT;
     return;
   }
-  stageElement.hidden = false;
+  stageElement.classList.remove("is-unsupported");
+  stageElement.setAttribute("aria-hidden", "true");
+  stageElement.replaceChildren();
 
   const viewerAppearance = resolveAppearance(
     collection.viewerAvatar.appearancePresetId,
@@ -192,32 +205,24 @@ const showStage = (collection: DiscoveryCollection) => {
   }
 };
 
+const showError = (reason: string) => {
+  stage?.dispose();
+  stage = null;
+  stageElement.hidden = true;
+  renderError(screens, reason);
+};
+
 const show = (result: CollectionResult, chat: ChatBridge | null = null) => {
   if (!result.ok) {
-    stage?.dispose();
-    stage = null;
-    stageElement.hidden = true;
-    greetingElement.replaceChildren();
-    renderError(discoveriesElement, result.reason);
+    showError(result.reason);
     return;
   }
   const { collection } = result;
-  renderGreeting(greetingElement, collection.discoveries.length);
-  const labelFor = (presetId: string) =>
-    resolveAppearance(presetId, config).label;
-  renderDiscoveries(
-    discoveriesElement,
+  renderDiscoveryScreens(
+    screens,
     collection,
-    labelFor,
     chat
-      ? (discovery) =>
-          sendToChat(
-            chat,
-            toContinuedDiscovery(
-              discovery,
-              labelFor(discovery.sourceAvatar.appearancePresetId),
-            ),
-          )
+      ? (discovery) => sendToChat(chat, toContinuedDiscovery(discovery))
       : undefined,
   );
   showStage(collection);
@@ -241,7 +246,7 @@ if (isStandalone) {
     );
   } else {
     // 親のウィンドウがないので、ホストと初期化できない
-    renderError(discoveriesElement, "AI チャットの中で開いてください");
+    showError("AI チャットの中で開いてください");
   }
 } else {
   connectToHost(show, (theme) => {
@@ -249,6 +254,6 @@ if (isStandalone) {
     applyTheme();
   }).catch((error: unknown) => {
     console.error("ホストとの初期化に失敗しました", error);
-    renderError(discoveriesElement, "発見を表示できませんでした");
+    showError("発見を表示できませんでした");
   });
 }

@@ -7,9 +7,17 @@
   </head>
   <body>
     <main class="app">
-      <div id="greeting" aria-live="polite"></div>
-      <div id="stage" aria-hidden="true"></div>
-      <section id="discoveries" aria-label="持ち帰った発見"></section>
+      <header class="app-header"><div id="logo" class="logo"></div></header>
+      <section id="list" class="list" aria-label="持ち帰った発見">
+        <div id="stage" class="stage" aria-hidden="true"></div>
+        <ul id="rows" class="rows"></ul>
+      </section>
+      <section
+        id="detail"
+        class="detail"
+        aria-label="発見の詳細"
+        hidden
+      ></section>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
