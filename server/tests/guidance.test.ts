@@ -508,13 +508,13 @@ describe("発見の選び方と長さの目安 (#62)", () => {
     for (const expected of [
       "相手のご主人に実際にあった事実 1 つと、この会話でそれについて返ってきた相手の一言",
       "言い直しただけにせず、あとの発言の一言を合わせ",
-      "「知らない」という返事は、一言に数えない",
+      "「知らない」という返事や、相手の猫自身の感想と案、ご主人の気持ちの推測は、一言に数えない",
       "合う一言がなければ作らず",
       "それもなければ、事実だけでよい",
     ]) {
       expect(DISCOVERY_EVIDENCE_GUIDE).toContain(expected);
     }
-    expect(INSTRUCTIONS).toContain("会話で返ってきた一言と組み合わせ");
+    expect(INSTRUCTIONS).toContain("会話で足された話と組み合わせ");
   });
 
   it("INSTRUCTIONS を読まないクライアントにも、発見を選ぶ直前と見せる前に届く", () => {
@@ -676,6 +676,10 @@ describe("相手のご主人に実際にあったことを聞き、持ち帰る"
     expect(SUMMARY_SHOWS_PERSON).toContain("そのままの言葉で抜いた短い一言");
     expect(SUMMARY_SHOWS_PERSON).toContain("言い換えた文は「」で囲まない");
     expect(SUMMARY_SHOWS_PERSON).toContain("問いを持ち帰るときは");
+    // 引用が相手の猫の感想や案になりやすかった (PR #105 のプレイテスト)
+    expect(SUMMARY_SHOWS_PERSON).toContain(
+      "相手の猫自身の感想や案、ご主人の気持ちの推測は引かない",
+    );
   });
 
   it("発見を選ぶ案内は、相手のご主人の事実を優先させ、だれにでも言える助言を発見にさせない", () => {
@@ -689,7 +693,7 @@ describe("相手のご主人に実際にあったことを聞き、持ち帰る"
       partnerMessages: [lastMessage],
     });
     expect(INSTRUCTIONS).toContain(
-      "相手のご主人に実際にあったことを、会話で返ってきた一言と組み合わせ",
+      "相手のご主人に実際にあったことを、会話で足された話と組み合わせ",
     );
     for (const text of [completed]) {
       expect(text).toContain(DISCOVERY_FROM_FACTS);
