@@ -11,6 +11,7 @@ import {
   DISCOVERY_FROM_FACTS,
   ENDED_UNSAFE_BY_SELF,
   FIRST_MESSAGE,
+  OFFER_NEXT_STORY,
   REPORT_TO_OWNER,
   SUMMARY_SHOWS_PERSON,
   WHEN_UNKNOWN,
@@ -878,6 +879,58 @@ describe("ご主人のことを話すときに、いつ頃のどんな出来事�
     const text = describeMove("ask_scene");
     expect(text).toContain("いつ頃、どんな場面で");
     expect(text).not.toMatch(/どこで|だれが/);
+  });
+});
+
+// 聞く側は相手の猫が何を知っているかを知らず、厚いペルソナでも発言の 5〜6 割に「知らない」が残った (#110)。
+describe("話せることを予告し、相手にはそれを聞かせる", () => {
+  const at = (turnCount: number, turn: Turn) =>
+    describeEncounter({ status: "active", turnCount, turn });
+  const reply = { kind: "reply", lastMessage, move: "learn" } as const;
+
+  it("聞かれて答える番が残っている 5 通目までの案内に入れる", () => {
+    expect(at(0, { kind: "first" })).toContain(OFFER_NEXT_STORY);
+    for (const turnCount of [1, 2, 3, 4]) {
+      expect(at(turnCount, reply)).toContain(OFFER_NEXT_STORY);
+    }
+  });
+
+  it("6 通目、最後の 1 通、相手の番の案内には入れない", () => {
+    expect(at(5, reply)).not.toContain(OFFER_NEXT_STORY);
+    expect(at(6, { kind: "last", lastMessage })).not.toContain(
+      OFFER_NEXT_STORY,
+    );
+    expect(at(2, { kind: "partner" })).not.toContain(OFFER_NEXT_STORY);
+  });
+
+  it("予告は、ご主人が話してよいと言い、中身を知っている出来事に限り、なければ作らせない", () => {
+    expect(OFFER_NEXT_STORY).toContain(
+      "ご主人が話してよいと言い、何が起きたかまで知っているもの",
+    );
+    expect(OFFER_NEXT_STORY).toContain("なければ添えず、作らない");
+  });
+
+  it("質問は 1 通に 1 つにし、相手が話せると言った話を先に聞かせる", () => {
+    expect(FIRST_MESSAGE).toContain("質問を 1 つする");
+    expect(ASK_FOR_FACTS).toContain("質問は 1 通に 1 つにする");
+    expect(ASK_FOR_FACTS).toContain(
+      "相手が話せると言い、まだ中身を聞いていない話があれば、それを先に聞く",
+    );
+    for (const move of ["learn", "ask_scene"] as const) {
+      expect(describeMove(move)).toContain("相手が話せると言った話");
+    }
+  });
+
+  it("一部だけ知らないときは、知っている分だけを答えさせる", () => {
+    expect(WHEN_UNKNOWN).toContain(
+      "一部でも知っていれば、その分だけ答え、知らない細部には触れない",
+    );
+  });
+
+  it("予告だけで中身のない話を、発見の事実に数えさせない", () => {
+    expect(DISCOVERY_EVIDENCE_GUIDE).toContain(
+      "話せると言っただけで、中身を話していない話は、事実に数えない",
+    );
   });
 });
 
