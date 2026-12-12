@@ -19,11 +19,7 @@ import {
 } from "./config.ts";
 import { createPortraits } from "./avatar/portrait.ts";
 import { mountLogo } from "./brand/logo.ts";
-import {
-  renderDiscoveryScreens,
-  renderError,
-  type ScreenElements,
-} from "./discovery/view.ts";
+import { renderDiscoveryCards, renderError } from "./discovery/view.ts";
 import { consoleChatBridge, fixtureFor } from "./mocks/fixtures.ts";
 import { canUseWebGL, createStage, type Stage } from "./scene/stage.ts";
 import type { Spot } from "./scene/world.ts";
@@ -48,11 +44,7 @@ const query = <T extends HTMLElement>(selector: string) => {
   return node;
 };
 const stageElement = query("#stage");
-const screens: ScreenElements = {
-  list: query("#list"),
-  rows: query("#rows"),
-  detail: query("#detail"),
-};
+const rowsElement = query("#rows");
 mountLogo(query("#logo"));
 
 // iframe の外 (開発サーバーを直接開いたとき) だけ、fixture と URL パラメーターを使う
@@ -213,7 +205,7 @@ const showError = (reason: string) => {
   stage?.dispose();
   stage = null;
   stageElement.hidden = true;
-  renderError(screens, reason);
+  renderError(rowsElement, reason);
 };
 
 const show = (result: CollectionResult, chat: ChatBridge | null = null) => {
@@ -222,7 +214,7 @@ const show = (result: CollectionResult, chat: ChatBridge | null = null) => {
     return;
   }
   const { collection } = result;
-  renderDiscoveryScreens(screens, collection, {
+  renderDiscoveryCards(rowsElement, collection, {
     onContinue: chat
       ? (discovery) => sendToChat(chat, toContinuedDiscovery(discovery))
       : undefined,

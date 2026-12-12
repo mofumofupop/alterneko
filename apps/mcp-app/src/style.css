@@ -102,15 +102,19 @@ body {
   fill: var(--logo-main);
 }
 
-.list[hidden],
+.row[hidden],
 .detail[hidden],
 .stage[hidden] {
   display: none;
 }
 
+.list {
+  --stage-height: 260px;
+}
+
 .stage {
   position: relative;
-  height: 260px;
+  height: var(--stage-height);
   overflow: hidden;
   background: var(--stage-bg);
 }
@@ -132,10 +136,32 @@ body {
   text-align: center;
 }
 
+/*
+ * ホストの高さに上限があって App の中をスクロールするときも、舞台と開いたカードを同時に見せる (ADR-039)。
+ * 表示域が低いと詳細を読む場所が残らないので、固定しない。
+ * 表示域の高さで舞台の高さを変えると、App の高さを測り直すホストと影響し合うので、高さは変えない
+ */
+@media (min-height: 480px) {
+  .stage:not(.is-unsupported) {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+  }
+
+  /* スクロールやフォーカスの移動で、固定した舞台の下に隠れないようにする */
+  .stage:not(.is-unsupported, [hidden]) ~ .rows :is(.card, .row, .button) {
+    scroll-margin-block-start: var(--stage-height);
+  }
+}
+
 .rows {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.card {
+  border-block-end: 0.5px solid var(--app-line);
 }
 
 .row {
@@ -145,7 +171,6 @@ body {
   width: 100%;
   padding: 16px 24px;
   border: 0;
-  border-block-end: 0.5px solid var(--app-line);
   background: var(--row-unread-bg);
   color: var(--text-primary);
   font: inherit;
@@ -154,11 +179,9 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* 既読の行は押せない (Discord の #step-wb のワイヤーフレーム、12/11) */
 .row.is-read {
   background: var(--row-read-bg);
   color: var(--row-read-text);
-  cursor: default;
 }
 
 /* アイコンの画像は背景が透明なので、Figma のアイコンの枠の色 (icon/placeholder、既読は row/read-icon) が透けて見える */
@@ -342,6 +365,10 @@ body {
       var(--text-primary) 6%
     );
   }
+
+  .row.is-read:hover {
+    background: color-mix(in srgb, var(--row-read-bg), var(--text-primary) 6%);
+  }
 }
 
 .visually-hidden {
@@ -355,8 +382,8 @@ body {
 
 /* Figma の 143:1001 (横幅 370) の値 */
 @container (max-width: 480px) {
-  .stage {
-    height: 200px;
+  .list {
+    --stage-height: 200px;
   }
 
   .row {

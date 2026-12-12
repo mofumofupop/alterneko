@@ -16,7 +16,7 @@
 | `src/tools.ts` | MCP のツールごとの引数と結果のスキーマ (`toolContracts`)、`AvatarOptions`、`MyAvatar`、`DiscoveryReport`、`DiscoveryCollection`、App のリソースの URI、`show_discoveries` に渡せる発見の数 (`DISCOVERY_COLLECTION_LIMIT`) | 8 |
 | `src/index.ts` | 上のファイルの再 export | |
 | `fixtures/discovery-collection.json` | `show_discoveries` の結果の例 (相手 2 人の発見が 2 件)。A は App のモックに使う | 11-1 |
-| `fixtures/discovery-collection-single.json` | 発見が 1 件の例。App が一覧を出さずに詳細へ進む場合を確かめる | |
+| `fixtures/discovery-collection-single.json` | 発見が 1 件の例。カードが 1 枚でも閉じたまま始まることを確かめる (ADR-039) | |
 | `fixtures/discovery-collection-five.json` | 発見が上限の 5 件の例。相手 5 人の猫を並べる場合を確かめる | |
 | `tests/` | Vitest の契約テスト | 11 |
 

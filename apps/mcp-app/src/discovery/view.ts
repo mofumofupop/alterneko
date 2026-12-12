@@ -1,6 +1,5 @@
 import type { DiscoveryCollection } from "@alterneko/contracts";
 import type { ContinueResult } from "../tools/continue-in-chat.ts";
-import { createReadState } from "./read-state.ts";
 
 type CollectionDiscovery = DiscoveryCollection["discoveries"][number];
 
@@ -14,12 +13,15 @@ export type PortraitSource = (
   discovery: CollectionDiscovery,
 ) => Promise<string> | null;
 
-export type ScreenElements = {
-  /** 3D の舞台と発見の行を持つ一覧の画面 */
-  list: HTMLElement;
-  /** 一覧の画面の中の、発見の行を並べる場所 */
-  rows: HTMLElement;
+/** 発見 1 件のカード。概要 (row) と詳細 (detail) のどちらか一方だけを出す */
+type Card = {
+  discovery: CollectionDiscovery;
+  item: HTMLElement;
+  row: HTMLButtonElement;
   detail: HTMLElement;
+  title: HTMLElement;
+  continueButton: HTMLButtonElement | null;
+  status: HTMLElement;
 };
 
 const element = <K extends keyof HTMLElementTagNameMap>(
@@ -66,141 +68,162 @@ const quotedText = (tag: "p" | "span", className: string, text: string) => {
 };
 
 /**
- * 発見の一覧と詳細の 2 つの画面 (#99)。開くと一覧から始め、行を押すと詳細を出す。
- * 詳細を開いた発見は既読になって押せなくなり、「他の発見を見る」は未読が残っているときだけ出す。
- * すべて読んだあとは、詳細から一覧に戻る手段を置かない (Figma の UI 決定版の ②)。
+ * カードを見える位置まで App の中でスクロールする。
+ * 舞台が上に固定されているぶんは、style.css の scroll-margin で空ける
  */
-export const renderDiscoveryScreens = (
-  elements: ScreenElements,
+const scrollToCard = (item: HTMLElement) => {
+  const margin = parseFloat(getComputedStyle(item).scrollMarginTop) || 0;
+  // 見える範囲より高いカードは、nearest では途中が見えたまま動かないことがあるので、頭に合わせる
+  const isTall = item.offsetHeight > window.innerHeight - margin;
+  item.scrollIntoView({ block: isTall ? "start" : "nearest" });
+};
+
+/**
+ * 発見のカードを並べる (#109)。最初はすべて概要で出し、押したカードをその場で詳細に変える。
+ * 開けるのは同時に 1 枚だけで、別のカードを開くと、開いていたカードは概要に戻る。
+ * 一度開いたカードは既読の色になるが、何度でも開ける。既読は描き直すと (新しい結果が届くと) 未読に戻る。
+ */
+export const renderDiscoveryCards = (
+  rows: HTMLElement,
   collection: DiscoveryCollection,
   options: { onContinue?: ContinueHandler; portraitOf?: PortraitSource } = {},
 ) => {
   const { onContinue, portraitOf } = options;
-  const { discoveries } = collection;
-  const read = createReadState(discoveries.map(({ id }) => id));
   // 送り終えた発見は、詳細を開き直しても「話し続ける」を押せないままにする
   const sent = new Set<string>();
   let sending = false;
-  // いま出している詳細の「話し続ける」。送っているあいだに別の詳細へ移っても、送り終えたら状態を決め直す
-  let shownContinue: {
-    discovery: CollectionDiscovery;
-    button: HTMLButtonElement;
-    status: HTMLElement;
-  } | null = null;
+  let openCard: Card | null = null;
 
-  const showList = (focusUnread = false) => {
-    shownContinue = null;
-    const rows = discoveries.map((discovery) => {
-      const isRead = read.isRead(discovery.id);
-      const item = element("li", "row-item");
-      const row = element("button", isRead ? "row is-read" : "row");
-      row.type = "button";
-      row.dataset.discoveryId = discovery.id;
-      const text = element("span", "row-text");
-      text.append(
-        element("span", "row-name", discovery.sourceAvatar.displayName),
-        quotedText("span", "row-title", discovery.content.title),
-      );
-      row.append(
-        partnerIcon("row-icon", portraitOf?.(discovery) ?? null),
-        text,
-      );
-      if (isRead) {
-        // 既読の行は押せない (Discord の #step-wb のワイヤーフレーム、12/11)。
-        // 既読は背景と文字の色だけで分かるので、読み上げにも出す
-        row.disabled = true;
-        row.append(element("span", "visually-hidden", "既読"));
-      } else {
-        row.addEventListener("click", () => showDetail(discovery));
+  /** 「話し続ける」を押せるかを決め直す。送っているあいだは、どのカードでも押せない */
+  const syncContinueButtons = () => {
+    for (const { discovery, continueButton } of cards) {
+      if (continueButton) {
+        continueButton.disabled = sending || sent.has(discovery.id);
       }
-      item.append(row);
-      return item;
-    });
-    elements.rows.replaceChildren(...rows);
-    elements.detail.hidden = true;
-    elements.detail.replaceChildren();
-    elements.list.hidden = false;
-    // 開いていた行は既読で押せなくなっているので、次に読める行にフォーカスを移す
-    if (focusUnread) {
-      elements.rows.querySelector<HTMLElement>(".row:not(:disabled)")?.focus();
     }
   };
 
-  const showDetail = (discovery: CollectionDiscovery) => {
-    read.markRead(discovery.id);
-    shownContinue = null;
+  const setExpanded = (card: Card, expanded: boolean) => {
+    card.row.hidden = expanded;
+    card.row.setAttribute("aria-expanded", String(expanded));
+    card.detail.hidden = !expanded;
+    openCard = expanded ? card : null;
+  };
+
+  const open = (card: Card) => {
+    if (openCard) setExpanded(openCard, false);
+    if (!card.row.classList.contains("is-read")) {
+      card.row.classList.add("is-read");
+      // 既読は背景と文字の色だけで分かるので、読み上げにも出す
+      card.row.append(element("span", "visually-hidden", "既読"));
+    }
+    // 前に送れなかったときの一言は、開き直したら消す
+    card.status.textContent = sent.has(card.discovery.id)
+      ? "チャットで続きを話そう"
+      : "";
+    setExpanded(card, true);
+    // 詳細に変わったことを、キーボードと読み上げに伝える
+    card.title.focus({ preventScroll: true });
+    scrollToCard(card.item);
+  };
+
+  const close = (card: Card) => {
+    setExpanded(card, false);
+    card.row.focus({ preventScroll: true });
+    scrollToCard(card.item);
+  };
+
+  const continueWith = async (card: Card, handler: ContinueHandler) => {
+    if (sending) return;
+    sending = true;
+    syncContinueButtons();
+    card.status.textContent = "";
+    const result = await handler(card.discovery);
+    sending = false;
+    if (result.ok) sent.add(card.discovery.id);
+    syncContinueButtons();
+    // 結果の一言は、押した発見の詳細をまだ出しているときだけ書く
+    if (openCard !== card) return;
+    card.status.textContent = result.ok
+      ? "チャットで続きを話そう"
+      : result.reason;
+  };
+
+  const createCard = (discovery: CollectionDiscovery, index: number): Card => {
     const name = discovery.sourceAvatar.displayName;
+    const portrait = portraitOf?.(discovery) ?? null;
+    const detailId = `detail-${index}`;
+
+    const row = element("button", "row");
+    row.type = "button";
+    row.setAttribute("aria-expanded", "false");
+    row.setAttribute("aria-controls", detailId);
+    const text = element("span", "row-text");
+    text.append(
+      element("span", "row-name", name),
+      quotedText("span", "row-title", discovery.content.title),
+    );
+    row.append(partnerIcon("row-icon", portrait), text);
 
     const sender = element("p", "detail-sender");
     sender.append(
-      partnerIcon("detail-icon", portraitOf?.(discovery) ?? null),
+      partnerIcon("detail-icon", portrait),
       element("span", "", `${name} から聞いた発見`),
     );
     const title = element("h2", "detail-title", discovery.content.title);
-    // 画面が切り替わったことを、キーボードと読み上げに伝える
     title.tabIndex = -1;
-
-    const actions = element("div", "detail-actions");
-    const status = element("p", "continue-status");
-    status.setAttribute("aria-live", "polite");
-    if (read.hasUnread()) {
-      const back = element(
-        "button",
-        "button button-secondary",
-        "他の発見を見る",
-      );
-      back.type = "button";
-      back.addEventListener("click", () => showList(true));
-      actions.append(back);
-    }
-    if (onContinue) {
-      const button = element("button", "button button-primary", "話し続ける");
-      button.type = "button";
-      button.disabled = sending || sent.has(discovery.id);
-      if (sent.has(discovery.id)) status.textContent = "チャットで続きを話そう";
-      button.addEventListener("click", () => {
-        if (sending) return;
-        sending = true;
-        button.disabled = true;
-        status.textContent = "";
-        void onContinue(discovery).then((result) => {
-          sending = false;
-          if (result.ok) sent.add(discovery.id);
-          if (!shownContinue) return;
-          shownContinue.button.disabled = sent.has(shownContinue.discovery.id);
-          // 結果の一言は、押した発見の詳細をまだ出しているときだけ書く
-          if (shownContinue.discovery !== discovery) return;
-          shownContinue.status.textContent = result.ok
-            ? "チャットで続きを話そう"
-            : result.reason;
-        });
-      });
-      actions.append(button);
-      shownContinue = { discovery, button, status };
-    }
-
     const label = element("p", "label-pill");
     label.append(element("span", "", "なぜあなたに関係するの？"));
-    elements.detail.replaceChildren(
+    const actions = element("div", "detail-actions");
+    const closeButton = element("button", "button button-secondary", "閉じる");
+    closeButton.type = "button";
+    actions.append(closeButton);
+    const continueButton = onContinue
+      ? element("button", "button button-primary", "話し続ける")
+      : null;
+    const status = element("p", "continue-status");
+    status.setAttribute("aria-live", "polite");
+
+    const detail = element("div", "detail");
+    detail.id = detailId;
+    detail.hidden = true;
+    detail.append(
       sender,
       title,
       quotedText("p", "detail-body", discovery.content.summary),
       label,
       quotedText("p", "detail-body", discovery.relevance.summary),
-      ...(actions.childElementCount > 0 ? [actions] : []),
+      actions,
       status,
     );
-    elements.list.hidden = true;
-    elements.detail.hidden = false;
-    title.focus();
+    const item = element("li", "card");
+    item.append(row, detail);
+
+    const card: Card = {
+      discovery,
+      item,
+      row,
+      detail,
+      title,
+      continueButton,
+      status,
+    };
+    row.addEventListener("click", () => open(card));
+    closeButton.addEventListener("click", () => close(card));
+    if (onContinue && continueButton) {
+      continueButton.type = "button";
+      continueButton.addEventListener("click", () => {
+        void continueWith(card, onContinue);
+      });
+      actions.append(continueButton);
+    }
+    return card;
   };
 
-  showList();
+  const cards = collection.discoveries.map(createCard);
+  rows.replaceChildren(...cards.map(({ item }) => item));
 };
 
-export const renderError = (elements: ScreenElements, reason: string) => {
-  elements.detail.hidden = true;
-  elements.detail.replaceChildren();
-  elements.list.hidden = false;
-  elements.rows.replaceChildren(element("li", "error", reason));
+export const renderError = (rows: HTMLElement, reason: string) => {
+  rows.replaceChildren(element("li", "error", reason));
 };
