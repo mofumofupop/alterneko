@@ -18,7 +18,7 @@ export const fixtureFor = (name: string | null): unknown => {
       return five;
     case "board":
       return board;
-    // 出会った相手がいないお出かけ。ワールドには掲示板の書き手が、出会った相手と同じ見た目で立つ (#112)
+    // 出会った相手がいないお出かけ。ワールドには掲示板の書き手と見本の猫が立つ (#112)
     case "board-only":
       return {
         ...board,

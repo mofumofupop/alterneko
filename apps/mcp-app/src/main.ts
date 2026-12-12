@@ -9,6 +9,7 @@ import {
 } from "@modelcontextprotocol/ext-apps";
 import { Actor } from "./avatar/actor.ts";
 import {
+  SAMPLE_APPEARANCE_PRESET_ID,
   resolveAppearance,
   type ResolvedAppearance,
 } from "./avatar/appearance.ts";
@@ -189,15 +190,20 @@ const resetStage = (layout: StageLayout) => {
 };
 
 const showStage = (collection: DiscoveryCollection) => {
-  // いまは最初の相手 1 体だけを描く (#46)。2 体目以降は一覧の場面で扱う
-  // 出会った相手がいなければ、掲示板で読んだ話の書き手を、出会った相手と同じ見た目で立たせる (#112、ADR-033)
-  const met = collection.discoveries.flatMap((discovery) =>
-    discovery.origin === "encounter" ? [discovery] : [],
-  );
-  const readOnBoard = collection.discoveries.flatMap((discovery) =>
-    discovery.origin === "board" ? [discovery] : [],
-  );
-  const partners = (met.length === 0 ? readOnBoard : met).slice(0, 1);
+  // 出会った相手も掲示板の書き手も見分けず、一覧と同じ順に立たせる。同じ猫は 1 匹にまとめる (#112、ADR-033)
+  // 見本には猫がいないので、App の中だけで初期配色の猫として立たせる。見本どうしも 1 匹にまとめる
+  const cast = new Map<string, string>();
+  for (const discovery of collection.discoveries) {
+    const [key, presetId] =
+      discovery.origin === "sample"
+        ? ["sample", SAMPLE_APPEARANCE_PRESET_ID]
+        : [
+            discovery.sourceAvatar.avatarId,
+            discovery.sourceAvatar.appearancePresetId,
+          ];
+    if (!cast.has(key)) cast.set(key, presetId);
+  }
+  const partners = [...cast.values()];
   const prepared = resetStage({
     kind: "encounter",
     partnerCount: partners.length,
@@ -212,11 +218,8 @@ const showStage = (collection: DiscoveryCollection) => {
   );
   const viewer = place(new Actor(viewerAppearance.label), world.viewerSpot);
   const partnerSpots = world.partnerSpots(partners.length);
-  const partnerCasts = partners.map((discovery, index) => {
-    const appearance = resolveAppearance(
-      discovery.sourceAvatar.appearancePresetId,
-      config,
-    );
+  const partnerCasts = partners.map((presetId, index) => {
+    const appearance = resolveAppearance(presetId, config);
     const spot = partnerSpots[index];
     if (!spot) throw new Error("相手の猫の場所が足りません");
     return { actor: place(new Actor(appearance.label), spot), appearance };
