@@ -195,8 +195,12 @@ describe("showDiscoveries", () => {
     const { db, createAvatar, meet, addDiscovery, relevanceOf } = setup();
     const alice = await createAvatar("alice", "blue-glasses");
     const bob = await createAvatar("bob", "pink-ribbon");
-    const first = addDiscovery("disc_1", await meet(alice, bob), alice, bob);
-    const second = addDiscovery("disc_2", await meet(alice, bob), alice, bob);
+    // 発見を見せる前は 24 時間たつまで同じ相手と組まないので (ADR-034)、日を空けて 2 回会ったことにする。
+    const firstEncounter = await meet(alice, bob);
+    vi.setSystemTime(new Date(Date.now() + 25 * 60 * 60 * 1000));
+    const secondEncounter = await meet(alice, bob);
+    const first = addDiscovery("disc_1", firstEncounter, alice, bob);
+    const second = addDiscovery("disc_2", secondEncounter, alice, bob);
 
     const result = await showDiscoveries(db, alice, [
       { discoveryId: first, relevance: "1 回目に会ったとき" },

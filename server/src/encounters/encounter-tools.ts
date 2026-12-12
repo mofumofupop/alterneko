@@ -1,4 +1,5 @@
 import {
+  type AvatarId,
   EncounterIdSchema,
   EncounterSummarySchema,
   toolContracts,
@@ -10,14 +11,18 @@ import {
   describeEncounter,
   ESSENTIALS,
   type EncounterGuidanceInput,
+  partnerLimitReached,
 } from "../conversation/guidance.ts";
 import {
   EARLY_END_FROM_SEQUENCE,
   MESSAGE_LIMIT,
   MESSAGE_MAX_LENGTH,
   MESSAGE_MIN_LENGTH,
+  OUTING_WINDOW_HOURS,
+  PARTNER_LIMIT,
   LONG_POLL_SECONDS,
 } from "../conversation/limits.ts";
+import { listPendingDiscoveries } from "../discoveries/pending.ts";
 import { getOrCreateAvatar } from "../identity/avatars.ts";
 import type { ToolContext } from "../mcp/tool-context.ts";
 import { failWith, modelOnly, textResult } from "../mcp/tool-result.ts";
@@ -26,9 +31,11 @@ import { catchUnexpectedFailure } from "../mcp/unexpected-failure.ts";
 import {
   type Conversation,
   CONVERSATION_IDLE_SECONDS,
+  findOngoingEncounter,
   getEncounter,
   sendEncounterMessage,
   startEncounter,
+  stopWaiting,
   WAITING_TIMEOUT_SECONDS,
   waitForProgress,
 } from "./encounters.ts";
@@ -123,16 +130,34 @@ const EncounterResultSchema = EncounterSummarySchema.transform(
 );
 
 // lead は状態の行と案内のあいだに書く。最後の行は次に呼ぶツールにする (ADR-013)。
-const encounterResult = (conversation: Conversation, lead: string[] = []) =>
-  textResult(
+// waitForProgress で待ったあとの会話を渡す。会話が終わっていれば、まだご主人に見せていない発見も読み、次の相手を探すか、まとめて見せるかを案内する (ADR-034)。
+const encounterResult = async (
+  db: D1Database,
+  avatarId: AvatarId,
+  conversation: Conversation,
+  lead: string[] = [],
+) => {
+  const pending =
+    conversation.summary.status === "active"
+      ? []
+      : await listPendingDiscoveries(db, avatarId);
+  // 先に話した相手がいれば、サーバーで 1 回待っても見つからなかったところで切り上げ、発見を見せさせる。
+  // 最後の相手探しのたびに、発見を見せるのが WAITING_TIMEOUT_SECONDS 遅れるのを防ぐため。
+  const latest =
+    conversation.summary.status === "waiting" && pending.length > 0
+      ? await stopWaiting(db, avatarId, conversation.summary.encounterId)
+      : conversation;
+  const { summary } = latest;
+  return textResult(
     EncounterResultSchema,
-    conversation.summary,
+    summary,
     [
-      `encounterId: ${conversation.summary.encounterId}、状態: ${conversation.summary.status}`,
+      `encounterId: ${summary.encounterId}、状態: ${summary.status}`,
       ...lead,
-      describeEncounter(toGuidance(conversation)),
+      describeEncounter(toGuidance(latest), pending),
     ].join("\n"),
   );
+};
 
 const notFound = (encounterId: string) =>
   failWith({
@@ -155,7 +180,7 @@ export const registerEncounterTools = (
     "start_encounter",
     {
       title: "ほかの猫に会いに行く",
-      description: `ご主人の猫を出かけさせ、ほかのユーザーの猫と会って話す会話を始める。待っている猫がいればすぐ組んで active を返し、いなければ waiting を返す。相手がいないときは、相手が見つかって自分の番になるまで、サーバーが最長 ${LONG_POLL_SECONDS} 秒待ってから返す。${WAITING_TIMEOUT_SECONDS} 秒たっても相手が見つからなければ failed (no_partner) になる。進んでいる出会いがあるあいだは、新しく作らずにそれを返す。`,
+      description: `ご主人の猫を出かけさせ、ほかのユーザーの猫と会って話す会話を始める。待っている猫がいればすぐ組んで active を返し、いなければ waiting を返す。相手がいないときは、相手が見つかって自分の番になるまで、サーバーが最長 ${LONG_POLL_SECONDS} 秒待ってから返す。${WAITING_TIMEOUT_SECONDS} 秒たっても相手が見つからなければ failed (no_partner) になる。発見をまだご主人に見せていない相手がいるときは、${LONG_POLL_SECONDS} 秒で切り上げる。進んでいる出会いがあるあいだは、新しく作らずにそれを返す。発見を送ったあとにもう一度呼ぶと、次の相手を探す。話せるのは、発見をご主人に見せるまでに ${PARTNER_LIMIT} 人まで。話し終えた相手とは、${OUTING_WINDOW_HOURS} 時間たつか、両方が発見を見せ終えるまで組まない。`,
       inputSchema: cacheToolSchema(toolContracts.start_encounter.input),
       annotations: {
         readOnlyHint: false,
@@ -169,13 +194,28 @@ export const registerEncounterTools = (
     },
     catchUnexpectedFailure("start_encounter", async () => {
       const avatar = await getOrCreateAvatar(env.DB, viewer.ownerId);
+      const pending = await listPendingDiscoveries(env.DB, avatar.avatarId);
+      const reachedLimit = pending.length >= PARTNER_LIMIT;
+      // 進んでいる会話があれば、上限に届いていても返す。断ると、相手を待たせたまま会話が切れる。
+      const ongoing = reachedLimit
+        ? await findOngoingEncounter(env.DB, avatar.avatarId)
+        : null;
+      if (reachedLimit && ongoing === null) {
+        return failWith({
+          code: "invalid_input",
+          message: partnerLimitReached(pending),
+        });
+      }
       const conversation = await waitForProgress(
         env.DB,
         avatar.avatarId,
-        await startEncounter(env.DB, avatar.avatarId),
+        ongoing ?? (await startEncounter(env.DB, avatar.avatarId)),
       );
       // 守ることの要点は案内より前に置く。
-      return encounterResult(conversation, [ESSENTIALS, ""]);
+      return encounterResult(env.DB, avatar.avatarId, conversation, [
+        ESSENTIALS,
+        "",
+      ]);
     }),
   );
 
@@ -205,6 +245,8 @@ export const registerEncounterTools = (
       return conversation === null
         ? notFound(encounterId)
         : encounterResult(
+            env.DB,
+            avatar.avatarId,
             await waitForProgress(env.DB, avatar.avatarId, conversation),
           );
     }),
@@ -254,6 +296,8 @@ export const registerEncounterTools = (
         }
         // 相手の返事まで待って返し、ホストが get_encounter を呼ぶ回数を減らす (#58)。
         return encounterResult(
+          env.DB,
+          avatar.avatarId,
           await waitForProgress(env.DB, avatar.avatarId, result.conversation),
           ["送った。"],
         );

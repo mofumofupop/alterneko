@@ -21,6 +21,12 @@ export const EARLY_END_FROM_SEQUENCE = 4;
 export const PARTNER_LIMIT = 5;
 
 /**
+ * 今回のお出かけのこととして扱う時間 (ADR-034)。これより前に送った発見は人数に数えず、これより前に終わった出会いの相手とはまた組む。
+ * 区切らないと、見せないまま残った発見がいつまでも数えられ、使うのをやめた人の相手だった猫とずっと組めなくなる。
+ */
+export const OUTING_WINDOW_HOURS = 24;
+
+/**
  * get_encounter が、相手を探しているあいだと相手の番のあいだ、状態が変わるのをサーバーで待つ最長の秒数 (ADR-027)。
  * ChatGPT と Claude Code は、ツールの呼び出しを 60 秒ほどで打ち切ると報告されているので、それより十分短くする。
  */

@@ -1,10 +1,12 @@
 import {
   type AvatarId,
   type EncounterId,
+  EncounterIdSchema,
   EncounterSummarySchema,
   EventIdSchema,
 } from "@alterneko/contracts";
 import { LONG_POLL_SECONDS, MESSAGE_LIMIT } from "../conversation/limits.ts";
+import { IS_SETTLED_DISCOVERY, outingCutoff } from "../discoveries/pending.ts";
 import {
   type ConversationEvent,
   moveForSequence,
@@ -53,6 +55,21 @@ const VIEWER_PRESET = "(SELECT preset_id FROM avatars WHERE avatar_id = ?)";
 const VIEWER_IS_ONGOING = `EXISTS (
   SELECT 1 FROM encounter_participants AS mine JOIN encounters AS ongoing USING (encounter_id)
   WHERE mine.avatar_id = ? AND ongoing.status IN ('waiting', 'active')
+)`;
+
+// 待っている猫と閲覧者が OUTING_WINDOW_HOURS 時間以内に会話を終えていて、その出会いの発見を両方が見せ終えてはいないか (ADR-034)。
+// 発見ではなく出会いを見るのは、発見を送っていない相手や、unsafe で終えて発見を送らない相手とも、すぐには組まないため。
+const MET_RECENTLY = `EXISTS (
+  SELECT 1 FROM encounter_participants AS host
+    JOIN encounter_participants AS theirs ON theirs.avatar_id = host.avatar_id
+    JOIN encounter_participants AS mine ON mine.encounter_id = theirs.encounter_id AND mine.avatar_id = ?
+    JOIN encounters AS met ON met.encounter_id = theirs.encounter_id
+  WHERE host.encounter_id = encounters.encounter_id
+    AND met.status = 'completed' AND met.ended_at > ?
+    AND (
+      SELECT count(DISTINCT d.for_avatar_id) FROM discoveries AS d
+      WHERE d.encounter_id = met.encounter_id AND ${IS_SETTLED_DISCOVERY}
+    ) < 2
 )`;
 
 // 組んだ時刻は、あとから入った seat 1 の joined_at。
@@ -214,6 +231,7 @@ const readExisting = async (
 /**
  * 閲覧者の出会いを始める。待っている人がいれば組んで active にし、いなければ waiting で作る (ADR-009)。
  * 閲覧者に waiting か active の出会いがすでにあれば、新しく作らずにそれを返す (ADR-016)。
+ * 最近会話を終えた相手とは、両方がその発見をご主人に見せ終えるまで組まない (ADR-034)。
  * 先に待っていた側が seat 0、あとから入った側が seat 1 で、新しい出会いでは seat 1 が先に発言する (ADR-027)。
  *
  * @example
@@ -232,10 +250,10 @@ export const startEncounter = async (db: D1Database, avatarId: AvatarId) => {
       .prepare(
         `INSERT INTO encounter_participants (encounter_id, avatar_id, seat, joined_at, appearance_preset_id)
         SELECT encounter_id, ?, 1, ?, ${VIEWER_PRESET} FROM encounters
-        WHERE status = 'waiting' AND NOT ${VIEWER_IS_ONGOING}
+        WHERE status = 'waiting' AND NOT ${VIEWER_IS_ONGOING} AND NOT ${MET_RECENTLY}
         ORDER BY started_at LIMIT 1`,
       )
-      .bind(avatarId, nowIso, avatarId, avatarId),
+      .bind(avatarId, nowIso, avatarId, avatarId, avatarId, outingCutoff(now)),
     db
       .prepare(
         `UPDATE encounters SET status = 'active'
@@ -285,6 +303,35 @@ export const getEncounter = (
   avatarId: AvatarId,
   encounterId: EncounterId,
 ) => readConversation(db, encounterId, avatarId, new Date());
+
+/**
+ * 閲覧者の進んでいる出会い (waiting か active) を返す。なければ null を返す。期限を過ぎていた出会いは failed にして、ないものとして扱う。
+ *
+ * @example
+ * const ongoing = await findOngoingEncounter(env.DB, avatar.avatarId);
+ */
+export const findOngoingEncounter = async (
+  db: D1Database,
+  avatarId: AvatarId,
+) => {
+  const row = await db
+    .prepare(
+      `SELECT p.encounter_id FROM encounter_participants AS p JOIN encounters AS e USING (encounter_id)
+      WHERE p.avatar_id = ? AND e.status IN ('waiting', 'active') LIMIT 1`,
+    )
+    .bind(avatarId)
+    .first<{ encounter_id: string }>();
+  if (row === null) {
+    return null;
+  }
+  const conversation = await getEncounter(
+    db,
+    avatarId,
+    EncounterIdSchema.parse(row.encounter_id),
+  );
+  const status = conversation?.summary.status;
+  return status === "waiting" || status === "active" ? conversation : null;
+};
 
 const FIRST_PROGRESS_CHECK_MILLISECONDS = 2000;
 const PROGRESS_CHECK_INTERVAL_MILLISECONDS = 4000;
@@ -363,6 +410,32 @@ export const waitForProgress = async (
     }
   }
   return current;
+};
+
+/**
+ * 相手を探すのを、WAITING_TIMEOUT_SECONDS を待たずに切り上げ、failed (no_partner) にする (ADR-034)。
+ * 切り上げる直前に相手と組めていたら何も変えず、その会話を返す。
+ *
+ * @example
+ * const conversation = await stopWaiting(env.DB, avatar.avatarId, encounterId);
+ */
+export const stopWaiting = async (
+  db: D1Database,
+  avatarId: AvatarId,
+  encounterId: EncounterId,
+) => {
+  const now = new Date();
+  await db
+    .prepare(
+      `UPDATE encounters SET status = 'failed', failure_reason = 'no_partner', ended_at = ?
+      WHERE encounter_id = ? AND status = 'waiting' AND EXISTS (
+        SELECT 1 FROM encounter_participants AS p
+        WHERE p.encounter_id = encounters.encounter_id AND p.avatar_id = ?
+      )`,
+    )
+    .bind(now.toISOString(), encounterId, avatarId)
+    .run();
+  return readExisting(db, encounterId, avatarId, now);
 };
 
 /**

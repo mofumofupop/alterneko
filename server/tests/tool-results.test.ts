@@ -6,12 +6,17 @@ import * as z from "zod/v4";
 import {
   BEFORE_GOING_OUT,
   SEND_REMINDER,
+  SHOW_DISCOVERIES,
   ENDED_UNSAFE_BY_SELF,
   SUMMARY_QUOTE_NOTICE,
 } from "../src/conversation/guidance.ts";
-import { LONG_POLL_SECONDS } from "../src/conversation/limits.ts";
+import {
+  LONG_POLL_SECONDS,
+  PARTNER_LIMIT,
+} from "../src/conversation/limits.ts";
 import { registerDiscoveryTools } from "../src/discoveries/discovery-tools.ts";
 import { registerEncounterTools } from "../src/encounters/encounter-tools.ts";
+import { WAITING_TIMEOUT_SECONDS } from "../src/encounters/encounters.ts";
 import { registerAvatarTools } from "../src/identity/avatar-tools.ts";
 import { registerConnectionTools } from "../src/identity/connection-tools.ts";
 import { grantUserId } from "../src/identity/grants.ts";
@@ -186,6 +191,7 @@ describe("ツールの結果の返し方", () => {
       revision: 0,
     });
     expect(result.guidance).toContain("表示名がまだ決まっていない");
+    expect(result.guidance).not.toContain("まだご主人に見せていない発見");
   });
 
   // instructions をモデルに見せないクライアントでも、出かける前にご主人に話題を確かめさせる (#47)。
@@ -390,5 +396,139 @@ describe("出会いのツールは、相手を待ってから返す", () => {
     // JSON の summary は引用の印を付けられないので、JSON のすぐあとの注意書きで JSON の summary も引用だと伝える
     expect(result.guidance.split("\n")[0]).toBe(SUMMARY_QUOTE_NOTICE);
     expect(SUMMARY_QUOTE_NOTICE).toContain("上の JSON と次の発見の summary");
+  });
+
+  // 2 人目が見つからないと「App は開かず」と案内し、1 人目から持ち帰った発見を見せずに終わっていた (#84)。
+  it("発見を送ると次の相手を探させ、相手が見つからなければ、持ち帰った発見を見せさせる", async () => {
+    const { db, sqlite, callTool, encounterId, mikeSendsFirst } = await pair();
+    await mikeSendsFirst();
+    await callTool("own_tama", "send_encounter_message", {
+      encounterId,
+      text: messageText("たまの最後"),
+      end: true,
+      endReason: "unsafe",
+    });
+    // unsafe で終えた側は発見を送れないので (ADR-032)、終えられたみけが送る。
+    const mike = await callTool("own_mike", "get_encounter", { encounterId });
+    const submitted = await callTool("own_mike", "submit_discoveries", {
+      encounterId,
+      items: [
+        {
+          title: "雨の日も朝に走る人",
+          summary: "相手のご主人は、雨の日も朝に走っている。",
+          evidenceEventIds: [
+            /\[eventId: (evt_[^\]]+)\]/.exec(mike.guidance)![1],
+          ],
+        },
+      ],
+    });
+    expect(submitted.guidance).toContain("今回話した相手は 1 人");
+    expect(submitted.guidance).toContain("start_encounter");
+    expect(submitted.guidance).not.toContain(SHOW_DISCOVERIES);
+
+    // ホストがここで止まっても、次に呼ばれたときに、残った発見のことをご主人に伝えられる。
+    const avatar = await callTool("own_mike", "get_my_avatar");
+    expect(avatar.guidance).toContain(
+      "まだご主人に見せていない発見が 1 件ある",
+    );
+
+    // 先に話した相手がいるので、WAITING_TIMEOUT_SECONDS を待たず、1 回の呼び出しで切り上げる。
+    const startedAt = Date.now();
+    const searching = callTool("own_mike", "start_encounter");
+    await waitInRealTime(
+      () =>
+        sqlite
+          .prepare("SELECT 1 FROM encounters WHERE status = 'waiting'")
+          .get() !== undefined,
+    );
+    // 探している途中でご主人に「帰っておいで」と頼まれたときに、見せる発見が分かる。
+    const listed = await callTool("own_mike", "get_discoveries");
+    expect(listed.guidance).toContain("帰るよう頼まれたなら");
+    expect(listed.guidance).toContain(SHOW_DISCOVERIES);
+    const next = await settle(searching);
+    expect(Date.now() - startedAt).toBeLessThan(WAITING_TIMEOUT_SECONDS * 1000);
+
+    expect(next.value).toMatchObject({
+      status: "failed",
+      failureReason: "no_partner",
+    });
+    const discoveryId = /^(disc_[^:]+): 雨の日も朝に走る人$/m.exec(
+      next.guidance,
+    )![1];
+    expect(next.guidance).toContain(SHOW_DISCOVERIES);
+    const shown = (await rpc(db, "own_mike", "tools/call", {
+      name: "show_discoveries",
+      arguments: { items: [{ discoveryId, relevance: "朝の習慣が近い" }] },
+    })) as ToolResult;
+    expect(shown.structuredContent).toMatchObject({
+      discoveries: [{ id: discoveryId }],
+    });
+  });
+
+  it(`見せていない発見が ${PARTNER_LIMIT} 件あれば、start_encounter を断り、先に見せさせる`, async () => {
+    const { db, sqlite, callTool } = setup();
+    const { avatarId } = (await callTool("own_mike", "get_my_avatar")).value;
+    const now = new Date().toISOString();
+    for (let count = 1; count <= PARTNER_LIMIT; count++) {
+      const ownerId = `own_partner${count}`;
+      sqlite
+        .prepare("INSERT INTO users (owner_id, created_at) VALUES (?, ?)")
+        .run(ownerId, now);
+      const partner = (await callTool(ownerId, "get_my_avatar")).value;
+      const encounterId = `enc_${count}`;
+      sqlite
+        .prepare(
+          "INSERT INTO encounters (encounter_id, status, started_at, ended_at) VALUES (?, 'completed', ?, ?)",
+        )
+        .run(encounterId, now, now);
+      for (const [seat, id] of [avatarId, partner.avatarId].entries()) {
+        sqlite
+          .prepare(
+            "INSERT INTO encounter_participants (encounter_id, avatar_id, seat, joined_at) VALUES (?, ?, ?, ?)",
+          )
+          .run(encounterId, id as string, seat, now);
+      }
+      sqlite
+        .prepare(
+          "INSERT INTO discoveries (discovery_id, encounter_id, for_avatar_id, source_avatar_id, title, summary, verification, created_at) VALUES (?, ?, ?, ?, 't', 's', 'unverified', ?)",
+        )
+        .run(
+          `disc_${count}`,
+          encounterId,
+          avatarId as string,
+          partner.avatarId as string,
+          now,
+        );
+    }
+
+    const result = (await rpc(db, "own_mike", "tools/call", {
+      name: "start_encounter",
+      arguments: {},
+    })) as ToolResult;
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0]!.text).toContain("invalid_input");
+    expect(result.content[0]!.text).toContain("show_discoveries");
+    expect(result.content[0]!.text).toContain(`disc_${PARTNER_LIMIT}`);
+
+    // 会話が進んでいれば、上限に届いていてもその会話を返す。
+    sqlite
+      .prepare(
+        "INSERT INTO encounters (encounter_id, status, started_at, first_speaker_seat) VALUES ('enc_ongoing', 'active', ?, 1)",
+      )
+      .run(now);
+    const tama = (await callTool("own_tama", "get_my_avatar")).value;
+    for (const [seat, id] of [tama.avatarId, avatarId].entries()) {
+      sqlite
+        .prepare(
+          "INSERT INTO encounter_participants (encounter_id, avatar_id, seat, joined_at) VALUES ('enc_ongoing', ?, ?, ?)",
+        )
+        .run(id as string, seat, now);
+    }
+    const ongoing = await callTool("own_mike", "start_encounter");
+    expect(ongoing.value).toMatchObject({
+      encounterId: "enc_ongoing",
+      status: "active",
+    });
   });
 });
