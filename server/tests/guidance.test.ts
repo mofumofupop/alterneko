@@ -777,6 +777,19 @@ describe("ご主人への報告", () => {
     );
   });
 
+  it("show_discoveries の案内は、summary の出どころを相手の猫に決めつけない (ADR-033)", () => {
+    const text = describeShownDiscoveries([
+      {
+        title: "発見",
+        summary: "見本の話",
+        relevance: "関係",
+        origin: "sample",
+      },
+    ]);
+    expect(text).not.toContain("相手の猫から聞いた話");
+    expect(text).toContain("[見本。実在の人の話ではない]");
+  });
+
   // 問いだけを持ち帰ったときに、相手のご主人の行動を作らせない (PR #66 のレビュー)。
   it("問いを持ち帰ったときは、報告の最初の 1 文を、問いが出た場面として書かせる", () => {
     expect(REPORT_TO_OWNER).toContain(
