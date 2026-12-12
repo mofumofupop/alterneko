@@ -37,8 +37,10 @@ const brandImage = (name: string, alt: string) => `<picture>
   <img class="${name}" src="${BRAND_PATH}/alterneko-${name}-light.svg" alt="${alt}">
 </picture>`;
 
+// LINE Seed JP は server が静的アセットとして同じオリジンから配る (vite.config.ts の fontAssets)。
+const FONT_STYLESHEET_PATH = "/fonts/line-seed-jp/line-seed-jp.css";
+
 // 値は Figma の「UI 決定版」の部品と変数「UI 現状」(Light と Dark) に合わせ、App と見た目を揃える (#75)。
-// フォントは外から読み込まない。CSP とキャッシュのヘッダーを変えずに済み、/authorize の CPU 時間も増えないため。
 // Figma にない注意の色は、パレットの Neon Pink を使う。文字を載せると白でも #07333f でも 4.5:1 に届かないので、#041f26 を載せる。
 const STYLE = `
 :root {
@@ -121,6 +123,7 @@ const page = (title: string, body: string) => `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escape(title)}</title>
 <link rel="icon" type="image/png" href="${ICON_PATH}">
+<link rel="stylesheet" href="${FONT_STYLESHEET_PATH}">
 <style>${STYLE}</style>
 <div class="app">
 <header class="app-header">${brandImage("symbol", "")}${brandImage("wordmark", "Alterneko")}</header>

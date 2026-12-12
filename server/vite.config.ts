@@ -98,6 +98,42 @@ const brandAssets = (): Plugin => ({
   },
 });
 
+const LINE_SEED_JP_DIR = join(
+  import.meta.dirname,
+  "node_modules/@fontsource/line-seed-jp",
+);
+const SERVED_FONT_WEIGHTS = ["400", "700"];
+
+/**
+ * Figma の UI と同じ LINE Seed JP を、/authorize のために /fonts/ の下で同じオリジンから配る。
+ * 外のフォントのサービスを使うと、CSP やログインの画面を開いた人の情報の扱いを考え直すことになるため。
+ * Fontsource の woff2 は文字の範囲ごとに分かれていて、ブラウザは画面の文字を含むファイルだけを取りに来る。
+ * 使う太さの woff2 だけを写すので、CSS から woff の指定を外す。ライセンス (OFL 1.1) の文も一緒に置く。
+ */
+const fontAssets = (): Plugin => ({
+  name: "alterneko-font-assets",
+  config: () => {
+    const to = join(STAGED_ASSETS_DIR, "fonts", "line-seed-jp");
+    mkdirSync(join(to, "files"), { recursive: true });
+    const css = SERVED_FONT_WEIGHTS.map((weight) =>
+      readFileSync(join(LINE_SEED_JP_DIR, `${weight}.css`), "utf8").replace(
+        /, url\([^)]+\.woff\) format\('woff'\)/g,
+        "",
+      ),
+    ).join("\n");
+    writeFileSync(join(to, "line-seed-jp.css"), css);
+    for (const file of readdirSync(join(LINE_SEED_JP_DIR, "files")).filter(
+      (name) =>
+        SERVED_FONT_WEIGHTS.some((weight) =>
+          name.endsWith(`-${weight}-normal.woff2`),
+        ),
+    )) {
+      cpSync(join(LINE_SEED_JP_DIR, "files", file), join(to, "files", file));
+    }
+    cpSync(join(LINE_SEED_JP_DIR, "LICENSE"), join(to, "OFL.txt"));
+  },
+});
+
 export default defineConfig({
-  plugins: [avatarAssets(), brandAssets(), cloudflare()],
+  plugins: [avatarAssets(), brandAssets(), fontAssets(), cloudflare()],
 });
