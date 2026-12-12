@@ -12,7 +12,7 @@ import {
   type AuthProps,
   authorizeApp,
 } from "./identity/authorize.ts";
-import { grantIdOfToken } from "./identity/grants.ts";
+import { grantExists, grantIdOfToken } from "./identity/grants.ts";
 import { resolveViewer } from "./identity/viewer.ts";
 import { createAlternekoMcpServer } from "./mcp/server.ts";
 
@@ -79,16 +79,23 @@ const toAuthInfo = (
   },
 });
 
-mcpApp.all(MCP_PATH, (c) =>
-  mcpHandler.fetch(c.req.raw, {
+mcpApp.all(MCP_PATH, async (c) => {
+  const resource = c.executionCtx as OAuthResourceContext<AuthProps>;
+  if (!(await grantExists(env.OAUTH_KV, resource.auth.token))) {
+    // ライブラリがトークンを拒むときと同じ形で返し、クライアントにつなぎ直させる。
+    return new Response(null, {
+      status: 401,
+      headers: {
+        "WWW-Authenticate": `Bearer realm="OAuth", resource_metadata="${new URL(c.req.url).origin}/.well-known/oauth-protected-resource${MCP_PATH}", error="invalid_token"`,
+      },
+    });
+  }
+  return mcpHandler.fetch(c.req.raw, {
     parsedBody: c.get("parsedBody"),
     // OAuthProvider は /mcp の env にも OAUTH_PROVIDER を足してから渡す。
-    authInfo: toAuthInfo(
-      c.executionCtx as OAuthResourceContext<AuthProps>,
-      (c.env as AuthorizeEnv).OAUTH_PROVIDER,
-    ),
-  }),
-);
+    authInfo: toAuthInfo(resource, (c.env as AuthorizeEnv).OAUTH_PROVIDER),
+  });
+});
 
 // OAuthProvider は resource (MCP のエンドポイントの URL) を作るときに決める必要がある。
 // ローカル (http://localhost:5173) と本番で設定を分けずに済むよう、リクエストの origin ごとに作って使い回す。
@@ -96,6 +103,11 @@ mcpApp.all(MCP_PATH, (c) =>
 // トークンは発行した origin でしか通らない。
 // 型の引数に Env を使うと、cloudflare.config.ts がこのファイルの型から Env を作るので型が循環する。
 const providers = new Map<string, OAuthProvider<AuthorizeEnv>>();
+
+// 既定の 1 時間だと、つないだクライアントが毎時リフレッシュし、そのたびに KV に 2 回書く。
+// KV の書き込みは無料プランで 1 日 1,000 回までなので、24 時間に伸ばす (#76)。
+// revokeGrant は KV の list の遅れでアクセストークンを消し漏らすことがあるので、/mcp ではグラントが残っているかも確かめる。
+const ACCESS_TOKEN_TTL_SECONDS = 24 * 60 * 60;
 
 const providerFor = (origin: string): OAuthProvider<AuthorizeEnv> => {
   let provider = providers.get(origin);
@@ -109,6 +121,7 @@ const providerFor = (origin: string): OAuthProvider<AuthorizeEnv> => {
       // MCP Inspector など、Client ID Metadata Document に対応していないクライアントのため。
       clientRegistrationEndpoint: "/oauth/register",
       clientIdMetadataDocumentEnabled: true,
+      accessTokenTTL: ACCESS_TOKEN_TTL_SECONDS,
       resourceMetadata: {
         resource: `${origin}${MCP_PATH}`,
         authorization_servers: [origin],
