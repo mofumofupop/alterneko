@@ -17,4 +17,5 @@
 - 代償:
   - App は発見がないときにも開くようになる。ADR-008 の「App は発見があるときだけ開く」を更新する
   - App は、プレビューの画面と発見の一覧の画面の 2 つを持つ
+  - `structuredContent` を返すので、Claude Code と ChatGPT では `content` の案内の文がモデルに届かない ([ADR-023](023-text-only-tool-results.md))。`preview_avatar` のあとにご主人へ何を伝えるかは、ツールの説明か INSTRUCTIONS に書く。本物のホストではまだ確かめていない
 - 次にやること: B が `preview_avatar` を server に足す。A が App のプレビューの画面を作る

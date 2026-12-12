@@ -19,7 +19,7 @@
   - ホストの LLM が書いた関連性は、閲覧者本人だけが読めるデータとして保存する。出所の相手には渡さない
   - `get_encounter` の説明と結果のテキストに、10 秒ほど待ってから呼び直すよう書く。[ADR-027](027-server-side-conversation-guards.md) で、サーバーが最長 25 秒待ってから返し、ホストはすぐ呼び直す形に置き換えた
 
-| ツール | 引数 | 結果 ([ADR-023](023-text-only-tool-results.md) からは、`show_discoveries` 以外は `content` の 1 行目の JSON) |
+| ツール | 引数 | 結果 ([ADR-023](023-text-only-tool-results.md) からは、`show_discoveries` と、[ADR-041](041-avatar-preview-in-app.md) の `preview_avatar` 以外は `content` の 1 行目の JSON) |
 | --- | --- | --- |
 | `get_avatar_options` | なし | `AvatarOptions` (プリセットの `id` と `label`) |
 | `get_my_avatar` | なし | `MyAvatar` |
