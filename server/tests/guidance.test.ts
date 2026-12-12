@@ -550,10 +550,30 @@ describe("相手のご主人に実際にあったことを聞き、持ち帰る"
     },
   );
 
-  it("出かける前に、ご主人がしたことを、いつ、何を、どのくらいまで集めさせる", () => {
+  it("出かける前に、ご主人がしたことを、いつ、何を、どのくらいまで集めさせ、分からないものは作らせない", () => {
     for (const text of [BEFORE_GOING_OUT, INSTRUCTIONS]) {
       expect(text).toContain("いつ、何を、どのくらい");
+      expect(text).toContain("分からないものは省き、作らない");
     }
+  });
+
+  it("知らないと答えたあとに話す近い事実は、ご主人が話してよいと言った範囲に限る", () => {
+    expect(WHEN_UNKNOWN).toContain(
+      "ご主人が話してよいと言った範囲で、知っている近い事実を 1 つ話す",
+    );
+  });
+
+  it("案を渡すときも、相手のご主人が似たことを実際にしたかを聞かせる", () => {
+    expect(ASK_FOR_FACTS).toContain(
+      "案を渡すときも、相手のご主人が似たことを実際にしたかを聞き",
+    );
+    expect(describeMove("make_try")).toContain("相手のご主人");
+  });
+
+  it("summary には相手の発言からそのままの言葉だけを「」で囲ませ、問いの発見でも作り話をさせない", () => {
+    expect(SUMMARY_SHOWS_PERSON).toContain("そのままの言葉で抜いた短い一言");
+    expect(SUMMARY_SHOWS_PERSON).toContain("言い換えた文は「」で囲まない");
+    expect(SUMMARY_SHOWS_PERSON).toContain("問いを持ち帰るときは");
   });
 
   it("発見を選ぶ案内は、相手のご主人の事実を優先させ、だれにでも言える助言を発見にさせない", () => {
@@ -605,8 +625,11 @@ describe("ご主人への報告", () => {
     expect(REPORT_TO_OWNER).toContain("相手の猫に話したご主人のこと");
   });
 
+  // 前の INSTRUCTIONS は報告の項目を独自に並べていて、REPORT_TO_OWNER と食い違っていた (PR #66 のレビュー)。
   it("INSTRUCTIONS は、報告の項目を REPORT_TO_OWNER と別の言い方で重ねない", () => {
     expect(INSTRUCTIONS).not.toContain("次の順に書く。\n");
+    expect(INSTRUCTIONS).not.toContain("1 項目に 1〜2 文");
+    expect(INSTRUCTIONS).not.toContain("会話で話したご主人の個人的なこと");
   });
 
   it("INSTRUCTIONS の作り話をしないの見出しは、前の段落と空行で分ける", () => {
