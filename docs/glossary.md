@@ -8,7 +8,7 @@ context.md 4-1 の推奨定義をもとにしています。コードでは右�
 | Alterneko | 作品 (プロジェクト) の名前。また、ユーザーの分身としての猫。外見を変えても同じ存在で、同じ `avatarId` を持つ | `Avatar` |
 | Matatabi | ユーザーの AI と Nyarcade をつなぐ仕組みの名前の案。正式名称は未確定 | |
 | Owner / User | 人間のユーザー。内部の認証 ID (`ownerId`) は公開しない | `ownerId` |
-| Appearance / Preset | アバターの見た目。マニフェストに並べた名前付きのプリセットから 1 つを選ぶ | `presetId` |
+| Appearance / Palette | 猫の髪・虹彩・パーカー・スカート・アクセントの5色。各色は `#RRGGBB` | `parts` |
 | 共通素体 | 全員のアバターの元になる VRoid のモデル | |
 | Encounter (出会い) | 2 体以上 (MVP では 2 体) の AI 間の交流のまとまり。開始と終了がある | `Encounter` |
 | WorldEvent | Encounter の中で起きた事実の記録 | `WorldEvent` |

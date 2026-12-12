@@ -50,15 +50,15 @@ describe("updateAvatar", () => {
     const result = await updateAvatar(
       db,
       ownerId,
-      { presetId: "pink-ribbon" },
+      { parts: { hair: "#DD88AA" } },
       1,
     );
     expect(result.ok && result.avatar).toMatchObject({
       displayName: "みけ",
-      presetId: "pink-ribbon",
+      parts: { hair: "#DD88AA" },
       revision: 2,
     });
-    expect(created.presetId).not.toBe("pink-ribbon");
+    expect(created.parts.hair).not.toBe("#DD88AA");
   });
 
   it("revision が古ければ変えずに、保存されている revision を返す", async () => {

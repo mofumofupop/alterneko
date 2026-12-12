@@ -1,3 +1,4 @@
+import type { AvatarParts } from "@alterneko/contracts";
 import { VRMUtils, type VRM } from "@pixiv/three-vrm";
 import * as THREE from "three";
 import { Actor } from "./actor.ts";
@@ -32,8 +33,8 @@ const framePortrait = (camera: THREE.PerspectiveCamera, vrm: VRM) => {
   camera.updateMatrixWorld();
 };
 
-const drawPortrait = async (vrmUrl: URL) => {
-  const vrm = await loadVrm(vrmUrl);
+const drawPortrait = async (vrmUrl: URL, parts?: AvatarParts) => {
+  const vrm = await loadVrm(vrmUrl, parts);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(FOV_DEGREES, 1, 0.01, 10);
   const sun = new THREE.DirectionalLight(0xffffff, 1);
@@ -68,7 +69,7 @@ const drawPortrait = async (vrmUrl: URL) => {
 
 /**
  * 相手の猫のアイコンを描く関数を作る (#100)。背景は透明の PNG の data: URL で返し、背景の色は CSS でテーマに合わせる。
- * 同じ VRM は 1 回だけ描き、結果の Promise を使い回す。描けなかったものは残さず、次に呼ばれたときに描き直す。
+ * 同じ VRM と配色は 1 回だけ描き、結果の Promise を使い回す。描けなかったものは残さず、次に呼ばれたときに描き直す。
  *
  * @example
  * const portraitOf = createPortraits();
@@ -76,13 +77,11 @@ const drawPortrait = async (vrmUrl: URL) => {
  */
 export const createPortraits = () => {
   const portraits = new Map<string, Promise<string>>();
-  return (vrmUrl: URL) => {
-    // いまはプリセットの違いが VRM の違いなので、VRM の URL をキーにする。
-    // 同じ VRM の色や小物をプリセットで変えるようになったら、プリセットもキーに入れないと別の猫が同じ顔になる
-    const key = vrmUrl.href;
+  return (vrmUrl: URL, parts?: AvatarParts) => {
+    const key = JSON.stringify([vrmUrl.href, parts]);
     const cached = portraits.get(key);
     if (cached) return cached;
-    const portrait = drawPortrait(vrmUrl);
+    const portrait = drawPortrait(vrmUrl, parts);
     portrait.catch(() => portraits.delete(key));
     portraits.set(key, portrait);
     return portrait;

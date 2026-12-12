@@ -1,3 +1,4 @@
+import { AvatarPartsSchema } from "./manifest.ts";
 import * as z from "zod/v4";
 import {
   AvatarPresetIdSchema,
@@ -8,11 +9,11 @@ import { BoardDiscoverySchema, DiscoverySchema } from "./discovery.ts";
 import { EncounterSummarySchema } from "./encounter.ts";
 import { AvatarIdSchema, DiscoveryIdSchema, EncounterIdSchema } from "./ids.ts";
 
-/** get_avatar_options の結果。ホストの LLM が label を読んで外見を選ぶ */
+/** get_avatar_options の結果。部位の説明と初期配色を返す */
 export const AvatarOptionsSchema = z.strictObject({
-  presets: z.array(
-    z.strictObject({ id: AvatarPresetIdSchema, label: z.string().min(1) }),
-  ),
+  parts: z.record(AvatarPartsSchema.keyof(), z.string()),
+  format: z.literal("#RRGGBB"),
+  defaults: AvatarPartsSchema,
 });
 export type AvatarOptions = z.infer<typeof AvatarOptionsSchema>;
 
@@ -172,22 +173,29 @@ export const toolContracts = {
     output: AvatarOptionsSchema,
   },
   get_my_avatar: {
-    input: NoArgumentsSchema,
+    input: z.strictObject({
+      appearanceOnly: z
+        .boolean()
+        .optional()
+        .describe("配色の相談・変更なら true。外出の案内を省く"),
+    }),
     output: MyAvatarSchema,
   },
   update_avatar: {
     input: z
       .strictObject({
-        presetId: AvatarPresetIdSchema.optional(),
+        parts: AvatarPartsSchema.partial()
+          .refine((p) => Object.values(p).some((v) => v !== undefined))
+          .optional()
+          .describe("希望された部位だけを任意の #RRGGBB で指定する"),
         /** 表示名はログインに使わないので、チャットでご主人に聞いて決める (ADR-012) */
         displayName: DisplayNameSchema.optional(),
         /** 最後に読んだ revision。保存されている revision と違えば revision_conflict を返す */
         expectedRevision: z.number().int().nonnegative(),
       })
       .refine(
-        (input) =>
-          input.presetId !== undefined || input.displayName !== undefined,
-        { message: "presetId か displayName のどちらかを渡す" },
+        (input) => input.parts !== undefined || input.displayName !== undefined,
+        { message: "parts か displayName を渡す" },
       ),
     output: MyAvatarSchema,
   },

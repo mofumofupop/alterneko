@@ -1,26 +1,11 @@
 {
-  "schemaVersion": "2.0",
-  "presets": [
-    {
-      "id": "blue-glasses",
-      "label": "青い毛並みとメガネ",
-      "asset": "avatars/runtime/mint-v47.vrm",
-      "colorId": "blue",
-      "accessoryIds": ["glasses"]
-    },
-    {
-      "id": "pink-ribbon",
-      "label": "ピンクの毛並みとリボン",
-      "asset": "avatars/runtime/mint-v47.vrm",
-      "colorId": "pink",
-      "accessoryIds": ["ribbon"]
-    },
-    {
-      "id": "white-plain",
-      "label": "白い毛並み",
-      "asset": "avatars/runtime/mint-v47.vrm",
-      "colorId": "white",
-      "accessoryIds": []
-    }
-  ]
+  "schemaVersion": "3.0",
+  "asset": "avatars/runtime/mint-v47.vrm",
+  "defaults": {
+    "hair": "#FAF6FA",
+    "iris": "#75DAD0",
+    "hoodie": "#DAEBF1",
+    "skirt": "#174958",
+    "accent": "#22D5CA"
+  }
 }

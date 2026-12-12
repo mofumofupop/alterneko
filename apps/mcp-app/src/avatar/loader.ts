@@ -1,3 +1,5 @@
+import type { AvatarParts } from "@alterneko/contracts";
+import { tint } from "./palette.ts";
 import { VRMLoaderPlugin, VRMUtils, type VRM } from "@pixiv/three-vrm";
 import {
   VRMAnimationLoaderPlugin,
@@ -34,7 +36,7 @@ const fetchBuffer = (url: URL) => {
  * VRM を体ごとに組み立てる。取得した ArrayBuffer は共有し、parse は体ごとに行う。
  * three-vrm の VRM は clone() で複製すると SpringBone やボーンの参照が壊れやすいため。
  */
-export const loadVrm = async (url: URL): Promise<VRM> => {
+export const loadVrm = async (url: URL, parts?: AvatarParts): Promise<VRM> => {
   const buffer = await fetchBuffer(url);
   const gltf = await loader.parseAsync(buffer, new URL(".", url).href);
   const vrm: VRM | undefined = gltf.userData.vrm;
@@ -47,6 +49,7 @@ export const loadVrm = async (url: URL): Promise<VRM> => {
   vrm.scene.traverse((object) => {
     object.frustumCulled = false;
   });
+  if (parts) tint(vrm, parts);
   return vrm;
 };
 

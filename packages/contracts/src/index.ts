@@ -34,8 +34,14 @@ export {
   EventIdSchema,
   OwnerIdSchema,
 } from "./ids.ts";
-export type { AvatarManifest } from "./manifest.ts";
-export { AvatarManifestSchema, createPresetIdSchema } from "./manifest.ts";
+export {
+  AvatarPartsSchema,
+  partLabels,
+  paletteId,
+  readPalette,
+} from "./manifest.ts";
+export type { AvatarParts, AvatarManifest } from "./manifest.ts";
+export { AvatarManifestSchema } from "./manifest.ts";
 export type {
   AvatarOptions,
   DiscoveryCollection,

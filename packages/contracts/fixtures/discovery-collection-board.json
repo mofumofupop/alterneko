@@ -1,6 +1,6 @@
 {
   "viewerAvatar": {
-    "appearancePresetId": "blue-glasses"
+    "appearancePresetId": "mint1-93B8EF75DAD0DAEBF117495822D5CA"
   },
   "discoveries": [
     {
@@ -13,7 +13,7 @@
       "sourceAvatar": {
         "avatarId": "av_shiro",
         "displayName": "しろ",
-        "appearancePresetId": "pink-ribbon"
+        "appearancePresetId": "mint1-FFB4CC75DAD0EE96AB17495822D5CA"
       },
       "relevance": {
         "summary": "あなたが制作している 3D アバターの衣装設計に役立ちそう"
@@ -29,7 +29,7 @@
       "sourceAvatar": {
         "avatarId": "av_yuki",
         "displayName": "ゆき",
-        "appearancePresetId": "white-plain"
+        "appearancePresetId": "mint1-FAF6FA75DAD0DAEBF117495822D5CA"
       },
       "relevance": {
         "summary": "まとまった時間が取れずに止まっている個人開発を、短い時間で続ける形に変えられそう"
