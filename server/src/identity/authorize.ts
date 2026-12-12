@@ -45,6 +45,7 @@ const SHARE_CODE_PATTERN = String.raw`[\s\-－]*(?:[0-9A-Za-z０-９Ａ-Ｚａ-�
 const FONT_STYLESHEET_PATH = "/fonts/line-seed-jp/line-seed-jp.css";
 
 // 値は Figma の「UI 決定版」の部品と変数「UI 現状」(Light と Dark) に合わせ、App と見た目を揃える (#75)。
+// ダークの枠だけのボタン (許可しない、コードではじめる) は、Figma の変数と違って枠の線を付けない。線の幅は残してライトと寸法を揃える。
 // Figma にない共有のコードの欄の赤と緑は、ライトでもダークでも、欄とカードの地に 4.5:1 以上あるものを選んだ。
 const STYLE = `
 :root {
@@ -62,7 +63,7 @@ const STYLE = `
     --text-primary: #f3fafa; --text-secondary: #cdd6d9;
     --label-bg: #01dfca; --label-text: #07333f;
     --button-primary-bg: #f3fafa; --button-primary-text: #07333f;
-    --button-secondary-bg: #30302e; --button-secondary-text: #f3fafa; --button-secondary-border: #f3fafa;
+    --button-secondary-bg: #30302e; --button-secondary-text: #f3fafa; --button-secondary-border: transparent;
     --field-bg: #041f26; --code-invalid: #ff7b72; --code-valid: #3fb950; --focus: #01dfca;
   }
 }
