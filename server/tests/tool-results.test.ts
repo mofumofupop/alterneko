@@ -273,7 +273,17 @@ describe("出会いのツールは、相手を待ってから返す", () => {
           .prepare("SELECT count(*) AS n FROM events WHERE encounter_id = ?")
           .get(encounterId) as { n: number }
       ).n;
-    return { ...context, encounterId, eventCount };
+    // みけの 1 通目は、たまの返事を待って long-poll する。発言が入る前に偽の時計を進めると、
+    // 遅いマシンでは組んでから 120 秒が過ぎたことになり、会話が切れる (#70 と同じ)。
+    const mikeSendsFirst = async () => {
+      const sent = context.callTool("own_mike", "send_encounter_message", {
+        encounterId,
+        text: messageText("みけの 1 通目"),
+      });
+      await waitInRealTime(() => eventCount() >= 1);
+      return settle(sent);
+    };
+    return { ...context, encounterId, eventCount, mikeSendsFirst };
   };
 
   it(`相手が見つからない start_encounter は、${LONG_POLL_SECONDS} 秒待ってから waiting を返す`, async () => {
@@ -318,13 +328,8 @@ describe("出会いのツールは、相手を待ってから返す", () => {
 
   // unsafe で終えた側には発見を求めず、相手の言葉も見せない。終えられた側は、いつもどおり発見を 1 件送る (ADR-032)。
   it("unsafe で会話を終えた send_encounter_message は、待たずに返し、終えた側には相手の発言を見せず発見も求めない", async () => {
-    const { callTool, encounterId } = await pair();
-    await settle(
-      callTool("own_mike", "send_encounter_message", {
-        encounterId,
-        text: messageText("みけの 1 通目"),
-      }),
-    );
+    const { callTool, encounterId, mikeSendsFirst } = await pair();
+    await mikeSendsFirst();
     const startedAt = Date.now();
 
     const tama = await callTool("own_tama", "send_encounter_message", {
@@ -350,13 +355,8 @@ describe("出会いのツールは、相手を待ってから返す", () => {
 
   // summary には相手の猫の発言をそのまま引いた一言が入るので、get_discoveries では引用として返す (PR #66 のレビュー)。
   it("get_discoveries は、summary を注意書きのあとに引用として返す", async () => {
-    const { callTool, encounterId } = await pair();
-    await settle(
-      callTool("own_mike", "send_encounter_message", {
-        encounterId,
-        text: messageText("みけの 1 通目"),
-      }),
-    );
+    const { callTool, encounterId, mikeSendsFirst } = await pair();
+    await mikeSendsFirst();
     await callTool("own_tama", "send_encounter_message", {
       encounterId,
       text: messageText("たまの最後"),
