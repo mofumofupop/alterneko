@@ -599,10 +599,19 @@ describe("ご主人への報告", () => {
     },
   );
 
-  it("INSTRUCTIONS は、相手の猫に話したご主人のことを報告させる", () => {
-    expect(INSTRUCTIONS).toContain(
-      "相手の猫に話したご主人のこと (悩みや詰まっていることなど)",
+  it("報告は、相手のご主人がしたことから始め、相手の猫に話したご主人のことも入れさせる", () => {
+    expect(REPORT_TO_OWNER).toContain(
+      "最初の 1 文で、いちばん驚いたことを、相手のご主人が何をしたかとして書く",
     );
+    expect(REPORT_TO_OWNER).toContain("相手の猫に話したご主人のこと");
+  });
+
+  it("INSTRUCTIONS は、報告の項目を REPORT_TO_OWNER と別の言い方で重ねない", () => {
+    expect(INSTRUCTIONS).not.toContain("次の順に書く。\n");
+  });
+
+  it("INSTRUCTIONS の作り話をしないの見出しは、前の段落と空行で分ける", () => {
+    expect(INSTRUCTIONS).toContain("\n\n作り話をしない\n");
   });
 
   it("INSTRUCTIONS の冒頭で、持ち帰るものを、相手のご主人に実際にあったことと書く", () => {
