@@ -114,8 +114,8 @@ input[type=text] {
 input[type=text]:invalid { --code-state: var(--code-invalid); }
 input[type=text]:valid { --code-state: var(--code-valid); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-/* 枠と違う色のフォーカスの輪を重ねないよう、欄の輪は枠と同じ色にする。 */
-input[type=text]:focus-visible { outline-color: var(--code-state); }
+/* 欄の輪は枠と同じ色にし、隙間を空けずに枠の外へ付ける。枠と輪が二重の線に見えず、フォーカスしたときは太い 1 本の線になる。 */
+input[type=text]:focus-visible { outline-color: var(--code-state); outline-offset: 0; }
 @media (max-width: 480px) {
   body { padding-block: 16px; }
   main { padding: 16px; }
