@@ -13,6 +13,8 @@ const maxDistanceRatio = 1.6;
 const returnRate = 8;
 
 export type Viewpoint = {
+  /** ダブルクリックで戻る先の、カメラの位置 */
+  readonly home: THREE.Vector3;
   /**
    * placeHome でカメラを置き直し、その位置をダブルクリックで戻る先にする。placeHome はカメラが回る中心を返す。
    * ご主人が視点を動かしていたら、戻る先からのずれ (向きと距離の比) を保ったまま置き直す
@@ -60,6 +62,8 @@ export const createViewpoint = (
   controls.addEventListener("start", stopReturning);
 
   return {
+    home,
+
     reframe(placeHome) {
       // placeHome がカメラの位置を上書きするので、その前にずれを測っておく
       if (hasHome) {

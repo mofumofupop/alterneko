@@ -134,7 +134,7 @@ const dress = async (
     const vrm = await loadVrm(appearance.vrmUrl, appearance.parts);
     // 読み込みのあいだに別の結果が届いて舞台が作り直されていたら、何もしない
     if (stage !== currentStage) return;
-    actor.setVrm(vrm, currentStage.camera);
+    actor.setVrm(vrm, currentStage.gaze);
   } catch (error) {
     console.warn("VRM を読めなかったので、シルエットで出します", error);
     return;

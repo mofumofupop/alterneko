@@ -3,9 +3,14 @@ import { createWorld, type StageLayout, type World } from "./world.ts";
 import type { WorldTheme } from "./world-look.ts";
 import { createViewpoint } from "./viewpoint.ts";
 
+/** 猫の視線が、ワールドが決めた視点からカメラのほうへ寄る割合 */
+const gazeFollowRatio = 0.2;
+
 export type Stage = {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
+  /** 猫の視線の先。ワールドが決めた視点から、ご主人が動かしたカメラのほうへ少しだけ寄る */
+  gaze: THREE.Object3D;
   /** 舞台と背景、猫の立つ場所、カメラの決め方を持つワールド */
   world: World;
   /** 毎フレーム呼ぶ処理を足す */
@@ -40,8 +45,9 @@ export const createStage = (
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera();
-  // 猫の視線の先。カメラ (ご主人) を見る
   scene.add(camera);
+  const gaze = new THREE.Object3D();
+  scene.add(gaze);
 
   const world = createWorld(scene, theme);
   const reducedMotion =
@@ -73,6 +79,7 @@ export const createStage = (
     // 止まっていたあいだの時間を一度に進めない
     const delta = Math.min(timer.getDelta(), 0.1);
     viewpoint.update(delta);
+    gaze.position.lerpVectors(viewpoint.home, camera.position, gazeFollowRatio);
     world.followCamera(camera);
     world.update(delta);
     for (const callback of callbacks) callback(delta);
@@ -99,6 +106,7 @@ export const createStage = (
   return {
     scene,
     camera,
+    gaze,
     world,
     onFrame: (callback) => callbacks.push(callback),
     dispose: () => {
