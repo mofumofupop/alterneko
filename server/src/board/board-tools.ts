@@ -165,7 +165,7 @@ export const registerBoardTools = (
       return textResult(
         TakenSchema,
         { discoveryId: result.discoveryId },
-        describeTaken(result, await listUnshown(env.DB, avatar.avatarId)),
+        describeTaken(await listUnshown(env.DB, avatar.avatarId)),
       );
     }),
   );

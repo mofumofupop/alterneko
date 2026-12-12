@@ -96,14 +96,11 @@ export const describeBoard = (
  * take_from_board で持ち帰ったあとの案内。貼り紙を貼らせてから見せさせる。
  *
  * @example
- * describeTaken({ isSample: false }, unshown);
+ * describeTaken(unshown);
  */
-export const describeTaken = (
-  { isSample }: { isSample: boolean },
-  unshown: UnshownDiscovery[],
-) =>
+export const describeTaken = (unshown: UnshownDiscovery[]) =>
   [
-    `発見を受け付けた。${isSample ? "見本から持ち帰ったので、ご主人には、見本で実在の人の話ではないと伝える。" : ""}`,
+    "発見を受け付けた。",
     `次に、${POST_GUIDE}ご主人について話してよいことがなければ貼らない。`,
     `貼ったら、結果に従う。貼らないときは、ここで終える。${finishOuting(unshown)}`,
   ].join("\n");

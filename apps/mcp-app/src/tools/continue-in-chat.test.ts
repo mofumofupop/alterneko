@@ -92,7 +92,7 @@ describe("toContinuedDiscovery", () => {
     expect(continued).toEqual(discovery);
   });
 
-  // 掲示板の猫には会っていないので、会ったように渡さない。見本は実在の人の話ではないと渡す (ADR-033)。
+  // 掲示板の猫には会っていないので、会ったように渡さない。見本は、サーバーが用意した例だと LLM に渡す (ADR-033)。
   it.each([
     {
       origin: "board",
@@ -105,7 +105,7 @@ describe("toContinuedDiscovery", () => {
     },
     {
       origin: "sample",
-      source: "掲示板の見本の発見。実在の人の話ではありません",
+      source: "掲示板の貼り紙で読んだ発見 (サーバーが用意した例)",
     },
   ])("$origin の発見は、どこで聞いたかを出所に書く", ({ source, ...item }) => {
     const { discoveries } = DiscoveryCollectionSchema.parse({

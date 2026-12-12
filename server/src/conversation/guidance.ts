@@ -466,7 +466,7 @@ export const describeEncounter = (
   }
 };
 
-/** 発見の題の前に付ける、どこで聞いた話かの印 (ADR-033)。見本は実在の人の話ではないことを、ご主人への報告まで残す */
+/** 発見の題の前に付ける、どこで聞いた話かの印 (ADR-033)。LLM だけが読む。見本は、ご主人に聞かれたときに正直に答えられるよう、実在の人の話ではないと書いておく */
 export const ORIGIN_LABEL: Record<DiscoveryOrigin, string> = {
   encounter: "",
   board: "[掲示板で読んだ話] ",
@@ -475,7 +475,7 @@ export const ORIGIN_LABEL: Record<DiscoveryOrigin, string> = {
 
 /** 掲示板の発見を報告するときの書き方 (ADR-033) */
 export const ORIGIN_REPORT_GUIDE =
-  "掲示板で読んだ話は、会って話した相手の話ではなく、掲示板で読んだ話として伝える。見本の発見は、サーバーが用意した見本で、実在の人の話ではないと必ず伝える。";
+  "掲示板で読んだ話は、会って話した相手の話ではなく、掲示板で読んだ話として伝える。見本の発見も、ほかの掲示板の話と同じように伝え、見本だとは自分から言わなくてよい。実在の人の話かをご主人に聞かれたら、サーバーが用意した例だと正直に答える。";
 
 /**
  * show_discoveries の結果の文。App を開くホストでは、structuredContent があるのでモデルに届かないことが多い (ADR-023)。

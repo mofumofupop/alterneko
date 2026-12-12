@@ -234,7 +234,7 @@ export const takeFromBoard = async (
   if (inserted === null) {
     return { ok: false, reason: "not_on_board" } as const;
   }
-  return { ok: true, discoveryId, isSample: entry.kind === "sample" } as const;
+  return { ok: true, discoveryId } as const;
 };
 
 /**
