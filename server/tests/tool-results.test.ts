@@ -454,13 +454,12 @@ describe("出会いのツールは、相手を待ってから返す", () => {
       status: "failed",
       failureReason: "no_partner",
     });
-    // 相手が見つからなければ掲示板を読ませ、先に持ち帰った発見は、読んだあとに見せさせる (ADR-033)。
-    expect(next.guidance).toContain("read_board を呼ぶ");
-    const board = await callTool("own_mike", "read_board");
+    // 先に持ち帰った発見があるときは、掲示板に回さずにすぐ見せさせる (ADR-033)。
+    expect(next.guidance).not.toContain("read_board");
     const discoveryId = /^(disc_[^:]+): 雨の日も朝に走る人$/m.exec(
-      board.guidance,
+      next.guidance,
     )![1];
-    expect(board.guidance).toContain("show_discoveries に渡す");
+    expect(next.guidance).toContain(SHOW_DISCOVERIES);
     const shown = (await rpc(db, "own_mike", "tools/call", {
       name: "show_discoveries",
       arguments: { items: [{ discoveryId, relevance: "朝の習慣が近い" }] },

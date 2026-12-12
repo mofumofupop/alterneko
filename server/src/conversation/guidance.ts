@@ -227,15 +227,16 @@ const describeTurn = (turn: Turn) => {
 };
 
 const FAILURE_TEXT: Record<
-  Exclude<EncounterFailureReason, "conversation_broken" | "no_partner">,
+  Exclude<EncounterFailureReason, "conversation_broken">,
   string
 > = {
+  no_partner: "相手が見つからなかった。この出会いには会話も発見もない",
   timeout: "会話が時間内に終わらなかった。この出会いの発見は持ち帰れない",
 };
 
 /**
- * 相手が見つからなかったときの案内。会話も発見もないが、代わりに掲示板を読ませる (ADR-033)。
- * まだ見せていない発見は、掲示板のツールの結果で、掲示板から持ち帰った発見と一緒に見せさせる。
+ * 今回のお出かけでだれとも話せず、相手も見つからなかったときの案内。代わりに掲示板を読ませる (ADR-033)。
+ * まだ見せていない発見があるときは掲示板に回さず、その発見を見せて終える。会って話した発見に掲示板の発見を混ぜず、ツールの回数も増やさないため。
  */
 export const NO_PARTNER_TO_BOARD =
   "出会いは失敗した。相手が見つからなかった。この出会いには会話も発見もないので、作り話にしない。代わりに、同じ時間にいない猫の話が載った掲示板を読む。ご主人に聞かずに read_board を呼ぶ。";
@@ -439,7 +440,13 @@ export const describeEncounter = (
         case "conversation_broken":
           return describeBroken(input.silent, pending);
         case "no_partner":
-          return NO_PARTNER_TO_BOARD;
+          if (pending.length === 0) {
+            return NO_PARTNER_TO_BOARD;
+          }
+          return describeEnding(
+            `出会いは失敗した。${FAILURE_TEXT[input.failureReason]}。`,
+            pending,
+          );
         case "timeout":
           return describeEnding(
             `出会いは失敗した。${FAILURE_TEXT[input.failureReason]}。`,
