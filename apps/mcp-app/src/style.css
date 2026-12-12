@@ -1,7 +1,59 @@
 /*
- * 色は Figma の変数コレクション「UI 現状」の名前 (`/` を `-` にしたもの) で参照する。
- * 変数を :root に置き、ライトとダークを切り替えるのは #98。それまでは var() の 2 つ目のライトの値で出す。
+ * 色は Figma「UI 決定版」の変数「UI 現状」に合わせ、名前は変数の / を - にする。
+ * /authorize (server/src/identity/authorize.ts) と同じ値にそろえる。
+ * モックのチャットの地 (page/*)、3D の仮の絵 (stage/floor、stage/cat-*) は入れない。
+ * テーマは theme.ts が決め、<html> の data-theme で切り替える (ADR-038)。
  */
+:root {
+  --app-bg: #f3fafa;
+  --app-header-bg: #f3fafa;
+  --app-frame: #07333f;
+  --app-line: #07333f4d;
+  --text-primary: #07333f;
+  --text-secondary: #395c65;
+  --row-unread-bg: #f3fafa;
+  --row-read-bg: #9cadb2;
+  --row-read-text: #6a858c;
+  --row-read-icon: #84999f;
+  --icon-placeholder: #cdd6d9;
+  --stage-bg: #f3fafa;
+  --stage-subtext: #395c65;
+  --label-bg: #07333f;
+  --label-text: #f3fafa;
+  --button-primary-bg: #07333f;
+  --button-primary-text: #f3fafa;
+  --button-secondary-bg: #f3fafa;
+  --button-secondary-text: #07333f;
+  --button-secondary-border: #07333f;
+  --logo-ink: #07333f;
+  --logo-main: #01dfca;
+}
+
+:root[data-theme="dark"] {
+  --app-bg: #07333f;
+  --app-header-bg: #07333f;
+  --app-frame: #01dfca;
+  --app-line: #f3fafa4d;
+  --text-primary: #f3fafa;
+  --text-secondary: #cdd6d9;
+  --row-unread-bg: #07333f;
+  --row-read-bg: #041f26;
+  --row-read-text: #395c65;
+  --row-read-icon: #07333f;
+  --icon-placeholder: #6a858c;
+  --stage-bg: #07333f;
+  --stage-subtext: #cdd6d9;
+  --label-bg: #01dfca;
+  --label-text: #07333f;
+  --button-primary-bg: #f3fafa;
+  --button-primary-text: #07333f;
+  --button-secondary-bg: #517079;
+  --button-secondary-text: #f3fafa;
+  --button-secondary-border: transparent;
+  --logo-ink: #f3fafa;
+  --logo-main: #01dfca;
+}
+
 :root {
   color-scheme: light dark;
   /* LINE Seed JP は server から読む (ADR-036)。読めなければ後ろの書体で出す */
@@ -19,10 +71,10 @@ body {
 .app {
   container-type: inline-size;
   overflow: clip;
-  border: 3px solid var(--app-frame, #07333f);
+  border: 3px solid var(--app-frame);
   border-radius: 10px;
-  background: var(--app-bg, #f3fafa);
-  color: var(--text-primary, #07333f);
+  background: var(--app-bg);
+  color: var(--text-primary);
 }
 
 .app-header {
@@ -31,8 +83,8 @@ body {
   height: 52px;
   box-sizing: border-box;
   padding-inline: 12px;
-  border-block-end: 3px solid var(--app-frame, #07333f);
-  background: var(--app-header-bg, #f3fafa);
+  border-block-end: 3px solid var(--app-frame);
+  background: var(--app-header-bg);
 }
 
 .logo {
@@ -43,11 +95,11 @@ body {
 
 /* SVG はライト版の塗りのまま埋め込むので、塗りを変数に置き換える (brand/logo.ts) */
 .logo [fill="#07333F"] {
-  fill: var(--logo-ink, #07333f);
+  fill: var(--logo-ink);
 }
 
 .logo [fill="#01DFCA"] {
-  fill: var(--logo-main, #01dfca);
+  fill: var(--logo-main);
 }
 
 .list[hidden],
@@ -60,7 +112,7 @@ body {
   position: relative;
   height: 260px;
   overflow: hidden;
-  background: var(--stage-bg, #f3fafa);
+  background: var(--stage-bg);
 }
 
 .stage canvas {
@@ -74,7 +126,7 @@ body {
   place-items: center;
   height: 120px;
   padding-inline: 24px;
-  color: var(--stage-subtext, #395c65);
+  color: var(--stage-subtext);
   font-size: 1rem;
   line-height: 1.5;
   text-align: center;
@@ -93,9 +145,9 @@ body {
   width: 100%;
   padding: 16px 24px;
   border: 0;
-  border-block-end: 0.5px solid var(--app-line, #07333f4d);
-  background: var(--row-unread-bg, #f3fafa);
-  color: var(--text-primary, #07333f);
+  border-block-end: 0.5px solid var(--app-line);
+  background: var(--row-unread-bg);
+  color: var(--text-primary);
   font: inherit;
   text-align: start;
   cursor: pointer;
@@ -104,14 +156,14 @@ body {
 
 /* 既読の行は押せない (Discord の #step-wb のワイヤーフレーム、12/11) */
 .row.is-read {
-  background: var(--row-read-bg, #9cadb2);
-  color: var(--row-read-text, #6a858c);
+  background: var(--row-read-bg);
+  color: var(--row-read-text);
   cursor: default;
 }
 
 .partner-icon {
   flex: none;
-  background: var(--icon-placeholder, #cdd6d9);
+  background: var(--icon-placeholder);
 }
 
 .row-icon {
@@ -121,7 +173,7 @@ body {
 }
 
 .row.is-read .row-icon {
-  background: var(--row-read-icon, #84999f);
+  background: var(--row-read-icon);
 }
 
 .row-text {
@@ -178,7 +230,7 @@ body {
   align-items: center;
   gap: 12px;
   margin: 0;
-  color: var(--text-secondary, #395c65);
+  color: var(--text-secondary);
   font-size: 0.875rem;
   font-weight: 700;
   overflow-wrap: anywhere;
@@ -212,8 +264,8 @@ body {
   margin: 0;
   padding: 4px 28px 4px 10px;
   border-radius: 999px;
-  background: var(--label-bg, #07333f);
-  color: var(--label-text, #f3fafa);
+  background: var(--label-bg);
+  color: var(--label-text);
   font-size: 0.875rem;
   font-weight: 700;
 }
@@ -238,14 +290,14 @@ body {
 }
 
 .button-secondary {
-  border-color: var(--button-secondary-border, #07333f);
-  background: var(--button-secondary-bg, #f3fafa);
-  color: var(--button-secondary-text, #07333f);
+  border-color: var(--button-secondary-border);
+  background: var(--button-secondary-bg);
+  color: var(--button-secondary-text);
 }
 
 .button-primary {
-  background: var(--button-primary-bg, #07333f);
-  color: var(--button-primary-text, #f3fafa);
+  background: var(--button-primary-bg);
+  color: var(--button-primary-text);
 }
 
 .button:disabled {
@@ -256,7 +308,7 @@ body {
 .continue-status {
   justify-self: end;
   margin: 0;
-  color: var(--text-secondary, #395c65);
+  color: var(--text-secondary);
   font-size: 0.875rem;
 }
 
@@ -270,7 +322,7 @@ body {
 
 .row:focus-visible,
 .button:focus-visible {
-  outline: 2px solid var(--app-frame, #07333f);
+  outline: 2px solid var(--app-frame);
   outline-offset: -4px;
 }
 
@@ -278,8 +330,8 @@ body {
   .row:not(.is-read):hover {
     background: color-mix(
       in srgb,
-      var(--row-unread-bg, #f3fafa),
-      var(--text-primary, #07333f) 6%
+      var(--row-unread-bg),
+      var(--text-primary) 6%
     );
   }
 }

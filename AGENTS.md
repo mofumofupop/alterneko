@@ -36,6 +36,7 @@ pnpm deploy            # Cloudflare にデプロイする (権限のある人だ
 - 開発は [mofumofupop/alterneko](https://github.com/mofumofupop/alterneko) で行います。[p2hacks2026/pre-04](https://github.com/p2hacks2026/pre-04) は提出用のミラーで、alterneko に push されるたびに GitHub Actions が全ブランチとタグを上書きで反映します。pre-04 に直接 push しないでください。
 - 審査されるのは pre-04 の main ブランチだけです。main には PR を通して入れます。
 - Issue には担当の Task Force のラベル (`task-force: A`、`task-force: B`、`task-force: C`) を付けます。デザインや発表のように、どの Task Force にも当たらない Issue には付けません。`bug` や `enhancement` などの元からあるラベルは、どの Issue にも追加で付けて構いません。
+- 調査、実験、確認だけで実装を含まない Issue には `investigation` を付け、`enhancement` と `bug` は付けません。調べた結果、直すことや作ることが決まったら、実装の Issue を別に作ります。実装の Issue で、残りが調査や確認だけになったときは、その Issue を閉じて `investigation` の Issue に作り直します。実装の Issue と調査の Issue を、ラベルで見分けられるようにするためです。
 - PR を出す前に `pnpm typecheck`、`pnpm test`、`pnpm lint`、`pnpm format:check` を通します。CI でも同じものを確認します。
 - PR の本文で対応する Issue を書くときは、その PR をマージすれば Issue の作業が終わるなら `Closes #番号` と書きます。デプロイしたあとの確認だけが残るときも `Closes` にし、確認で問題が見つかったら Issue を開き直すか、新しい Issue を作ります。`Refs #番号` は、同じ Issue にまだ別の PR が要るときだけ使い、残っている作業を本文に書きます。念のために Issue を開けたままにしておくと、終わったのかどうかが Issue から分からなくなるためです。
 - コードの識別子は英語で書きます。コードのコメント、ドキュメント、Issue、PR のタイトルと本文は日本語で書きます。
