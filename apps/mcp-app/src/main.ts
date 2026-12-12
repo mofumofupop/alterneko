@@ -184,10 +184,7 @@ const show = (result: CollectionResult, chat: ChatBridge | null = null) => {
       ? (discovery) =>
           sendToChat(
             chat,
-            toContinuedDiscovery(
-              discovery,
-              labelFor(discovery.sourceAvatar.appearancePresetId),
-            ),
+            toContinuedDiscovery(discovery),
           )
       : undefined,
   );
