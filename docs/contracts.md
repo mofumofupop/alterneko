@@ -138,7 +138,7 @@ ID は 64 文字までです。ID を作るのはサーバーです。LLM には
 
 `assets/avatars/manifest.json` は共通の VRM と初期配色を定義します。`customize_avatar` は自然言語の希望から5部位の色を選ぶ MCP プロンプトです。`hair` は髪・耳・しっぽ、`iris` は虹彩、`hoodie` はパーカー本体、`skirt` はスカート、`accent` は耳の線・ポケットの印・ひも先です。瞳孔と縁は虹彩から暗色を作ります。
 
-`get_avatar_options` は部位の説明、色形式、初期色 `defaults` を返します。`get_my_avatar` に `{"appearanceOnly":true}` を渡すと、外出の案内を省いて現在の5色と revision を確認できます。服だけを変える場合は `update_avatar` に `{"parts":{"hoodie":"#BBA2F4"},"expectedRevision":2}` のように指定します。初期色に戻すときは `defaults` を `parts` に渡します。旧 `presetId` は受け付けません。
+`get_avatar_options` は部位の説明、色形式、初期色 `defaults` を返します。`get_my_avatar` に `{"appearanceOnly":true}` を渡すと、外出の案内を省いて現在の5色と revision を確認できます。色を提案したら、保存しない `preview_avatar` に `{"parts":{"hoodie":"#BBA2F4"}}` のように渡して見せ、ご主人がよいと言ったら `update_avatar` で保存します。`preview_avatar` は保存されている色に `parts` を重ね、前のプレビューの色は引き継がないので、相談中の色は毎回すべて渡します。服だけを変える場合は `update_avatar` に `{"parts":{"hoodie":"#BBA2F4"},"expectedRevision":2}` のように指定します。初期色に戻すときは `defaults` を `parts` に渡します。旧 `presetId` は受け付けません。
 
 D1 のデータ移行と発見画面への受け渡しは [ADR-040](decisions/040-avatar-palette.md) を参照してください。
 
