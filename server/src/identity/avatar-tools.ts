@@ -1,4 +1,11 @@
-import { partLabels, type MyAvatar, toolContracts } from "@alterneko/contracts";
+import {
+  type AvatarParts,
+  DISCOVERIES_APP_URI,
+  type MyAvatar,
+  partLabels,
+  readPalette,
+  toolContracts,
+} from "@alterneko/contracts";
 import type { McpServer } from "@modelcontextprotocol/server";
 import {
   BEFORE_GOING_OUT,
@@ -13,6 +20,7 @@ import { manifest } from "./avatar-manifest.ts";
 import {
   getOrCreateAvatar,
   INITIAL_DISPLAY_NAME,
+  previewPalette,
   updateAvatar,
 } from "./avatars.ts";
 
@@ -23,8 +31,22 @@ const describeAvatar = (avatar: MyAvatar, askName = true) => {
     : description;
 };
 
+const SAVE_PREVIEW =
+  "ご主人がこの配色でよいと言ったら、get_my_avatar（appearanceOnly=true）で revision を確認し、プレビューと同じ parts を update_avatar に渡して保存する。";
+
+/** App を開かないホストのモデルにも配色が分かるように、5 部位の色を並べる。表示されたかは分からないので、表示したとは書かない (ADR-023) */
+const describePreview = (parts: AvatarParts) =>
+  [
+    "提案中の配色を App に渡した。まだ保存していない。表示したとは言わず、次の配色を文章でご主人に伝え、これでよいかを聞く。",
+    ...Object.entries(partLabels).map(
+      ([part, label]) =>
+        `- ${part}（${label}）: ${parts[part as keyof AvatarParts]}`,
+    ),
+    SAVE_PREVIEW,
+  ].join("\n");
+
 /**
- * アバターのツール (get_avatar_options、get_my_avatar、update_avatar) を登録する。
+ * アバターのツール (get_avatar_options、get_my_avatar、preview_avatar、update_avatar) を登録する。
  * アバターは D1 の avatars に読み書きし、まだない閲覧者には初期配色で作る (#6)。
  *
  * @example
@@ -46,7 +68,7 @@ export const registerAvatarTools = (
           role: "user",
           content: {
             type: "text",
-            text: "猫を自由に配色したい。get_avatar_options と get_my_avatar（appearanceOnly=true）で部位と現状を確認し、希望を聞いて。髪と耳としっぽは hair、瞳は iris、パーカーは hoodie、スカートは skirt、耳のライン・ポケットの印・ひも先は accent。自然言語から任意の #RRGGBB を選べる。相談中は保存せず、変更を頼まれたら指定分だけを update_avatar の parts に入れ、最新の revision を expectedRevision に渡す。出かける手順は始めない。",
+            text: "猫を自由に配色したい。get_avatar_options と get_my_avatar（appearanceOnly=true）で部位と現状を確認し、希望を聞いて。髪と耳としっぽは hair、瞳は iris、パーカーは hoodie、スカートは skirt、耳のライン・ポケットの印・ひも先は accent。自然言語から任意の #RRGGBB を選べる。相談中は保存せず、色を提案したら preview_avatar の parts に相談中の色をすべて入れて見せる。ご主人がよいと言ったら、同じ parts を update_avatar に入れ、最新の revision を expectedRevision に渡す。出かける手順は始めない。",
           },
         },
       ],
@@ -74,7 +96,7 @@ export const registerAvatarTools = (
       return textResult(
         toolContracts.get_avatar_options.output,
         { defaults: manifest.defaults, parts: partLabels, format: "#RRGGBB" },
-        '初期配色に戻すときは defaults の色を parts に使う。自然言語の希望を任意の #RRGGBB に変換する。例「髪だけ桜色」なら parts={"hair":"#FFB7C5"}。指定のない部位は送らない。相談だけなら保存しない。変更を頼まれたら get_my_avatar（appearanceOnly=true）で revision を確認して update_avatar を使う。外見の相談だけで出かけない。',
+        '初期配色に戻すときは defaults の色を parts に使う。自然言語の希望を任意の #RRGGBB に変換する。例「髪だけ桜色」なら parts={"hair":"#FFB7C5"}。指定のない部位は送らない。色を提案したら、保存する前に preview_avatar で見せる。ご主人がよいと言ったら get_my_avatar（appearanceOnly=true）で revision を確認して update_avatar を使う。外見の相談だけで出かけない。',
       );
     }),
   );
@@ -102,7 +124,7 @@ export const registerAvatarTools = (
         return textResult(
           toolContracts.get_my_avatar.output,
           avatar,
-          "現在の配色は parts。希望の部位だけ update_avatar の parts に指定し、revision を expectedRevision に渡す。相談だけなら保存しない。",
+          "現在の配色は parts。色を提案したら、保存する前に preview_avatar で見せる。ご主人がよいと言ったら、希望の部位だけ update_avatar の parts に指定し、revision を expectedRevision に渡す。",
         );
       }
       const leftover = describeLeftover(
@@ -117,6 +139,42 @@ export const registerAvatarTools = (
           .filter((line) => line !== undefined)
           .join("\n"),
       );
+    }),
+  );
+
+  server.registerTool(
+    "preview_avatar",
+    {
+      title: "猫の配色を試しに見る",
+      // Claude Code と ChatGPT は、structuredContent がある結果の content をモデルに渡さない。保存の案内はここにも書く (ADR-023)。
+      description: `提案した配色の猫を、保存せずに、MCP App を開くホストでは 3D で見せる。parts を省くと今の猫を見せる。指定しない部位は保存されている色になり、前のプレビューの色は引き継がないので、相談中の色は毎回すべて parts に渡す。${SAVE_PREVIEW}`,
+      inputSchema: cacheToolSchema(toolContracts.preview_avatar.input),
+      outputSchema: cacheToolSchema(toolContracts.preview_avatar.output),
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        openWorldHint: false,
+      },
+      _meta: modelOnly({
+        invoking: "配色を試しています",
+        invoked: "配色を試しました",
+        resourceUri: DISCOVERIES_APP_URI,
+      }),
+    },
+    catchUnexpectedFailure("preview_avatar", async ({ parts }) => {
+      const preview = toolContracts.preview_avatar.output.parse({
+        kind: "avatar-preview",
+        appearancePresetId: await previewPalette(env.DB, viewer.ownerId, parts),
+      });
+      return {
+        content: [
+          {
+            type: "text",
+            text: describePreview(readPalette(preview.appearancePresetId)!),
+          },
+        ],
+        structuredContent: preview,
+      };
     }),
   );
 

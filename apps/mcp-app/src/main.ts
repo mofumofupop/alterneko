@@ -1,4 +1,8 @@
-import type { DiscoveryCollection } from "@alterneko/contracts";
+import {
+  readPalette,
+  type AvatarPreview,
+  type DiscoveryCollection,
+} from "@alterneko/contracts";
 import {
   applyDocumentTheme,
   type McpUiTheme,
@@ -6,6 +10,7 @@ import {
 import { Actor } from "./avatar/actor.ts";
 import {
   portraitPaletteOf,
+  SAMPLE_APPEARANCE_PRESET_ID,
   resolveAppearance,
   type ResolvedAppearance,
 } from "./avatar/appearance.ts";
@@ -23,7 +28,9 @@ import { mountLogo } from "./brand/logo.ts";
 import { renderDiscoveryCards, renderError } from "./discovery/view.ts";
 import { consoleChatBridge, fixtureFor } from "./mocks/fixtures.ts";
 import { canUseWebGL, createStage, type Stage } from "./scene/stage.ts";
-import type { Spot } from "./scene/world.ts";
+import type { Spot, StageLayout } from "./scene/world.ts";
+import { applyPalette } from "./preview/apply-palette.ts";
+import { renderPreviewActions } from "./preview/view.ts";
 import { parseThemeParam, resolveTheme } from "./theme.ts";
 import {
   continueInChat,
@@ -34,8 +41,8 @@ import {
 } from "./tools/continue-in-chat.ts";
 import {
   connectToHost,
-  parseCollection,
-  type CollectionResult,
+  parseToolResult,
+  type ToolResult,
 } from "./tools/host.ts";
 import "./style.css";
 
@@ -44,8 +51,10 @@ const query = <T extends HTMLElement>(selector: string) => {
   if (!node) throw new Error(`${selector} がありません`);
   return node;
 };
+const listElement = query("#list");
 const stageElement = query("#stage");
 const rowsElement = query("#rows");
+const previewActionsElement = query("#preview-actions");
 mountLogo(query("#logo"));
 
 // iframe の外 (開発サーバーを直接開いたとき) だけ、fixture と URL パラメーターを使う
@@ -77,6 +86,11 @@ const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const sendToChat = singleFlight(
   (chat: ChatBridge, discovery: ContinuedDiscovery) =>
     continueInChat(chat, discovery),
+);
+// 「この色にする」も同時に 1 件だけ送る。プレビューを描き直しても、送っている途中の 1 件と重ならないようにする
+const sendPalette = singleFlight(
+  applyPalette,
+  "ほかの配色をチャットに送っているところです",
 );
 
 // WebGL が使えなければ、アイコンは色の四角のままにする
@@ -140,7 +154,11 @@ const dress = async (
 
 const STAGE_UNSUPPORTED_TEXT = "この環境では 3D を表示できません";
 
-const showStage = (collection: DiscoveryCollection) => {
+/**
+ * 舞台を作り直す。WebGL が使えなければ、舞台の場所に 3D を出せないことを書いて null を返す。
+ * place は、猫をワールドの場所に立たせ、足元に影を付ける。
+ */
+const resetStage = (layout: StageLayout) => {
   stage?.dispose();
   stage = null;
   actors = [];
@@ -150,54 +168,62 @@ const showStage = (collection: DiscoveryCollection) => {
     stageElement.classList.add("is-unsupported");
     stageElement.removeAttribute("aria-hidden");
     stageElement.textContent = STAGE_UNSUPPORTED_TEXT;
-    return;
+    return null;
   }
   stageElement.classList.remove("is-unsupported");
   stageElement.setAttribute("aria-hidden", "true");
   stageElement.replaceChildren();
 
+  const currentStage = createStage(stageElement, layout, currentTheme());
+  stage = currentStage;
+  currentStage.onFrame((delta) => {
+    for (const actor of actors) actor.update(delta);
+  });
+  const place = (actor: Actor, spot: Spot) => {
+    actor.root.position.copy(spot.position);
+    actor.root.rotation.y = spot.yaw;
+    currentStage.world.addBlobShadow(actor.root);
+    currentStage.scene.add(actor.root);
+    actors.push(actor);
+    return actor;
+  };
+  return { currentStage, place };
+};
+
+const showStage = (collection: DiscoveryCollection) => {
+  // 出会った相手も掲示板の書き手も見分けず、一覧と同じ順に立たせる。同じ猫は 1 匹にまとめる (#112、ADR-033)
+  // 見本には猫がいないので、App の中だけで初期配色の猫として立たせる。見本どうしも 1 匹にまとめる
+  const cast = new Map<string, string>();
+  for (const discovery of collection.discoveries) {
+    const [key, presetId] =
+      discovery.origin === "sample"
+        ? ["sample", SAMPLE_APPEARANCE_PRESET_ID]
+        : [
+            discovery.sourceAvatar.avatarId,
+            discovery.sourceAvatar.appearancePresetId,
+          ];
+    if (!cast.has(key)) cast.set(key, presetId);
+  }
+  const partners = [...cast.values()];
+  const prepared = resetStage({
+    kind: "encounter",
+    partnerCount: partners.length,
+  });
+  if (!prepared) return;
+  const { currentStage, place } = prepared;
+  const { world } = currentStage;
+
   const viewerAppearance = resolveAppearance(
     collection.viewerAvatar.appearancePresetId,
     config,
   );
-  // いまは最初の相手 1 体だけを描く (#46)。2 体目以降は一覧の場面で扱う
-  // 掲示板で読んだ猫には会っていないので、ワールドには出会った相手だけを立たせる (ADR-033)
-  const partners = collection.discoveries
-    .flatMap((discovery) =>
-      discovery.origin === "encounter" ? [discovery] : [],
-    )
-    .slice(0, 1);
-  const currentStage = createStage(
-    stageElement,
-    partners.length,
-    currentTheme(),
-  );
-  stage = currentStage;
-  const { world } = currentStage;
-
-  /** 猫をワールドの場所に立たせ、足元に影を付ける */
-  const place = (actor: Actor, spot: Spot) => {
-    actor.root.position.copy(spot.position);
-    actor.root.rotation.y = spot.yaw;
-    world.addBlobShadow(actor.root);
-    currentStage.scene.add(actor.root);
-    return actor;
-  };
-
   const viewer = place(new Actor(viewerAppearance.label), world.viewerSpot);
   const partnerSpots = world.partnerSpots(partners.length);
-  const partnerCasts = partners.map((discovery, index) => {
-    const appearance = resolveAppearance(
-      discovery.sourceAvatar.appearancePresetId,
-      config,
-    );
+  const partnerCasts = partners.map((presetId, index) => {
+    const appearance = resolveAppearance(presetId, config);
     const spot = partnerSpots[index];
     if (!spot) throw new Error("相手の猫の場所が足りません");
     return { actor: place(new Actor(appearance.label), spot), appearance };
-  });
-  actors = [viewer, ...partnerCasts.map(({ actor }) => actor)];
-  currentStage.onFrame((delta) => {
-    for (const actor of actors) actor.update(delta);
   });
 
   // 本人の猫は帰ってきて手を振り、相手の猫は奥で待つ (ADR-015 の「ただいま」)
@@ -207,19 +233,52 @@ const showStage = (collection: DiscoveryCollection) => {
   }
 };
 
+/**
+ * 配色のプレビュー (#119)。ワールドの中心に、提案した配色の猫 1 体を待機のモーションで立たせ、
+ * 舞台の下に「この色にする」だけを置く。保存はしない。
+ */
+const showPreview = (preview: AvatarPreview, chat: ChatBridge | null) => {
+  const parts = readPalette(preview.appearancePresetId);
+  if (!parts) {
+    showError("猫の配色を読めませんでした");
+    return;
+  }
+  listElement.setAttribute("aria-label", "猫の配色のプレビュー");
+  rowsElement.replaceChildren();
+  rowsElement.hidden = true;
+  renderPreviewActions(
+    previewActionsElement,
+    chat ? () => sendPalette(chat, parts) : undefined,
+  );
+
+  const prepared = resetStage({ kind: "center" });
+  if (!prepared) return;
+  const { currentStage, place } = prepared;
+  const appearance = resolveAppearance(preview.appearancePresetId, config);
+  const actor = place(
+    new Actor(appearance.label),
+    currentStage.world.centerSpot,
+  );
+  void dress(actor, appearance, "idle", currentStage);
+};
+
 const showError = (reason: string) => {
   stage?.dispose();
   stage = null;
+  actors = [];
   stageElement.hidden = true;
+  rowsElement.hidden = false;
+  renderPreviewActions(previewActionsElement, undefined);
   renderError(rowsElement, reason);
 };
 
-const show = (result: CollectionResult, chat: ChatBridge | null = null) => {
-  if (!result.ok) {
-    showError(result.reason);
-    return;
-  }
-  const { collection } = result;
+const showDiscoveries = (
+  collection: DiscoveryCollection,
+  chat: ChatBridge | null,
+) => {
+  listElement.setAttribute("aria-label", "持ち帰った発見");
+  rowsElement.hidden = false;
+  renderPreviewActions(previewActionsElement, undefined);
   renderDiscoveryCards(rowsElement, collection, {
     onContinue: chat
       ? (discovery) => sendToChat(chat, toContinuedDiscovery(discovery))
@@ -237,6 +296,15 @@ const show = (result: CollectionResult, chat: ChatBridge | null = null) => {
   showStage(collection);
 };
 
+const show = (result: ToolResult, chat: ChatBridge | null = null) => {
+  if (!result.ok) {
+    showError(result.reason);
+    return;
+  }
+  if (result.view === "avatar-preview") showPreview(result.preview, chat);
+  else showDiscoveries(result.collection, chat);
+};
+
 reducedMotion.addEventListener("change", () => {
   for (const actor of actors) {
     if (reducedMotion.matches) actor.stopMotion();
@@ -249,7 +317,7 @@ if (isStandalone) {
   if (import.meta.env.DEV) {
     const params = new URLSearchParams(window.location.search);
     show(
-      parseCollection(fixtureFor(params.get("fixture"))),
+      parseToolResult(fixtureFor(params.get("fixture"))),
       // ?chat=mock で「話し続ける」のボタンを出し、ホストに送る中身をコンソールに出す
       params.get("chat") === "mock" ? consoleChatBridge : null,
     );
@@ -263,6 +331,6 @@ if (isStandalone) {
     applyTheme();
   }).catch((error: unknown) => {
     console.error("ホストとの初期化に失敗しました", error);
-    showError("発見を表示できませんでした");
+    showError("表示できませんでした");
   });
 }

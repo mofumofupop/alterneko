@@ -43,6 +43,7 @@
 | [038](038-app-theme-from-host.md) | App の色は自前の変数で持ち、ホストのテーマでライトとダークを切り替える | Proposed |
 | [039](039-inline-discovery-cards.md) | 発見のカードは一覧の中でその場で詳細に開き、3D の舞台をいつも出す | Proposed |
 | [040](040-avatar-palette.md) | 共通モデルの5色を自然言語で選ぶ | Proposed |
+| [041](041-avatar-preview-in-app.md) | 配色のプレビューを `preview_avatar` で App に見せる | Proposed |
 
 書き方は context.md 13 の案に合わせます。
 

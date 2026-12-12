@@ -75,6 +75,23 @@ export const getOrCreateAvatar = async (
   return toMyAvatar(created);
 };
 
+/**
+ * 保存されている配色に parts を重ねた、保存前の配色を preset_id の形で返す (ADR-041)。
+ * D1 には何も書かない。アバターがまだなければ作らず、初期配色に重ねる。
+ *
+ * @example
+ * await previewPalette(env.DB, viewer.ownerId, { hair: "#FFB7C5" }); // => "mint1-FFB7C5…"
+ */
+export const previewPalette = async (
+  db: D1Database,
+  ownerId: OwnerId,
+  parts: Partial<AvatarParts> = {},
+): Promise<string> => {
+  const row = await findAvatarRow(db, ownerId);
+  const current = row === null ? manifest.defaults : toMyAvatar(row).parts;
+  return paletteId({ ...current, ...parts });
+};
+
 /** update_avatar で変えるもの。渡さなかった項目は今の値のまま */
 export type AvatarChanges = {
   parts?: Partial<AvatarParts>;

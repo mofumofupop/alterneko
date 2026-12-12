@@ -2,11 +2,12 @@ import single from "@alterneko/contracts/fixtures/discovery-collection-single.js
 import two from "@alterneko/contracts/fixtures/discovery-collection.json";
 import five from "@alterneko/contracts/fixtures/discovery-collection-five.json";
 import board from "@alterneko/contracts/fixtures/discovery-collection-board.json";
+import avatarPreview from "@alterneko/contracts/fixtures/avatar-preview.json";
 import type { ChatBridge } from "../tools/continue-in-chat.ts";
 
 /**
  * ホストの外で開いたときだけ使う、contracts の fixture。
- * `?fixture=single|two|five|board|invalid|unknown-preset` で切り替える。省くと single。
+ * `?fixture=single|two|five|board|board-only|invalid|unknown-preset|avatar-preview` で切り替える。省くと single。
  * ホストの中ではここを読まない。
  */
 export const fixtureFor = (name: string | null): unknown => {
@@ -17,6 +18,16 @@ export const fixtureFor = (name: string | null): unknown => {
       return five;
     case "board":
       return board;
+    // 出会った相手がいないお出かけ。ワールドには掲示板の書き手と見本の猫が立つ (#112)
+    case "board-only":
+      return {
+        ...board,
+        discoveries: board.discoveries.filter(
+          ({ origin }) => origin !== "encounter",
+        ),
+      };
+    case "avatar-preview":
+      return avatarPreview;
     case "invalid":
       return { discoveries: "スキーマに合わない入力" };
     case "unknown-preset":

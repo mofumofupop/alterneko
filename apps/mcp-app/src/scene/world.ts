@@ -15,16 +15,27 @@ export type Spot = {
   readonly yaw: number;
 };
 
+/**
+ * 舞台に立たせる猫の並べ方。
+ * encounter は、手前の本人の猫と奥の相手の猫 partnerCount 体 (出会いの「ただいま」)。
+ * center は、舞台の中心に立つ猫 1 体 (配色のプレビュー。#119)。
+ */
+export type StageLayout =
+  | { kind: "encounter"; partnerCount: number }
+  | { kind: "center" };
+
 export type World = {
   /** 本人の猫の場所。手前に立ち、カメラ (ご主人) のほうを向く */
   readonly viewerSpot: Spot;
+  /** 舞台の中心。猫を 1 体だけ立たせるときに使い、カメラ (ご主人) のほうを向く */
+  readonly centerSpot: Spot;
   /** 相手の猫の場所。奥に並ぶ。count は 0〜5 に丸める */
   partnerSpots(count: number): Spot[];
   /**
    * カメラの位置と画角を決める。舞台の幅が変わったら (camera.aspect を変えたあとに) 呼び直す。
-   * 本人の猫と、相手の猫 partnerCount 体が切れずに収まる距離まで下がる。
+   * layout の猫がすべて切れずに収まる距離まで下がる。
    */
-  frame(camera: THREE.PerspectiveCamera, partnerCount: number): void;
+  frame(camera: THREE.PerspectiveCamera, layout: StageLayout): void;
   /** 足もとの丸い影を target の子として足す。target の原点が舞台に立つ位置であること */
   addBlobShadow(target: THREE.Object3D, radius?: number): THREE.Mesh;
   /** ライトとダークを切り替える。作り直さずに色だけを変える */
@@ -80,6 +91,15 @@ function spotFacingFront(position: THREE.Vector3): Spot {
       partnerFacingTarget.z - position.z,
     ),
   };
+}
+
+const centerSpot = spotFacingFront(stageCenter.clone().setY(0));
+
+/** layout で舞台に立つ猫の場所 */
+function spotsOf(layout: StageLayout): Spot[] {
+  return layout.kind === "center"
+    ? [centerSpot]
+    : [viewerSpot, ...computePartnerSpots(layout.partnerCount)];
 }
 
 /** シェーダーの最後に入れる、トーンマッピングと色空間の変換 */
@@ -556,10 +576,11 @@ export function createWorld(scene: THREE.Scene, theme: WorldTheme): World {
 
   return {
     viewerSpot,
+    centerSpot,
     partnerSpots: computePartnerSpots,
 
-    frame(camera, partnerCount) {
-      const spots = [viewerSpot, ...computePartnerSpots(partnerCount)];
+    frame(camera, layout) {
+      const spots = spotsOf(layout);
       corners.length = 0;
       const box = new THREE.Box3();
       for (const { position } of spots) {
