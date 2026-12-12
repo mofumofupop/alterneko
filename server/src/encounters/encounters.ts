@@ -6,7 +6,7 @@ import {
   EventIdSchema,
 } from "@alterneko/contracts";
 import { LONG_POLL_SECONDS, MESSAGE_LIMIT } from "../conversation/limits.ts";
-import { IS_PENDING_DISCOVERY } from "../discoveries/pending.ts";
+import { IS_SETTLED_DISCOVERY, outingCutoff } from "../discoveries/pending.ts";
 import {
   type ConversationEvent,
   moveForSequence,
@@ -57,12 +57,19 @@ const VIEWER_IS_ONGOING = `EXISTS (
   WHERE mine.avatar_id = ? AND ongoing.status IN ('waiting', 'active')
 )`;
 
-// 待っている猫と閲覧者のどちらかが、相手から得た発見をまだご主人に見せていないか。今回もう話した相手と組まないために使う (ADR-034)。
-const ALREADY_MET_THIS_OUTING = `EXISTS (
-  SELECT 1 FROM encounter_participants AS host JOIN discoveries AS d
-    ON (d.for_avatar_id = ? AND d.source_avatar_id = host.avatar_id)
-      OR (d.for_avatar_id = host.avatar_id AND d.source_avatar_id = ?)
-  WHERE host.encounter_id = encounters.encounter_id AND ${IS_PENDING_DISCOVERY}
+// 待っている猫と閲覧者が OUTING_WINDOW_HOURS 時間以内に会話を終えていて、その出会いの発見を両方が見せ終えてはいないか (ADR-034)。
+// 発見ではなく出会いを見るのは、発見を送っていない相手や、unsafe で終えて発見を送らない相手とも、すぐには組まないため。
+const MET_RECENTLY = `EXISTS (
+  SELECT 1 FROM encounter_participants AS host
+    JOIN encounter_participants AS theirs ON theirs.avatar_id = host.avatar_id
+    JOIN encounter_participants AS mine ON mine.encounter_id = theirs.encounter_id AND mine.avatar_id = ?
+    JOIN encounters AS met ON met.encounter_id = theirs.encounter_id
+  WHERE host.encounter_id = encounters.encounter_id
+    AND met.status = 'completed' AND met.ended_at > ?
+    AND (
+      SELECT count(DISTINCT d.for_avatar_id) FROM discoveries AS d
+      WHERE d.encounter_id = met.encounter_id AND ${IS_SETTLED_DISCOVERY}
+    ) < 2
 )`;
 
 // 組んだ時刻は、あとから入った seat 1 の joined_at。
@@ -224,7 +231,7 @@ const readExisting = async (
 /**
  * 閲覧者の出会いを始める。待っている人がいれば組んで active にし、いなければ waiting で作る (ADR-009)。
  * 閲覧者に waiting か active の出会いがすでにあれば、新しく作らずにそれを返す (ADR-016)。
- * 今回もう話した相手 (どちらかが発見をまだご主人に見せていない相手) とは組まない (ADR-034)。
+ * 最近会話を終えた相手とは、両方がその発見をご主人に見せ終えるまで組まない (ADR-034)。
  * 先に待っていた側が seat 0、あとから入った側が seat 1 で、新しい出会いでは seat 1 が先に発言する (ADR-027)。
  *
  * @example
@@ -243,10 +250,10 @@ export const startEncounter = async (db: D1Database, avatarId: AvatarId) => {
       .prepare(
         `INSERT INTO encounter_participants (encounter_id, avatar_id, seat, joined_at, appearance_preset_id)
         SELECT encounter_id, ?, 1, ?, ${VIEWER_PRESET} FROM encounters
-        WHERE status = 'waiting' AND NOT ${VIEWER_IS_ONGOING} AND NOT ${ALREADY_MET_THIS_OUTING}
+        WHERE status = 'waiting' AND NOT ${VIEWER_IS_ONGOING} AND NOT ${MET_RECENTLY}
         ORDER BY started_at LIMIT 1`,
       )
-      .bind(avatarId, nowIso, avatarId, avatarId, avatarId, avatarId),
+      .bind(avatarId, nowIso, avatarId, avatarId, avatarId, outingCutoff(now)),
     db
       .prepare(
         `UPDATE encounters SET status = 'active'

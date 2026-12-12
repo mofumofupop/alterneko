@@ -327,8 +327,8 @@ export const partnerLimitReached = (pending: PendingDiscovery[]) =>
 export const ENDED_UNSAFE_BY_SELF =
   "相手が攻撃的だったか、秘密を聞き出そうとしたので、こちらから会話を終えた。この出会いからは発見を持ち帰らない。submit_discoveries は呼ばず、App は開かず、相手が危なそうだったので早めに切り上げたことを、相手の言葉は引かずに短くご主人に伝える。";
 
-// unsafe で終わった出会いで発見を送らないと、同じ相手とまた組まれうる。
-// そのため次の相手は探さず、先に話した相手から持ち帰った発見があれば見せて終える (ADR-034)。
+// 危ない相手に会ったかもしれないので、自動では次の相手を探さず、いったんご主人に返す。
+// 先に話した相手から持ち帰った発見があれば見せて終える (ADR-034)。
 const showPendingAfterUnsafe = (pending: PendingDiscovery[]) =>
   `次の相手は探さず、先に話した相手から持ち帰った発見を見せる。\n${showPending(pending)}`;
 

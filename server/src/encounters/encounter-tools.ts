@@ -18,6 +18,7 @@ import {
   MESSAGE_LIMIT,
   MESSAGE_MAX_LENGTH,
   MESSAGE_MIN_LENGTH,
+  OUTING_WINDOW_HOURS,
   PARTNER_LIMIT,
   LONG_POLL_SECONDS,
 } from "../conversation/limits.ts";
@@ -170,7 +171,7 @@ export const registerEncounterTools = (
     "start_encounter",
     {
       title: "ほかの猫に会いに行く",
-      description: `ご主人の猫を出かけさせ、ほかのユーザーの猫と会って話す会話を始める。待っている猫がいればすぐ組んで active を返し、いなければ waiting を返す。相手がいないときは、相手が見つかって自分の番になるまで、サーバーが最長 ${LONG_POLL_SECONDS} 秒待ってから返す。${WAITING_TIMEOUT_SECONDS} 秒たっても相手が見つからなければ failed (no_partner) になる。進んでいる出会いがあるあいだは、新しく作らずにそれを返す。発見を送ったあとにもう一度呼ぶと、次の相手を探す。話せるのは、発見をご主人に見せるまでに ${PARTNER_LIMIT} 人までで、そのあいだは同じ相手と組まない。`,
+      description: `ご主人の猫を出かけさせ、ほかのユーザーの猫と会って話す会話を始める。待っている猫がいればすぐ組んで active を返し、いなければ waiting を返す。相手がいないときは、相手が見つかって自分の番になるまで、サーバーが最長 ${LONG_POLL_SECONDS} 秒待ってから返す。${WAITING_TIMEOUT_SECONDS} 秒たっても相手が見つからなければ failed (no_partner) になる。進んでいる出会いがあるあいだは、新しく作らずにそれを返す。発見を送ったあとにもう一度呼ぶと、次の相手を探す。話せるのは、発見をご主人に見せるまでに ${PARTNER_LIMIT} 人まで。話し終えた相手とは、${OUTING_WINDOW_HOURS} 時間たつか、両方が発見を見せ終えるまで組まない。`,
       inputSchema: cacheToolSchema(toolContracts.start_encounter.input),
       annotations: {
         readOnlyHint: false,

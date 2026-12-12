@@ -1,7 +1,13 @@
 import { type AvatarId, OwnerIdSchema } from "@alterneko/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PARTNER_LIMIT } from "../src/conversation/limits.ts";
-import { submitDiscovery } from "../src/discoveries/discoveries.ts";
+import {
+  OUTING_WINDOW_HOURS,
+  PARTNER_LIMIT,
+} from "../src/conversation/limits.ts";
+import {
+  listDiscoveries,
+  submitDiscovery,
+} from "../src/discoveries/discoveries.ts";
 import { listPendingDiscoveries } from "../src/discoveries/pending.ts";
 import { showDiscoveries } from "../src/discoveries/show-discoveries.ts";
 import {
@@ -40,7 +46,11 @@ const setup = () => {
   };
 
   // partner が先に待ち、あとから入った viewer と 4 通で話し終える。viewer だけが発見を送る。
-  const meet = async (viewer: AvatarId, partner: AvatarId) => {
+  const meet = async (
+    viewer: AvatarId,
+    partner: AvatarId,
+    endReason: "exhausted" | "unsafe" = "exhausted",
+  ) => {
     advanceSeconds(1);
     await startEncounter(db, partner);
     const { summary } = await startEncounter(db, viewer);
@@ -55,6 +65,7 @@ const setup = () => {
       const sent = await sendEncounterMessage(db, author, summary.encounterId, {
         text: messageText(`${index + 1} 通目`),
         end: index === 3,
+        endReason,
       });
       expect(sent.ok).toBe(true);
     }
@@ -87,7 +98,12 @@ const setup = () => {
       pending.map(({ id }) => ({ discoveryId: id, relevance: "関係" })),
     );
   };
-  return { db, createAvatar, meet, submit, talk, showAll };
+  // partner が待っているところに viewer が来たとき、2 匹が組まれるか。
+  const canMeet = async (viewer: AvatarId, partner: AvatarId) => {
+    await startEncounter(db, partner);
+    return (await startEncounter(db, viewer)).summary.status === "active";
+  };
+  return { db, createAvatar, meet, submit, talk, showAll, canMeet };
 };
 
 describe("1 回のお出かけで最大 5 人と話す (ADR-034)", () => {
@@ -125,9 +141,12 @@ describe("1 回のお出かけで最大 5 人と話す (ADR-034)", () => {
     const { db, createAvatar, meet, submit, showAll } = setup();
     const mike = await createAvatar("mike");
     const tama = await createAvatar("tama");
-    // 発見を送る前なら、同じ相手とも組めるので、見せていない発見が 2 件できる。
+    // 日を空けて 2 回会い、1 回目の発見をあとから送ると、見せていない発見が 2 件できる。
     const first = await meet(mike, tama);
+    advanceSeconds(OUTING_WINDOW_HOURS * 60 * 60);
     const second = await meet(mike, tama);
+    await submit(tama, second);
+    await showAll(tama);
     await submit(mike, first);
     advanceSeconds(1);
     await submit(mike, second);
@@ -159,6 +178,26 @@ describe("1 回のお出かけで最大 5 人と話す (ADR-034)", () => {
     expect(
       (await listPendingDiscoveries(db, mike)).map(({ id }) => id),
     ).toEqual(results.slice(1).map((row) => row.discovery_id));
+  });
+});
+
+describe("残ったままの発見を、いつまでも数えない (ADR-034)", () => {
+  // 前の試用で残った発見が、人数と組まない条件に数えられ続けていた (PR #85 のレビュー)。
+  it(`${OUTING_WINDOW_HOURS} 時間たった発見は人数に数えないが、あとから見ることはできる`, async () => {
+    const { db, createAvatar, talk } = setup();
+    const mike = await createAvatar("mike");
+    await talk(mike, await createAvatar("tama"));
+
+    advanceSeconds(OUTING_WINDOW_HOURS * 60 * 60 - 1);
+    expect(await listPendingDiscoveries(db, mike)).toHaveLength(1);
+    advanceSeconds(1);
+    expect(await listPendingDiscoveries(db, mike)).toEqual([]);
+
+    const [old] = (await listDiscoveries(db, mike))!.report.discoveries;
+    const shown = await showDiscoveries(db, mike, [
+      { discoveryId: old!.id, relevance: "前の発見" },
+    ]);
+    expect(shown.ok).toBe(true);
   });
 });
 
@@ -199,16 +238,47 @@ describe("今回もう話した相手とは組まない (ADR-034)", () => {
   });
 
   it("発見を見せたあとは、同じ相手ともまた組める", async () => {
-    const { db, createAvatar, talk, showAll } = setup();
+    const { createAvatar, meet, submit, showAll, canMeet } = setup();
+    const mike = await createAvatar("mike");
+    const tama = await createAvatar("tama");
+    const encounterId = await meet(mike, tama);
+    await submit(mike, encounterId);
+    await submit(tama, encounterId);
+    await showAll(mike);
+    // 片方だけが見せたうちは、まだ組まない。
+    expect(await canMeet(mike, tama)).toBe(false);
+    advanceSeconds(WAITING_TIMEOUT_SECONDS);
+    await showAll(tama);
+
+    expect(await canMeet(mike, tama)).toBe(true);
+  });
+
+  // 発見を見ると、発見のない出会いの相手とすぐまた組まれていた (PR #85 のレビュー)。
+  it.each(["exhausted", "unsafe"] as const)(
+    "発見を送っていなくても、%s で会話を終えた相手とはすぐには組まない",
+    async (endReason) => {
+      const { createAvatar, meet, canMeet } = setup();
+      const mike = await createAvatar("mike");
+      const tama = await createAvatar("tama");
+      await meet(mike, tama, endReason);
+
+      expect(await canMeet(mike, tama)).toBe(false);
+      advanceSeconds(WAITING_TIMEOUT_SECONDS);
+      expect(await canMeet(tama, mike)).toBe(false);
+    },
+  );
+
+  it(`会話を終えて ${OUTING_WINDOW_HOURS} 時間たてば、発見を見せていない相手ともまた組める`, async () => {
+    const { createAvatar, talk, canMeet } = setup();
     const mike = await createAvatar("mike");
     const tama = await createAvatar("tama");
     await talk(mike, tama);
-    await showAll(mike);
 
-    await startEncounter(db, tama);
-    const { summary } = await startEncounter(db, mike);
+    advanceSeconds(OUTING_WINDOW_HOURS * 60 * 60 - 1);
+    expect(await canMeet(mike, tama)).toBe(false);
+    advanceSeconds(WAITING_TIMEOUT_SECONDS);
 
-    expect(summary.status).toBe("active");
+    expect(await canMeet(mike, tama)).toBe(true);
   });
 
   it("組めずに待っても、期限を過ぎれば no_partner で終わる", async () => {
