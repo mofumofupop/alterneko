@@ -63,8 +63,15 @@ export const renderDiscoveryScreens = (
   // 送り終えた発見は、詳細を開き直しても「話し続ける」を押せないままにする
   const sent = new Set<string>();
   let sending = false;
+  // いま出している詳細の「話し続ける」。送っているあいだに別の詳細へ移っても、送り終えたら状態を決め直す
+  let shownContinue: {
+    discovery: CollectionDiscovery;
+    button: HTMLButtonElement;
+    status: HTMLElement;
+  } | null = null;
 
   const showList = (focusUnread = false) => {
+    shownContinue = null;
     const rows = discoveries.map((discovery) => {
       const isRead = read.isRead(discovery.id);
       const item = element("li", "row-item");
@@ -100,6 +107,7 @@ export const renderDiscoveryScreens = (
 
   const showDetail = (discovery: CollectionDiscovery) => {
     read.markRead(discovery.id);
+    shownContinue = null;
     const name = discovery.sourceAvatar.displayName;
 
     const sender = element("p", "detail-sender");
@@ -136,16 +144,18 @@ export const renderDiscoveryScreens = (
         status.textContent = "";
         void onContinue(discovery).then((result) => {
           sending = false;
-          if (result.ok) {
-            sent.add(discovery.id);
-            status.textContent = "チャットで続きを話そう";
-          } else {
-            button.disabled = false;
-            status.textContent = result.reason;
-          }
+          if (result.ok) sent.add(discovery.id);
+          if (!shownContinue) return;
+          shownContinue.button.disabled = sent.has(shownContinue.discovery.id);
+          // 結果の一言は、押した発見の詳細をまだ出しているときだけ書く
+          if (shownContinue.discovery !== discovery) return;
+          shownContinue.status.textContent = result.ok
+            ? "チャットで続きを話そう"
+            : result.reason;
         });
       });
       actions.append(button);
+      shownContinue = { discovery, button, status };
     }
 
     const label = element("p", "label-pill");
